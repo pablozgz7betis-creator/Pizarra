@@ -1,0 +1,10 @@
+# Nunca subir datos del equipo: son de menores de edad
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+pizarra-stc-copia-*.json
+copias/
+datos/
+.DS_Store
+node_modules/
