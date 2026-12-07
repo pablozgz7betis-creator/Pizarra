@@ -83,3 +83,10 @@ body[data-tab="home"] header.top{display:none}
 .cl-link{font:inherit;font-size:12px;color:var(--muted);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .cl-err{margin:0;font-size:13px;color:var(--clash);font-weight:600}
 .hload label[for=impIn]{box-sizing:border-box}
+/* escudos de los rivales y jornadas de descanso */
+.tcrest{height:1.1em;width:auto;max-width:1.4em;object-fit:contain;vertical-align:-.18em;margin-right:.3em}
+.hnext b{display:flex;align-items:center;gap:.3em}
+.hnext b .tcrest{height:1em;margin:0;vertical-align:0}
+.hnext .hrest{font:600 12.5px var(--f-body);color:var(--ink);background:var(--line);border-radius:999px;padding:3px 10px;justify-self:start;margin-bottom:4px}
+.hnext .hrest small{font-weight:400;color:var(--muted);font-size:12px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

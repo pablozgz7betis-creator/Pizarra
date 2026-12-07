@@ -260,7 +260,7 @@ svg.pitch.dragmode .node{touch-action:none;cursor:grab}
       <button class="btn" id="btnAuto" type="button" title="Coloca el mejor once disponible para los roles elegidos">Proponer once</button>
     </div>
     <label class="btn primary" for="fileIn" id="fileLbl">Cargar Excel de plantilla</label>
-    <input type="file" id="fileIn" accept=".xlsx,.xlsm" multiple>
+    <input type="file" id="fileIn" accept=".xlsx,.xlsm,image/*" multiple>
   </header>
 
   <nav class="tabs" role="tablist" aria-label="Secciones">
@@ -989,9 +989,9 @@ function renderSquad(){
 }
 function renderBanner(){
   const b=$("#banner");
-  if(DATA.source==="ejemplo"){b.className="banner";b.innerHTML=`<b>Plantilla de ejemplo con jugadores inventados.</b><span>Carga tu Excel de plantilla para ver a tu equipo. Se lee en este navegador: el archivo no se sube a ningún sitio.</span>`;}
+  if(DATA.source==="ejemplo"){b.className="banner";b.innerHTML=`<b>Plantilla de ejemplo con jugadores inventados.</b><span>Carga tu Excel de plantilla para ver a tu equipo. El Excel se lee aquí y no se sube a ningún sitio; lo que se extrae se guarda en los datos del equipo.</span>`;}
   else{const d=new Date(DATA.loaded);const miss=[];if(DATA.missing&&DATA.missing.incompat)miss.push("INCOMPATIBILIDADES");if(DATA.missing&&DATA.missing.pairs)miss.push("ROLES-PAREJAS");
-    b.className="banner ok";b.innerHTML=`<b>Tu plantilla: ${DATA.players.length} jugadores.</b><span>Leído del Excel el ${d.toLocaleDateString("es-ES")} a las ${d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}. Se guarda solo en este navegador.</span>${miss.length?`<span class="err">No encuentro la hoja ${miss.join(" ni ")}.</span>`:""}<button class="btn" id="btnForget" type="button">Olvidar datos</button>`;
+    b.className="banner ok";b.innerHTML=`<b>Tu plantilla: ${DATA.players.length} jugadores.</b><span>Leído del Excel el ${d.toLocaleDateString("es-ES")} a las ${d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}. Se guarda en este dispositivo y, si has entrado con tu cuenta, en la nube del equipo.</span>${miss.length?`<span class="err">No encuentro la hoja ${miss.join(" ni ")}.</span>`:""}<button class="btn" id="btnForget" type="button">Olvidar datos</button>`;
     $("#btnForget").addEventListener("click",()=>{DATA=EJEMPLO;lineups={};unavailable=new Set();selPos=null;try{localStorage.removeItem(LS)}catch(e){}propose();});}
   if(msg){b.insertAdjacentHTML("beforeend",`<span class="err">${esc(msg)}</span>`);msg="";}
 }
@@ -1075,8 +1075,9 @@ $("#squad").addEventListener("click",e=>{const n=e.target.closest(".chip")?.data
 $("#fileIn").addEventListener("change",async e=>{
   const files=[...e.target.files];if(!files.length)return;
   try{if(typeof XLSX==="undefined")throw new Error("No se ha podido cargar el lector de Excel. Revisa la conexión y vuelve a intentarlo.");
-   let toEj=false;
+   let toEj=false;const imgs=files.filter(stcIsImg);
    for(const f of files){
+    if(stcIsImg(f))continue;
     const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
     if(wb.Sheets["SEMANAS"]&&wb.Sheets["SCOUTING"]){PLN.cal=parseCal(wb);wkSel=null;savePl();toEj=true;continue;}
     if(wb.Sheets["MACROCICLO"]&&wb.Sheets["CALENDARIO SEMANAL"]){PLN.plan=parsePlan(wb);savePl();toEj=true;continue;}
@@ -1091,6 +1092,11 @@ $("#fileIn").addEventListener("change",async e=>{
     }
    }
    if(toEj)setTab(tab==="rival"||tab==="home"?tab:"ej");
+   if(imgs.length){const rivals=typeof rvRows==="function"?rvRows().map(r=>r.rival):[];const add={},miss=[];
+     for(const f of imgs){const r=stcRivalForFile(f.name,rivals);if(!r){miss.push(f.name);continue;}add[stcNorm(r)]=await stcCrestData(f);}
+     if(Object.keys(add).length)stcSaveCrests(add);
+     if(miss.length)throw new Error(`Escudos: ${Object.keys(add).length} colocados. No sé de qué equipo son: ${miss.join(", ")}. Ponles el nombre del equipo al archivo o cárgalos desde la ficha de ese rival en Scouting.`);
+     if(tab==="home"&&typeof renderHome==="function")renderHome();else if(tab==="rival"&&typeof renderRival==="function")renderRival();else if(tab==="ej")renderEj();}
   }catch(err){if(tab==="home"&&typeof renderHome==="function"){homeMsg=err.message||String(err);renderHome();}else if(tab==="rival"&&typeof renderRival==="function"){rvMsg=err.message||String(err);renderRival();}else if(tab==="ej"){ejMsg=err.message||String(err);renderEj();}else if(tab.startsWith("abp")){abpMsg=err.message||String(err);renderAbp();}else{msg=err.message||String(err);renderBanner();}}
   e.target.value="";
 });
@@ -1287,9 +1293,9 @@ function copyText(t,toastSel,ok){
 }
 function renderEjBanner(){
   const b=$("#ejBanner");
-  if(EJ.source==="ejemplo"){b.className="banner";b.innerHTML=`<b>Ejercicios de ejemplo, inventados.</b><span>Carga BBDD_Ejercicios_Stadium_Casablanca.xlsx con el botón de arriba. Se lee en este navegador: el archivo no se sube a ningún sitio.</span>`;}
+  if(EJ.source==="ejemplo"){b.className="banner";b.innerHTML=`<b>Ejercicios de ejemplo, inventados.</b><span>Carga BBDD_Ejercicios_Stadium_Casablanca.xlsx con el botón de arriba. El Excel se lee aquí y no se sube a ningún sitio; lo que se extrae se guarda en los datos del equipo.</span>`;}
   else{const d=new Date(EJ.loaded);const rev=EJ.items.filter(x=>x.estado==="Revisar").length;
-    b.className="banner ok";b.innerHTML=`<b>Tu BBDD: ${EJ.items.length} ejercicios${rev?` (${rev} por revisar)`:""}.</b><span>Leída el ${d.toLocaleDateString("es-ES")} a las ${d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}. Se guarda solo en este navegador. Si cambias el Excel, vuelve a cargarlo.</span><button class="btn" id="ejForget" type="button">Olvidar BBDD</button>`;
+    b.className="banner ok";b.innerHTML=`<b>Tu BBDD: ${EJ.items.length} ejercicios${rev?` (${rev} por revisar)`:""}.</b><span>Leída el ${d.toLocaleDateString("es-ES")} a las ${d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}. Se guarda en este dispositivo y, si has entrado con tu cuenta, en la nube del equipo. Si cambias el Excel, vuelve a cargarlo.</span><button class="btn" id="ejForget" type="button">Olvidar BBDD</button>`;
     $("#ejForget").addEventListener("click",()=>{EJ=EJ_EJEMPLO;ejSel=EJ.items[0].id;sess.items=[];try{localStorage.removeItem(LSE)}catch(e){}renderEj();});}
   if(ejMsg){b.insertAdjacentHTML("beforeend",`<span class="err">${esc(ejMsg)}</span>`);ejMsg="";}
 }
@@ -1381,7 +1387,8 @@ function renderWeek(){
   const cur=todayWeek();const n=wkSel??cur;const W=C.weeks.find(w=>w.n===n)||C.weeks[0];
   const l=Date.parse(W.lunes);const ss=C.sessions.filter(s=>{const t=Date.parse(s.date);return t>=l&&t<l+7*864e5;});
   const hasJ=/^J\d+$/.test(W.jor||"");const jrx=hasJ?new RegExp("^"+W.jor+"(?!\\d)"):null;
-  const sc=hasJ?C.scout.find(o=>jrx.test(o.ida)||jrx.test(o.vuelta)):null;
+  const rest=hasJ&&stcRetirado(W.rival);
+  const sc=hasJ&&!rest?C.scout.find(o=>jrx.test(o.ida)||jrx.test(o.vuelta)):null;
   const ida=sc&&jrx.test(sc.ida);
   const meso=mesoOf(W.meso);const pw=PLN.plan&&PLN.plan.sem[n];
   const DAYS=[[1,"Martes","MD-5",0],[2,"Miércoles","MD-4",1],[4,"Viernes","MD-2",2]];
@@ -1390,15 +1397,15 @@ function renderWeek(){
   const T=k=>sc&&C.trad[k]&&C.trad[k][sc[{E:"linea",F:"presion",G:"construyen",H:"pivote",I:"atacan"}[k]]];
   const row=(lab,v,k)=>v?`<dt>${lab}</dt><dd>${esc(v)}${k&&T(k)?`<i>→ ${esc(T(k))}</i>`:""}</dd>`:"";
   box.innerHTML=`<div class="wkhead"><div><h2>Semana ${W.n} · ${esc(W.rango)}${n===cur?" · esta semana":""}</h2>
-      <div class="wkrival">${W.jor&&W.jor!=="—"?`${esc(W.jor)} · ${esc(W.rival)}`:esc(W.rival||MESO_N[W.meso]||W.meso)}</div>
+      <div class="wkrival">${rest?`${esc(W.jor)} · Descanso <span class="muted">(${esc(W.rival.replace(/\s*\((Casa|Fuera)\)\s*$/i,""))}, retirado)</span>`:W.jor&&W.jor!=="—"?`${stcCrest(W.rival)}${esc(W.jor)} · ${esc(W.rival)}`:esc(W.rival||MESO_N[W.meso]||W.meso)}</div>
       <div class="muted" style="font-size:12.5px">${esc(MESO_N[W.meso]||W.meso)}${meso?` · ${esc(meso.fase)} · carga ${esc(meso.carga)}`:""}${pw&&pw.res?` · resultado: ${esc(pw.res)}`:""}</div></div>
     <div class="wknav"><button type="button" class="btn" id="wkPrev" aria-label="Semana anterior">◀</button><button type="button" class="btn" id="wkNow"${n===cur?" disabled":""}>Hoy</button><button type="button" class="btn" id="wkNext" aria-label="Semana siguiente">▶</button></div></div>
     ${W.pri||W.sec||W.notas?`<div class="wkfocus">${W.pri?`<span class="tag mom">Principal: ${esc(W.pri)}</span>`:""}${W.sec?`<span class="tag">Secundario: ${esc(W.sec)}</span>`:""}${W.notas?`<span class="muted">${esc(W.notas)}</span>`:""}</div>`:""}
     <div class="wkgrid">${DAYS.map(([dw,name,md,pi])=>{const s=ss.find(x=>x.dow===dw);const plan=pw&&[pw.m,pw.x,pw.v][pi];
-      return `<div class="wkday"><h3>${name} · ${md}</h3>${s&&s.items.length?`<ul>${s.items.map(it=>`<li>${esc(it.t)}</li>`).join("")}</ul>`:`<span class="muted" style="font-size:13px">Sin nada apuntado en el calendario.</span>`}
+      return `<div class="wkday"><h3>${name}${rest?" · sin partido":` · ${md}`}</h3>${s&&s.items.length?`<ul>${s.items.map(it=>`<li>${esc(it.t)}</li>`).join("")}</ul>`:`<span class="muted" style="font-size:13px">Sin nada apuntado en el calendario.</span>`}
         ${plan?`<div class="plan">Plan anual: ${esc(plan)}</div>`:""}<button type="button" class="btn" data-day="${md}"${sess.day===md?" disabled":""}>${sess.day===md?"Sesión de este día":"Preparar sesión de este día"}</button></div>`;}).join("")}</div>
     <div class="wkcols">
-      <div class="wkbox"><h3>Rival${sc?` · ${esc(sc.rival)} · ${ida?"ida":"vuelta"}`:""}</h3>${sc?`<dl class="scout">${row("Sistema",sc.sistema)}${row("Su última línea",sc.linea,"E")}${row("Su presión",sc.presion,"F")}${row("Cómo construyen",sc.construyen,"G")}${row("Su pivote",sc.pivote,"H")}${row("Atacan por",sc.atacan,"I")}${row("ABP",sc.abp)}${row("Jugadores clave",sc.clave)}${row("Les hacemos daño",sc.dano)}${row("Nos puede doler",sc.duele)}${row("Notas",sc.notas)}${!ida&&sc.resIda?row("Resultado ida",sc.resIda):""}</dl>`:`<span class="muted" style="font-size:13px">${W.jor&&W.jor!=="—"?"Sin ficha de scouting para este rival.":"Semana sin partido."}</span>`}</div>
+      <div class="wkbox"><h3>${rest?"Semana de descanso":`Rival${sc?` · ${esc(sc.rival)} · ${ida?"ida":"vuelta"}`:""}`}</h3>${rest?`<p class="note" style="margin:0">El rival de esta jornada está retirado: no hay partido.</p>`:""}${sc?`<dl class="scout">${row("Sistema",sc.sistema)}${row("Su última línea",sc.linea,"E")}${row("Su presión",sc.presion,"F")}${row("Cómo construyen",sc.construyen,"G")}${row("Su pivote",sc.pivote,"H")}${row("Atacan por",sc.atacan,"I")}${row("ABP",sc.abp)}${row("Jugadores clave",sc.clave)}${row("Les hacemos daño",sc.dano)}${row("Nos puede doler",sc.duele)}${row("Notas",sc.notas)}${!ida&&sc.resIda?row("Resultado ida",sc.resIda):""}</dl>`:rest?"":`<span class="muted" style="font-size:13px">${W.jor&&W.jor!=="—"?"Sin ficha de scouting para este rival.":"Semana sin partido."}</span>`}</div>
       <div class="wkbox"><h3>Principios a ${n===cur?"hoy":"esa semana"}</h3>
         ${[["toca","Toca trabajarlo"],["revisar","Revisar"],["ok","Al día"]].map(([k,t])=>{const L=grp(k);if(!L.length)return "";const body=`<div class="pchips">${L.map(chip).join("")}</div>`;
           return k==="ok"?`<details class="pgrp"${L.some(p=>p.n===filt.cal)?" open":""}><summary>${t} (${L.length})</summary>${body}</details>`:`<div class="pgrp"><h4>${t} (${L.length})</h4>${body}</div>`;}).join("")}
@@ -1498,6 +1505,33 @@ let DPLAYS=[
    G("c2","dcon",18.5,33,"","Se queda en el medio campo para la contra, en el otro lado.")]}
 ];
 // datos privados del equipo (no van en el código público): reparto por defecto de cada jugada, acentos y alias
+// ---------------------------------------------------------------- liga: equipos retirados y escudos
+// Equipos retirados: su jornada es de descanso.
+const STC_RETIRADOS=["Rey Fernando"];
+const stcNorm=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+function stcRetirado(name){const n=stcNorm(name);return !!n&&STC_RETIRADOS.some(r=>n.includes(stcNorm(r)));}
+// Escudos de los rivales: imágenes pequeñas guardadas como datos del equipo (no van en el código).
+const LSC="pizarraEscudos.v1";let crestRaw=null,crestMap={};
+function stcCrests(){let raw=null;try{raw=localStorage.getItem(LSC);}catch(e){}
+  if(raw!==crestRaw){crestRaw=raw;try{const o=JSON.parse(raw||"null");crestMap=o&&o.m&&typeof o.m==="object"?o.m:{};}catch(e){crestMap={};}}return crestMap;}
+function stcCrestSrc(name){const m=stcCrests(),n=stcNorm(name);if(!n)return "";if(m[n])return m[n];
+  let best="",bl=0;for(const k in m){if(k.length>bl&&(n.includes(k)||k.includes(n))){best=m[k];bl=k.length;}}return best;}
+function stcCrest(name,cls){const src=stcCrestSrc(name);return src?`<img class="tcrest${cls?" "+cls:""}" src="${src}" alt="" aria-hidden="true">`:"";}
+function stcSaveCrests(add){const m={...stcCrests(),...add};try{localStorage.setItem(LSC,JSON.stringify({v:1,m}));}catch(e){throw new Error("No caben más escudos en este dispositivo.");}}
+// a qué rival corresponde una imagen por el nombre del archivo («balsas-picarral.png», «escudo_cuarte.jpg»…)
+function stcRivalForFile(fname,rivals){const fn=stcNorm(String(fname).replace(/\.[a-z0-9]+$/i,""));if(fn.length<3)return null;let best=null,bs=0,tie=false;
+  rivals.forEach(r=>{const rn=stcNorm(r);if(!rn)return;let sc=0;
+    if(fn===rn)sc=1000;else if(fn.includes(rn))sc=500+rn.length;else if(rn.includes(fn)&&fn.length>=4)sc=300+fn.length;
+    else String(r).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(t=>t.length>=4&&!/^(club|zaragoza|union|deportiva|futbol)$/.test(t)).forEach(t=>{if(fn.includes(t))sc+=t.length;});
+    if(sc>bs){bs=sc;best=r;tie=false;}else if(sc&&sc===bs)tie=true;});
+  return bs&&!tie?best:null;}
+// reduce la imagen a 96 px como mucho y la guarda como PNG (mantiene el fondo transparente)
+function stcCrestData(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const im=new Image();
+  im.onload=()=>{const k=Math.min(1,96/Math.max(im.naturalWidth||96,im.naturalHeight||96));const w=Math.max(1,Math.round((im.naturalWidth||96)*k)),h=Math.max(1,Math.round((im.naturalHeight||96)*k));
+    const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(im,0,0,w,h);URL.revokeObjectURL(url);res(c.toDataURL("image/png"));};
+  im.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("No se puede leer la imagen "+file.name+"."));};im.src=url;});}
+const stcIsImg=f=>/^image\//.test(f.type||"")||/\.(png|jpe?g|webp|gif|svg)$/i.test(f.name||"");
+
 const LSV="pizarraPriv.v1";
 const PLAYS0=PLAYS,DPLAYS0=DPLAYS;
 function loadPriv(){try{const s=JSON.parse(localStorage.getItem(LSV)||"null")||{};PRIV={abpOrig:s.abpOrig||{},abpPref:s.abpPref||{},acc:s.acc||{},alias:s.alias||{},plays:s.plays,dplays:s.dplays};}catch(e){}

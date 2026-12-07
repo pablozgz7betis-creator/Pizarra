@@ -56,3 +56,9 @@ table.rvt th[scope="row"]{text-align:left;font-weight:600;white-space:normal}
 table.rvt thead th:first-child{text-align:left}
 table.rvt thead th{font-weight:700;color:var(--muted);font-size:11.5px}
 @media (max-width:520px){.rvbar .seg{display:grid;grid-template-columns:1fr 1fr;width:100%}.rvbar .seg button{font-size:14px;padding:7px 4px}.rvbar .f{max-width:none}.rvev{grid-template-columns:1fr 1fr}.rvclock{font-size:40px}}
+/* escudo del rival en la cabecera: se pulsa para ponerlo o cambiarlo */
+.rvhead{align-items:center}
+.rvcrest{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;cursor:pointer;flex:0 0 auto}
+.rvcrest:hover,.rvcrest:focus-within{background:var(--line)}
+.rvcrest .tcrest{height:40px;max-width:40px;margin:0;vertical-align:0}
+.rvcrest0{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border:1.5px dashed var(--muted);border-radius:10px;color:var(--muted);font-size:20px}

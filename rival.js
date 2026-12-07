@@ -152,8 +152,12 @@ function rvNextLeg(row){const t=rvToday();const legs=[["Ida",rvLeg(row.ida)],["V
   const up=legs.filter(([,l])=>l.d.getTime()-864e5>=t.getTime()).sort((a,b)=>a[1].d-b[1].d)[0];
   return up?{k:up[0],...up[1],past:false}:legs.length?{k:legs[legs.length-1][0],...legs[legs.length-1][1],past:true}:null;}
 function rvAutoNext(){const t=rvToday().getTime();let best=null;
-  rvRows().forEach(r=>[rvLeg(r.ida),rvLeg(r.vuelta)].forEach(l=>{if(l&&l.d.getTime()-864e5>=t&&(!best||l.d<best.d))best={r:r.rival,d:l.d};}));
+  rvRows().forEach(r=>{if(stcRetirado(r.rival))return;[rvLeg(r.ida),rvLeg(r.vuelta)].forEach(l=>{if(l&&l.d.getTime()-864e5>=t&&(!best||l.d<best.d))best={r:r.rival,d:l.d};});});
   return best?best.r:(rvRows()[0]||{}).rival||"";}
+// próxima jornada de descanso (rival retirado) antes del próximo partido
+function rvNextRest(){const t=rvToday().getTime();let best=null;
+  rvRows().forEach(r=>{if(!stcRetirado(r.rival))return;[rvLeg(r.ida),rvLeg(r.vuelta)].forEach(l=>{if(l&&l.d.getTime()-864e5>=t&&(!best||l.d<best.d))best={r:r.rival,...l};});});
+  const n=rvAutoNext(),nl=n?rvNextLeg(rvFicha(n)):null;return best&&(!nl||nl.past||best.d<nl.d)?best:null;}
 function rvCur(){const auto=rvAutoNext();if(!RVS.sel||RVS.selFor!==auto||!rvRows().some(r=>r.rival===RVS.sel)){RVS.sel=auto;RVS.selFor=auto;}return RVS.sel;}
 
 // ficha = base (Excel o copia) + cambios hechos aquí
@@ -350,14 +354,14 @@ function renderRival(){
 function rvRender(){
   const name=rvCur();const f=rvFicha(name);const lg=rvNextLeg(f);const auto=rvAutoNext();const fromXl=!!rvCalScout();
   const rows=rvRows();
-  const selOpts=rows.map(r=>{const l=rvNextLeg(r);return `<option value="${esc(r.rival)}"${r.rival===name?" selected":""}>${esc(r.rival)}${l?` · ${esc(l.txt)}${l.casa?" (C)":" (F)"}`:""}${r.rival===auto?" · próximo":""}</option>`;}).join("");
+  const selOpts=rows.map(r=>{const l=rvNextLeg(r);return `<option value="${esc(r.rival)}"${r.rival===name?" selected":""}>${esc(r.rival)}${stcRetirado(r.rival)?" · retirado":l?` · ${esc(l.txt)}${l.casa?" (C)":" (F)"}`:""}${r.rival===auto?" · próximo":""}</option>`;}).join("");
   const subs=[["guia","Guía"],["ficha","Ficha de ojeo"],["plan","Plan de partido"],["live","En el partido"]];
   const res=[f.resIda?`Ida: ${esc(f.resIda)}`:"",f.resVuelta?`Vuelta: ${esc(f.resVuelta)}`:""].filter(Boolean).join(" · ");
   let h=`${rvMsg?`<div class="banner"><b>Aviso.</b><span>${esc(rvMsg)}</span></div>`:""}
   <section class="card rvcard"><div class="rvbar">
     <label class="f" for="rvSel">Rival<select id="rvSel">${selOpts}</select></label>
     <div class="seg" role="group" aria-label="Apartado" id="rvSub">${subs.map(([k,t])=>`<button type="button" data-sub="${k}" aria-pressed="${RVS.sub===k}">${t}</button>`).join("")}</div></div>
-    <div class="rvhead"><h2>${esc(name)}</h2><span class="muted">${lg?`${lg.past?"Último partido":lg.k==="Ida"?"Ida":"Vuelta"} · ${esc(lg.txt)} · ${lg.casa?"en casa":"fuera"}`:""}${name===auto?" · próximo rival":""}</span>${res?`<span class="tag">${res}</span>`:""}${f.sistema?`<span class="tag mom">${esc(f.sistema)}</span>`:""}</div>
+    <div class="rvhead"><label class="rvcrest" title="${stcCrestSrc(name)?"Cambiar el escudo":"Poner el escudo"}">${stcCrest(name)||`<span class="rvcrest0" aria-hidden="true">＋</span><span class="vh">Poner el escudo de ${esc(name)}</span>`}<input type="file" accept="image/*" data-crest="${esc(name)}" hidden></label><h2>${esc(name)}</h2>${stcRetirado(name)?`<span class="tag">Retirado · esa jornada descansamos</span>`:""}<span class="muted">${lg?`${lg.past?"Último partido":lg.k==="Ida"?"Ida":"Vuelta"} · ${esc(lg.txt)} · ${lg.casa?"en casa":"fuera"}`:""}${name===auto?" · próximo rival":""}</span>${res?`<span class="tag">${res}</span>`:""}${f.sistema?`<span class="tag mom">${esc(f.sistema)}</span>`:""}</div>
   </section>`;
   rvMsg="";
   if(RVS.sub==="guia")h+=rvGuia();
@@ -476,7 +480,9 @@ $("#viewRival").addEventListener("click",e=>{
   else if(a==="tonotes"){const t=rvLiveText(f);const cur=f.notas?f.notas+"\n\n":"";rvSet("notas",cur+`Partido ${new Date().toLocaleDateString("es-ES")}:\n`+t);rvMsg="";RVS.sub="ficha";}
   saveRival();renderRival();
 });
-$("#viewRival").addEventListener("change",e=>{const t=e.target;
+$("#viewRival").addEventListener("change",async e=>{const t=e.target;
+  if(t.dataset&&t.dataset.crest!=null){const f=t.files&&t.files[0];const who=t.dataset.crest;t.value="";if(!f)return;
+    try{stcSaveCrests({[stcNorm(who)]:await stcCrestData(f)});}catch(err){rvMsg=err.message||String(err);}renderRival();return;}
   if(t.id==="rvSel"){RVS.sel=t.value;RVS.selFor=rvAutoNext();rvArmSet(0);saveRival();renderRival();return;}
   if(t.id==="rvSis"){rvSet("sistema",t.value.trim());renderRival();return;}});
 $("#viewRival").addEventListener("input",e=>{const t=e.target.closest("textarea[data-txt]");if(!t)return;rvSet(t.dataset.txt,t.value);});

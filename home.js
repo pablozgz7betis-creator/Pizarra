@@ -47,8 +47,8 @@ function hmQuick(k){
 function renderHome(){const box=$("#viewHome");if(!box)return;
   let nx="";try{const L=RVS.live;const g=k=>L.ev.filter(e=>e.k===k).length;
     if(L&&L.rival&&(L.running||(L.ev.length&&rvSecs()>0))){nx=`<div class="hnext live"><span class="k">Partido en curso</span><b>${esc(L.rival)} · ${g("golNos")}-${g("golEllos")}</b><span>${L.half}ª parte · minuto ${rvAbs(L.half,rvMinNow())}′${L.running?"":" · reloj parado"}</span><div class="row"><button type="button" class="btn primary" data-hq="rv:live">Volver al registro</button></div></div>`;}
-    else{const n=rvAutoNext();if(n){const f=rvFicha(n);const l=rvNextLeg(f);
-      nx=`<div class="hnext"><span class="k">Próximo partido</span><b>${esc(n)}</b><span>${l?`${esc(l.txt)} · ${l.casa?"en casa":"fuera"}`:""}${f.sistema?` · ${esc(f.sistema)}`:""}${f.resIda&&l&&l.k==="Vuelta"?` · ida ${esc(f.resIda)}`:""}</span>
+    else{const n=rvAutoNext();if(n){const f=rvFicha(n);const l=rvNextLeg(f);const rs=rvNextRest();
+      nx=`<div class="hnext">${rs?`<span class="hrest">${esc(rs.txt)} · descanso <small>(${esc(rs.r)}, retirado)</small></span>`:""}<span class="k">Próximo partido</span><b>${stcCrest(n)}${esc(n)}</b><span>${l?`${esc(l.txt)} · ${l.casa?"en casa":"fuera"}`:""}${f.sistema?` · ${esc(f.sistema)}`:""}${f.resIda&&l&&l.k==="Vuelta"?` · ida ${esc(f.resIda)}`:""}</span>
         <div class="row"><button type="button" class="btn primary" data-hq="rv:plan">Plan de partido</button><button type="button" class="btn" data-hq="rv:ficha">Ficha</button></div></div>`;}}}catch(e){}
   box.innerHTML=`${homeMsg?`<div class="banner"><b>Aviso.</b><span>${esc(homeMsg)}</span></div>`:""}
    <section class="hero" aria-label="Equipo"><div class="crestslot">${hmCrest()}</div>
@@ -72,7 +72,7 @@ function hmGo(a){const [kind,v]=a.split(":");
 async function hmExport(b){
   const claves={};let n=0,bytes=0;
   try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^pizarra/i.test(k)){const v=localStorage.getItem(k);claves[k]=v;n++;bytes+=v?v.length:0;}}}catch(e){}
-  if(!n){hmExpMsg="En este navegador no hay datos guardados de la pizarra. Exporta desde el móvil u ordenador donde la usas.";renderHome();return;}
+  if(!n){hmExpMsg="En este dispositivo no hay datos guardados de la pizarra. Exporta desde el móvil u ordenador donde la usas.";renderHome();return;}
   const d=new Date();const hoy=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
   const txt=JSON.stringify({app:"pizarra-stc",formato:1,exportado:d.toISOString(),claves});
   const fn=`pizarra-stc-copia-${hoy}.json`;const kb=Math.max(1,Math.round(txt.length/1024));
@@ -121,7 +121,7 @@ const HM_TITLES={once:["Alineación","once","var(--s-once)"],abp:["ABP","abp","v
 function hmSecbar(){const d=$("#secbar");if(!d)return;const T=HM_TITLES[tab];if(!T){d.innerHTML="";return;}
   d.innerHTML=`<button type="button" class="back" data-home aria-label="Volver al inicio"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="crestslot">${hmCrest()}</span></button><h1 class="sectitle" style="--sc:${T[2]}">${HM_SVG(T[1],"sti")}${T[0]}</h1>`;}
 $("#fileIn").addEventListener("change",e=>{const fs=[...(e.target.files||[])];if(!fs.length)return;
-  homeMsg="";hmFiles="Cargado: "+fs.map(f=>f.name.replace(/\.xls[xm]$/i,"")).join(" · ");
+  homeMsg="";hmFiles="Cargado: "+fs.map(f=>f.name.replace(/\.[a-z0-9]+$/i,"")).join(" · ");
   setTimeout(()=>{if(tab==="home")renderHome();},1500);});
 function afterTab(){document.body.dataset.tab=tab;if(tab!=="home"){homeMsg="";hmFiles="";hmExpMsg="";}const mm=$("#abpMode");if(mm)[...mm.children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===tab));hmSecbar();}
 // iconos y color de cada pestaña
