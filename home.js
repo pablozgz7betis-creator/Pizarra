@@ -36,7 +36,7 @@ function hmStatus(k){try{
     else parts.push("sin calendario cargado");
     if(sess&&sess.items&&sess.items.length)parts.push(`sesión en preparación: ${sess.items.length} tarea${sess.items.length>1?"s":""}`);
     return parts.join(" · ");}
-  if(k==="rival"){const n=rvAutoNext();if(!n)return "";const f=rvFicha(n);const l=rvNextLeg(f);return `Próximo: ${n}${l?` · ${l.txt} · ${l.casa?"en casa":"fuera"}`:""}${f.sistema?` · ${f.sistema}`:""}`;}
+  if(k==="rival"){const fx=rvNextFixture();if(fx&&fx.retirado)return `Esta semana descansamos (${fx.txt})`;const n=rvAutoNext();if(!n)return "";const f=rvFicha(n);const l=rvNextLeg(f);return `Próximo: ${n}${l?` · ${l.txt} · ${l.casa?"en casa":"fuera"}`:""}${f.sistema?` · ${f.sistema}`:""}`;}
  }catch(e){}return "";}
 function hmQuick(k){
   if(k==="once")return [["ph:dibujo","Dibujo"],["ph:ataque","Con balón"],["ph:bloque","Bloque medio"],["ph:presion","Presión alta"]];
@@ -47,14 +47,17 @@ function hmQuick(k){
 function renderHome(){const box=$("#viewHome");if(!box)return;
   let nx="";try{const L=RVS.live;const g=k=>L.ev.filter(e=>e.k===k).length;
     if(L&&L.rival&&(L.running||(L.ev.length&&rvSecs()>0))){nx=`<div class="hnext live"><span class="k">Partido en curso</span><b>${esc(L.rival)} · ${g("golNos")}-${g("golEllos")}</b><span>${L.half}ª parte · minuto ${rvAbs(L.half,rvMinNow())}′${L.running?"":" · reloj parado"}</span><div class="row"><button type="button" class="btn primary" data-hq="rv:live">Volver al registro</button></div></div>`;}
-    else{const n=rvAutoNext();if(n){const f=rvFicha(n);const l=rvNextLeg(f);const rs=rvNextRest();
-      nx=`<div class="hnext">${rs?`<span class="hrest">${esc(rs.txt)} · descanso <small>(${esc(rs.r)}, retirado)</small></span>`:""}<span class="k">Próximo partido</span><b>${stcCrest(n)}${esc(n)}</b><span>${l?`${esc(l.txt)} · ${l.casa?"en casa":"fuera"}`:""}${f.sistema?` · ${esc(f.sistema)}`:""}${f.resIda&&l&&l.k==="Vuelta"?` · ida ${esc(f.resIda)}`:""}</span>
-        <div class="row"><button type="button" class="btn primary" data-hq="rv:plan">Plan de partido</button><button type="button" class="btn" data-hq="rv:ficha">Ficha</button></div></div>`;}}}catch(e){}
+    else{const fx=rvNextFixture();
+     if(fx&&fx.retirado)nx=`<div class="hnext rest"><span class="k">Esta semana</span><b>Descanso</b><span>${esc(fx.txt)} · ${esc(fx.r)} se ha retirado</span>
+        <div class="row"><button type="button" class="btn" data-hq="ej:#wk">Ver la semana</button></div></div>`;
+     else{const n=rvAutoNext();if(n){const f=rvFicha(n);const l=rvNextLeg(f);
+      nx=`<div class="hnext"><span class="k">Próximo partido</span><b>${stcCrest(n)}${esc(n)}</b><span>${l?`${esc(l.txt)} · ${l.casa?"en casa":"fuera"}`:""}${f.sistema?` · ${esc(f.sistema)}`:""}${f.resIda&&l&&l.k==="Vuelta"?` · ida ${esc(f.resIda)}`:""}</span>
+        <div class="row"><button type="button" class="btn primary" data-hq="rv:plan">Plan de partido</button><button type="button" class="btn" data-hq="rv:ficha">Ficha</button></div></div>`;}}}}catch(e){}
   box.innerHTML=`${homeMsg?`<div class="banner"><b>Aviso.</b><span>${esc(homeMsg)}</span></div>`:""}
    <section class="hero" aria-label="Equipo"><div class="crestslot">${hmCrest()}</div>
     <div class="htxt"><div class="club">Stadium Casablanca</div><h2>Juvenil B</h2><p>Primera Juvenil · Temporada 26/27</p>
      <div class="hload"><label class="btn primary" for="fileIn">${HM_UP}Cargar documentos</label><button type="button" class="btn" data-hq="export">Exportar copia</button><label class="btn" for="impIn">Importar copia</label><input type="file" id="impIn" accept=".json,application/json" hidden>${hmFiles&&!homeMsg?`<span class="hok">${esc(hmFiles)}</span>`:""}${hmExpMsg?`<span class="hok">${esc(hmExpMsg)}</span>`:""}</div></div>${nx}</section>
-   ${hmImp?`<div class="banner"><b>¿Importar la copia del ${esc(hmImp.fecha)}?</b><span>Sustituye ${hmImp.n} bloques de datos de este dispositivo${window.STC_CLOUD&&STC_CLOUD.eid?" y de la nube del equipo":""}.</span><button type="button" class="btn primary" data-hq="impok">Importar</button><button type="button" class="btn" data-hq="impno">Cancelar</button></div>`:""}
+   ${hmImp?`<div class="banner"><b>¿Importar la copia del ${esc(hmImp.fecha)}?</b><span>Sustituye ${hmImp.n} ${hmImp.n===1?"bloque":"bloques"} de datos de este dispositivo${window.STC_CLOUD&&STC_CLOUD.eid?" y de la nube del equipo":""}.</span><button type="button" class="btn primary" data-hq="impok">Importar</button><button type="button" class="btn" data-hq="impno">Cancelar</button></div>`:""}
    <section class="cloudbox" id="cloudBox" aria-label="Nube del cuerpo técnico" aria-live="polite"></section>
    <div class="hgrid">${HM_SEC.map(s=>`<article class="hcard ${s.k}">
      ${HM_SVG(s.ic,"hwm")}
@@ -108,7 +111,7 @@ $("#viewHome").addEventListener("click",e=>{const b=e.target.closest("button");i
     if(c["pizarraPriv.v1"]){try{const inc=JSON.parse(c["pizarraPriv.v1"]),cur=JSON.parse(localStorage.getItem("pizarraPriv.v1")||"null");
       if(inc&&cur){["plays","dplays"].forEach(k=>{if(!Array.isArray(inc[k])&&Array.isArray(cur[k]))inc[k]=cur[k];});c["pizarraPriv.v1"]=JSON.stringify(inc);}}catch(err){}}
     Object.keys(c).forEach(k=>{try{localStorage.setItem(k,c[k]);}catch(err){}});
-    hmExpMsg=`Copia importada: ${n} bloques de datos.`;
+    hmExpMsg=`Copia importada: ${n} ${n===1?"bloque":"bloques"} de datos.`;
     if(window.STC_reload)window.STC_reload();else renderHome();return;}
   if(b.dataset.go){setTab(b.dataset.go);window.scrollTo({top:0});return;}
   if(b.dataset.hq)hmGo(b.dataset.hq);});

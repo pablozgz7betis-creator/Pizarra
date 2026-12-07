@@ -1508,26 +1508,31 @@ let DPLAYS=[
 // ---------------------------------------------------------------- liga: equipos retirados y escudos
 // Equipos retirados: su jornada es de descanso.
 const STC_RETIRADOS=["Rey Fernando"];
-const stcNorm=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+const stcNorm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 function stcRetirado(name){const n=stcNorm(name);return !!n&&STC_RETIRADOS.some(r=>n.includes(stcNorm(r)));}
 // Escudos de los rivales: imágenes pequeñas guardadas como datos del equipo (no van en el código).
 const LSC="pizarraEscudos.v1";let crestRaw=null,crestMap={};
 function stcCrests(){let raw=null;try{raw=localStorage.getItem(LSC);}catch(e){}
   if(raw!==crestRaw){crestRaw=raw;try{const o=JSON.parse(raw||"null");crestMap=o&&o.m&&typeof o.m==="object"?o.m:{};}catch(e){crestMap={};}}return crestMap;}
 function stcCrestSrc(name){const m=stcCrests(),n=stcNorm(name);if(!n)return "";if(m[n])return m[n];
-  let best="",bl=0;for(const k in m){if(k.length>bl&&(n.includes(k)||k.includes(n))){best=m[k];bl=k.length;}}return best;}
+  let best="",bl=0;for(const k in m){if(k.length>bl&&(n.includes(k)||k.includes(n))){best=m[k];bl=k.length;}}if(best)return best;
+  // «Racing Club Zaragoza (Fuera)» ↔ «Racing Zaragoza»: por las palabras que distinguen al equipo
+  try{(typeof rvRows==="function"?rvRows():[]).forEach(r=>{const k=stcNorm(r.rival);if(!m[k])return;const tk=stcTokens(r.rival);
+    if(tk.length&&tk.every(t=>n.includes(t))){const L=tk.join("").length;if(L>bl){bl=L;best=m[k];}}});}catch(e){}
+  return best;}
+function stcTokens(t){return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>=4&&!/^(club|zaragoza|union|deportiva|futbol)$/.test(x));}
 function stcCrest(name,cls){const src=stcCrestSrc(name);return src?`<img class="tcrest${cls?" "+cls:""}" src="${src}" alt="" aria-hidden="true">`:"";}
 function stcSaveCrests(add){const m={...stcCrests(),...add};try{localStorage.setItem(LSC,JSON.stringify({v:1,m}));}catch(e){throw new Error("No caben más escudos en este dispositivo.");}}
 // a qué rival corresponde una imagen por el nombre del archivo («balsas-picarral.png», «escudo_cuarte.jpg»…)
 function stcRivalForFile(fname,rivals){const fn=stcNorm(String(fname).replace(/\.[a-z0-9]+$/i,""));if(fn.length<3)return null;let best=null,bs=0,tie=false;
   rivals.forEach(r=>{const rn=stcNorm(r);if(!rn)return;let sc=0;
     if(fn===rn)sc=1000;else if(fn.includes(rn))sc=500+rn.length;else if(rn.includes(fn)&&fn.length>=4)sc=300+fn.length;
-    else String(r).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(t=>t.length>=4&&!/^(club|zaragoza|union|deportiva|futbol)$/.test(t)).forEach(t=>{if(fn.includes(t))sc+=t.length;});
+    else stcTokens(r).forEach(t=>{if(fn.includes(t))sc+=t.length;});
     if(sc>bs){bs=sc;best=r;tie=false;}else if(sc&&sc===bs)tie=true;});
   return bs&&!tie?best:null;}
-// reduce la imagen a 96 px como mucho y la guarda como PNG (mantiene el fondo transparente)
+// reduce la imagen a 128 px como mucho y la guarda como PNG (mantiene el fondo transparente)
 function stcCrestData(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const im=new Image();
-  im.onload=()=>{const k=Math.min(1,96/Math.max(im.naturalWidth||96,im.naturalHeight||96));const w=Math.max(1,Math.round((im.naturalWidth||96)*k)),h=Math.max(1,Math.round((im.naturalHeight||96)*k));
+  im.onload=()=>{const k=Math.min(1,128/Math.max(im.naturalWidth||128,im.naturalHeight||128));const w=Math.max(1,Math.round((im.naturalWidth||128)*k)),h=Math.max(1,Math.round((im.naturalHeight||128)*k));
     const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(im,0,0,w,h);URL.revokeObjectURL(url);res(c.toDataURL("image/png"));};
   im.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("No se puede leer la imagen "+file.name+"."));};im.src=url;});}
 const stcIsImg=f=>/^image\//.test(f.type||"")||/\.(png|jpe?g|webp|gif|svg)$/i.test(f.name||"");

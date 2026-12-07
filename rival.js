@@ -142,22 +142,23 @@ function rvCalScout(){try{return PLN&&PLN.cal&&Array.isArray(PLN.cal.scout)&&PLN
 function rvRows(){const s=rvCalScout();if(!s)return RV_SEED;const names=new Set(s.map(r=>r.rival));return [...s,...RV_SEED.filter(r=>!names.has(r.rival))];}
 function rvTrad(L,v){if(!v)return "";try{const t=PLN&&PLN.cal&&PLN.cal.trad;if(t&&t[L]&&t[L][v])return t[L][v];}catch(e){}return (RV_TRAD[L]&&RV_TRAD[L][v])||"";}
 
-// fechas del calendario: «J13 · 6-dic · C». Partidos en sábado: la jornada cuenta hasta el sábado.
+// fechas del calendario: «J13 · 6-dic · C». Una jornada sigue siendo la «próxima» hasta el domingo de esa semana a las 23:59.
 const RV_MES={ene:0,feb:1,mar:2,abr:3,may:4,jun:5,jul:6,ago:7,sep:8,oct:9,nov:10,dic:11};
 function rvLeg(s){const m=String(s||"").match(/J(\d+)\s*·\s*(\d{1,2})-([a-zñ]{3})\w*\s*·\s*([CF])/i);if(!m)return null;
   const mo=RV_MES[m[3].toLowerCase()];if(mo==null)return null;const y=mo>=7?2026:2027;
   return {j:+m[1],d:new Date(y,mo,+m[2]),txt:`J${m[1]} · ${m[2]}-${m[3].toLowerCase()}`,casa:m[4].toUpperCase()==="C"};}
+function rvLegEnd(l){const e=new Date(l.d);e.setDate(e.getDate()+(7-e.getDay())%7);e.setHours(23,59,59,999);return e.getTime();}
 function rvToday(){const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate());}
 function rvNextLeg(row){const t=rvToday();const legs=[["Ida",rvLeg(row.ida)],["Vuelta",rvLeg(row.vuelta)]].filter(x=>x[1]);
-  const up=legs.filter(([,l])=>l.d.getTime()-864e5>=t.getTime()).sort((a,b)=>a[1].d-b[1].d)[0];
+  const now=Date.now();const up=legs.filter(([,l])=>rvLegEnd(l)>=now).sort((a,b)=>a[1].d-b[1].d)[0];
   return up?{k:up[0],...up[1],past:false}:legs.length?{k:legs[legs.length-1][0],...legs[legs.length-1][1],past:true}:null;}
-function rvAutoNext(){const t=rvToday().getTime();let best=null;
-  rvRows().forEach(r=>{if(stcRetirado(r.rival))return;[rvLeg(r.ida),rvLeg(r.vuelta)].forEach(l=>{if(l&&l.d.getTime()-864e5>=t&&(!best||l.d<best.d))best={r:r.rival,d:l.d};});});
+function rvAutoNext(){const now=Date.now();let best=null;
+  rvRows().forEach(r=>{if(stcRetirado(r.rival))return;[rvLeg(r.ida),rvLeg(r.vuelta)].forEach(l=>{if(l&&rvLegEnd(l)>=now&&(!best||l.d<best.d))best={r:r.rival,d:l.d};});});
   return best?best.r:(rvRows()[0]||{}).rival||"";}
-// próxima jornada de descanso (rival retirado) antes del próximo partido
-function rvNextRest(){const t=rvToday().getTime();let best=null;
-  rvRows().forEach(r=>{if(!stcRetirado(r.rival))return;[rvLeg(r.ida),rvLeg(r.vuelta)].forEach(l=>{if(l&&l.d.getTime()-864e5>=t&&(!best||l.d<best.d))best={r:r.rival,...l};});});
-  const n=rvAutoNext(),nl=n?rvNextLeg(rvFicha(n)):null;return best&&(!nl||nl.past||best.d<nl.d)?best:null;}
+// la jornada de esta semana (o la próxima), contando las de descanso: {r, retirado, j, d, txt, casa}
+function rvNextFixture(){const now=Date.now();let best=null;
+  rvRows().forEach(r=>[rvLeg(r.ida),rvLeg(r.vuelta)].forEach(l=>{if(l&&rvLegEnd(l)>=now&&(!best||l.d<best.d))best={r:r.rival,retirado:stcRetirado(r.rival),...l};}));
+  return best;}
 function rvCur(){const auto=rvAutoNext();if(!RVS.sel||RVS.selFor!==auto||!rvRows().some(r=>r.rival===RVS.sel)){RVS.sel=auto;RVS.selFor=auto;}return RVS.sel;}
 
 // ficha = base (Excel o copia) + cambios hechos aquí
