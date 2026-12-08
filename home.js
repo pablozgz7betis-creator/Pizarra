@@ -22,7 +22,7 @@ function hmPaintCrests(){document.querySelectorAll(".crestslot").forEach(n=>{n.i
 
 // menú de la portada: bloques bajos y anchos, en el orden del día a día
 const HM_MENU=[
- {k:"plantilla",t:"Plantilla",ic:"plantilla",c:"#F7F9F3",i:"#16231B",soon:true},
+ {k:"plantilla",t:"Plantilla",ic:"plantilla",c:"#F7F9F3",i:"#16231B",go:"plantilla"},
  {k:"jornada",t:"Jornada",ic:"once",c:"#F2C230",i:"#2A1F05",go:"once"},
  {k:"ej",t:"Entrenamiento",ic:"ej",c:"#D9483B",i:"#FFFFFF",go:"ej"},
  {k:"psico",t:"Psicología",ic:"psico",c:"#6C4FA3",i:"#FFFFFF",soon:true},
@@ -34,7 +34,9 @@ const HM_TABCOL={tabHome:"var(--s-home)",tabOnce:"var(--s-once)",tabAbp:"var(--s
 const HM_TABIC={tabHome:"home",tabOnce:"once",tabAbp:"abp",tabEj:"ej",tabRival:"rival"};
 
 function hmStatus(k){try{
-  if(k==="plantilla"){const n=DATA&&DATA.source==="excel"&&DATA.players?DATA.players.length:0;return n?`En construcción · ${n} jugadores`:"En construcción";}
+  if(k==="plantilla"){if(typeof JUG==="undefined"||!JUG)return "Carga el Excel de plantilla para empezar";const ms=JUG.order.filter(m=>JUG.players[m]);
+    const out=ms.filter(m=>unavailable.has(m)).length;const pdi=ms.reduce((a,m)=>a+((JUG.players[m].pdi&&JUG.players[m].pdi.obj)||[]).filter(o=>o.estado==="Sin empezar"||o.estado==="En curso").length,0);
+    return [`${ms.length} jugadores`,out?`${out} no disponible${out>1?"s":""}`:"",pdi?`${pdi} objetivos de PDI en marcha`:""].filter(Boolean).join(" · ");}
   if(k==="psico"||k==="fisico"||k==="analista")return "En construcción";
   if(k==="jornada"){const fx=typeof rvNextFixture==="function"?rvNextFixture():null;const nx=fx&&fx.retirado?"Esta semana descansamos":(()=>{const n=rvAutoNext();if(!n)return "";const l=rvNextLeg(rvFicha(n));return `${l?l.txt.split(" · ")[0]+" · ":""}${n}`;})();
     return [nx,sys].filter(Boolean).join(" · ");}
@@ -167,7 +169,7 @@ $("#viewHome").addEventListener("click",e=>{const b=e.target.closest("button");i
 // ABP: un solo bloque con «A favor / En contra»
 $("#abpMode").addEventListener("click",e=>{const m=e.target.closest("button")?.dataset.m;if(m&&m!==tab)setTab(m);});
 // barra de sección (fuera de la portada): volver al inicio y nombre del bloque
-const HM_TITLES={once:["Jornada","once","#F2C230"],abp:["Jornada","once","#F2C230"],abpd:["Jornada","once","#F2C230"],ej:["Entrenamientos","ej","#FF8A7A"],rival:["Scouting","rival","#8DB8F0"]};
+const HM_TITLES={plantilla:["Plantilla","plantilla","#F7F9F3"],once:["Jornada","once","#F2C230"],abp:["Jornada","once","#F2C230"],abpd:["Jornada","once","#F2C230"],ej:["Entrenamientos","ej","#FF8A7A"],rival:["Scouting","rival","#8DB8F0"]};
 (()=>{const h=document.querySelector("header.top");if(!h)return;const d=document.createElement("div");d.className="secbar";d.id="secbar";h.insertBefore(d,h.firstChild);
   d.addEventListener("click",e=>{if(e.target.closest("[data-home]")){setTab("home");window.scrollTo({top:0});return;}
     const j=e.target.closest("[data-jsub]");if(j&&j.dataset.jsub!==tab&&!(j.dataset.jsub==="abp"&&tab==="abpd"))setTab(j.dataset.jsub);});})();
