@@ -84,20 +84,24 @@ function parseJug(wb,motes){
       Object.assign(P[m],{edad:num(g(r,"edad")),dem:t(g(r,"dem")),dem2:t(g(r,"dem2")),pos:t(g(r,"pos")),pie:t(g(r,"pie")),alt:num(g(r,"alt")),peso:num(g(r,"peso")),club:num(g(r,"club")),niv:t(g(r,"niv")),obs:t(g(r,"obs"))});}});
   // debilidades: la hoja usa nombre y apellidos → se busca la fila de PLANTILLA que más se parece
   const byRow={};Object.entries(rowOf).forEach(([m,i])=>byRow[i]=m);
+  const matchFull=name=>{const tk=nz(name).split(" ").filter(t=>t.length>=3);let best=-1,bs=0;
+    pr.forEach((x,i)=>{const s=tk.filter(t=>x.tok.includes(t)).reduce((a,t)=>a+(x.ape.includes(t)?2:1),0);if(s>bs){bs=s;best=i;}});return byRow[best]||null;};
   const dh=DB.findIndex(r=>(r||[]).some(v=>/^JUGADOR$/.test(nz(v))));
-  if(dh>=0)DB.slice(dh+1).forEach(r=>{if(!r||!nz(r[0]))return;const tk=nz(r[0]).split(" ").filter(t=>t.length>=3);let best=-1,bs=0;
-    pr.forEach((x,i)=>{const s=tk.filter(t=>x.tok.includes(t)).reduce((a,t)=>a+(x.ape.includes(t)?2:1),0);if(s>bs){bs=s;best=i;}});
-    const m=byRow[best];if(!m)return;const t=v=>v==null?"":String(v).replace(/\s+/g," ").trim();
+  if(dh>=0)DB.slice(dh+1).forEach(r=>{if(!r||!nz(r[0]))return;
+    const m=matchFull(r[0]);if(!m)return;const t=v=>v==null?"":String(v).replace(/\s+/g," ").trim();
     const deb={tec:t(r[2]),tac:t(r[3]),fis:"",men:t(r[4])};const plan=t(r[5]);const area=(/^(t[eé]cnica|t[aá]ctica|f[ií]sica|mental)/i.exec(plan)||[])[1]||"";
     const A=area?PL_AREA_PDI.find(a=>nz(a)===nz(area))||"":"";
     P[m].pdi={deb,obj:plan?[{id:"o"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),area:A||(area?area:""),plan:A?plan.replace(/^[^:]*:\s*/,""):plan,ind:t(r[6]),resp:"",rev:"",estado:PL_ESTADOS.includes(t(r[7]))?t(r[7]):"Sin empezar"}]:[]};});
   motes.forEach(m=>{P[m].pdi=P[m].pdi||{deb:{tec:"",tac:"",fis:"",men:""},obj:[]};});
-  return {v:1,labels,order:motes.slice(),players:P,loaded:Date.now(),edited:0};
+  const res={v:1,labels,order:motes.slice(),players:P,loaded:Date.now(),edited:0};
+  Object.defineProperty(res,"_match",{value:matchFull,enumerable:false}); // solo para importar otras hojas; no se guarda
+  return res;
 }
 // llamada desde «Cargar documentos» con el libro de plantilla
 function plFromWorkbook(wb){
   const motes=(DATA&&DATA.players?DATA.players:[]).map(p=>p.name);
   const j=parseJug(wb,motes);JUG=j;saveJug();applyJug();plMsg="";
+  if(typeof ausFromWorkbook==="function")ausFromWorkbook(wb,j._match);
 }
 
 // ---------------------------------------------------------------- edición

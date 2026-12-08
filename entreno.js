@@ -1,0 +1,204 @@
+// ================================================================ ENTRENAMIENTO: semana real, ausencias, sesiones guardadas, carga planificada, dibujos y temporada
+const LSS="pizarraSem.v1",LSAU="pizarraAus.v1",LSD="pizarraDib.v1";
+let SEM={w:{},ses:{}},AUS={reg:{}},DIB={},ejSub="semana";
+function loadEnt(){const g=(k,d)=>{try{const s=JSON.parse(localStorage.getItem(k)||"null");return s&&typeof s==="object"?s:d;}catch(e){return d;}};
+  SEM=g(LSS,{w:{},ses:{}});SEM.w=SEM.w||{};SEM.ses=SEM.ses||{};AUS=g(LSAU,{reg:{}});AUS.reg=AUS.reg||{};DIB=g(LSD,{});}
+const saveSem=()=>{try{localStorage.setItem(LSS,JSON.stringify(SEM));}catch(e){}};
+const saveAus=()=>{try{localStorage.setItem(LSAU,JSON.stringify(AUS));}catch(e){}};
+const saveDib=()=>{try{localStorage.setItem(LSD,JSON.stringify(DIB));}catch(e){}};
+const entIso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const entDay=(lunes,o)=>{const d=new Date(lunes+"T12:00:00");d.setDate(d.getDate()+o);return entIso(d);};
+const DOW_N=["lunes","martes","miércoles","jueves","viernes","sábado","domingo"];
+const entFmt=iso=>{const d=new Date(iso+"T12:00:00");return `${DOW_N[(d.getDay()+6)%7]} ${d.getDate()}-${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][d.getMonth()]}`;};
+
+// ---------------------------------------------------------------- partido de la semana y MD
+function wkMatch(n){const C=PLN.cal;if(!C)return null;const W=C.weeks.find(w=>w.n===n);if(!W||!/^J\d+$/.test(W.jor||"")||stcRetirado(W.rival))return null;
+  const o=SEM.w[n]||{};const s=C.sessions.find(x=>x.match&&weekOfDate(x.date)===n);const dow=o.dia!=null&&o.dia!==""?+o.dia:(s?s.dow:6);
+  return {dow,hora:o.hora||"",date:entDay(W.lunes,dow)};}
+function mdFor(n,dow){const m=wkMatch(n);if(!m)return null;const d=m.dow-dow;return d>0?"MD-"+d:d===0?"MD":"MD+"+(-d);}
+const MD_TEN={"MD-5":"duración","MD-4":"tensión","MD-3":"duración","MD-2":"velocidad","MD-1":"activación"};
+function wkMatchHtml(n,W){const m=wkMatch(n);if(!m)return "";const o=SEM.w[n]||{};
+  return `<div class="wkmatch"><label>Se juega el <select id="wkDia" aria-label="Día del partido">${[5,6,4].map(d=>`<option value="${d}"${m.dow===d?" selected":""}>${DOW_N[d]} ${entFmt(entDay(W.lunes,d)).split(" ")[1]}</option>`).join("")}</select></label>
+    <label>a las <input id="wkHora" type="time" value="${esc(o.hora||"")}" aria-label="Hora del partido"></label>${m.dow===5?`<span class="tag">Sábado: el viernes es MD-1</span>`:""}</div>`;}
+
+// ---------------------------------------------------------------- carga planificada (UA = minutos × esfuerzo percibido previsto)
+const RPE_CF={1:3,2:4,3:5,4:6.5,5:8};
+const LOAD_OBJ={"MD-5":[450,600],"MD-4":[400,520],"MD-3":[450,600],"MD-2":[250,350],"MD-1":[150,250]};
+function loadOf(items){const xs=(items||[]).map(id=>EJ&&EJ.items?EJ.items.find(x=>x.id===id):null).filter(Boolean);let ua=RUTINAS*3,min=RUTINAS,sin=0;
+  xs.forEach(x=>{if(!x.total){sin++;return;}min+=x.total;ua+=x.total*(RPE_CF[lv(x.cf)]||5);});return {ua:Math.round(ua),min,sin,n:xs.length};}
+function loadTag(L,md){const o=LOAD_OBJ[md];if(!o||!L.n)return "";const c=L.ua<o[0]*0.9?"bajo":L.ua>o[1]*1.1?"alto":"ok";
+  return `<span class="ldtag ${c}" title="Objetivo orientativo para ${md} (${MD_TEN[md]||""}): ${o[0]}-${o[1]} UA">${L.ua} UA${c==="alto"?" · por encima":c==="bajo"?" · por debajo":""}</span>`;}
+const sesOf=d=>SEM.ses[d]||null;
+function sesDayHtml(d,ap,md){const xs=ap.items.map(id=>EJ&&EJ.items?EJ.items.find(x=>x.id===id):null).filter(Boolean);const L=loadOf(ap.items);
+  return `<ol class="wkses">${xs.map(x=>`<li>${dibThumb(x.id)}<span><b>${esc(x.id)}</b> ${esc(x.nombre)}${x.total?` · ${x.total}'`:""}</span></li>`).join("")}</ol>
+    <div class="wkload">${L.min}' · ${loadTag(L,md)||`${L.ua} UA`}</div>
+    <button type="button" class="btn" data-ses-open="${d}">Abrir en «Sesión»</button>`;}
+function saveSesTo(d,md){SEM.ses[d]={items:sess.items.slice(),md,t:Date.now()};saveSem();}
+
+// ---------------------------------------------------------------- ausencias
+const AU_COD=[["","Presente"],["F","Falta sin avisar"],["J","Justificada (avisó)"],["L","Lesión o enfermedad"],["A","Sin clasificar"]];
+const auNext=c=>{const i=AU_COD.findIndex(x=>x[0]===(c||""));return AU_COD[(i+1)%AU_COD.length][0];};
+function auPlayers(){if(!DATA||DATA.source!=="excel")return [];const ord=(typeof JUG!=="undefined"&&JUG&&JUG.order)||[];
+  return DATA.players.map(p=>p.name).sort((a,b)=>{const ia=ord.indexOf(a),ib=ord.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib);});}
+function auTot(m,from){const t={F:0,J:0,L:0,A:0};Object.entries(AUS.reg).forEach(([d,r])=>{if(from&&d<from)return;const c=r&&r[m];if(c&&t[c]!=null)t[c]++;});return t;}
+function trainDays(W){return /navidad|libre|santa|vacac/i.test(W.meso||"")?[]:[1,2,4].map(o=>entDay(W.lunes,o));}
+function renderAus(n,W){const box=$("#aus");if(!box)return;const ms=auPlayers();
+  if(!ms.length){box.innerHTML=`<div class="wkhead"><h2>Ausencias</h2></div><p class="note" style="margin:0">Carga el Excel de plantilla para pasar lista.</p>`;return;}
+  const days=trainDays(W);const o=SEM.w[n]||{};const hoy=entIso(new Date());
+  const lunes2=entDay(W.lunes,-7);const sum=ms.map(m=>({m,t:auTot(m),r:auTot(m,lunes2)}));
+  const perDay=days.map(d=>ms.filter(m=>AUS.reg[d]&&AUS.reg[d][m]).length);
+  const lastD=[...days].reverse().find(d=>d<=hoy&&AUS.reg[d]);const les=lastD?ms.filter(m=>AUS.reg[lastD][m]==="L"&&!unavailable.has(m)):[];
+  box.innerHTML=`<div class="wkhead"><div><h2>Ausencias</h2><div class="muted" style="font-size:12.5px">Pulsa una casilla para cambiarla: ${AU_COD.slice(1).map(([c,t])=>`<b class="auc ${c}">${c}</b> ${t.toLowerCase()}`).join(" · ")}</div></div></div>
+    ${days.length?`<div class="autbl" role="table" aria-label="Ausencias de la semana ${n}">
+      <div class="aur hdr" role="row"><span role="columnheader">Jugador</span>${days.map((d,i)=>`<span role="columnheader"><span class="lg">${entFmt(d)}</span><span class="sh">${"LMXJVSD"[(new Date(d+"T12:00:00").getDay()+6)%7]} ${+d.slice(8)}</span><small>${perDay[i]?`${perDay[i]} fuera`:""}</small></span>`).join("")}<span role="columnheader" title="Últimas 2 semanas">2 sem.</span><span role="columnheader"><span class="lg">Temporada</span><span class="sh">Total</span></span></div>
+      ${sum.map(({m,t,r})=>{const tot=t.F+t.J+t.L+t.A,rr=r.F+r.J+r.L+r.A;return `<div class="aur" role="row"><span role="cell" class="aun">${esc(shortName(m))}</span>${days.map(d=>{const c=(AUS.reg[d]||{})[m]||"";
+        return `<span role="cell"><button type="button" class="aub ${c}" data-au="${d}|${esc(m)}" aria-label="${esc(shortName(m))}, ${entFmt(d)}: ${AU_COD.find(x=>x[0]===c)[1]}">${c||"·"}</button></span>`;}).join("")}
+        <span role="cell" class="aus2${rr>=2?" hi":""}">${rr||""}</span><span role="cell" class="aust" title="F ${t.F} · J ${t.J} · L ${t.L} · A ${t.A}">${tot?`${tot}${t.F?` <i class="auc F">F${t.F}</i>`:""}${t.L?` <i class="auc L">L${t.L}</i>`:""}`:""}</span></div>`;}).join("")}</div>`
+      :`<p class="note" style="margin:0">Semana sin entrenamientos.</p>`}
+    ${les.length?`<div class="banner"><b>Lesionados o enfermos el ${entFmt(lastD)}:</b><span>${les.map(m=>esc(shortName(m))).join(", ")}.</span><button type="button" class="btn" data-au-out="${esc(les.join("|"))}">Marcarlos no disponibles en la Jornada</button></div>`:""}
+    <label class="aunotes"><span>Notas de la semana</span><textarea class="txtin" id="wkNotas" rows="3" placeholder="Lo que pase esta semana: quién llega tocado, avisos, cambios de horario…">${esc(o.notas||"")}</textarea></label>`;
+}
+
+// ---------------------------------------------------------------- importar ausencias del Excel de plantilla (solo si la app aún no tiene)
+function ausFromWorkbook(wb,match){if(!match||Object.keys(AUS.reg).length)return 0;const R=sheetRows(wb,"AUSENCIAS");if(!R)return 0;
+  const hr=R.findIndex(r=>r&&/^jugador$/i.test(String(r[0]||"").trim()));if(hr<0)return 0;const H=R[hr];
+  // columnas de fecha del registro de temporada (a partir de la columna M)
+  const cols=[];for(let c=12;c<H.length;c++){const d=xlDate(H[c]);if(/^\d{4}-\d{2}-\d{2}$/.test(d))cols.push([c,d]);}
+  let n=0;R.slice(hr+1).forEach(r=>{if(!r||!r[0])return;const m=match(String(r[0]));if(!m)return;cols.forEach(([c,d])=>{const v=String(r[c]??"").trim().toUpperCase();if(/^[FJLA]$/.test(v)){(AUS.reg[d]=AUS.reg[d]||{})[m]=v;n++;}});});
+  if(n)saveAus();return n;}
+
+// ---------------------------------------------------------------- dibujo de ejercicios
+const DB_TOOLS=[["sel","Mover"],["a","Jugador rojo"],["b","Jugador azul"],["c","Comodín"],["g","Portero"],["cono","Cono"],["bal","Balón"],["port","Portería"],["mini","Miniportería"],["pase","Pase"],["cond","Conducción"],["mov","Desmarque"],["zona","Zona"],["txt","Texto"]];
+const DB_COL={a:"#D9483B",b:"#2F6FD0",c:"#F2C230",g:"#1E9E55"};
+function dibDims(d){if(d.bg==="medio")return [52.5,68];if(d.bg==="zona")return [Math.max(8,d.w||40),Math.max(8,d.h||30)];return [105,68];}
+function dibSvg(d,opt){opt=opt||{};const [Wd,Hd]=dibDims(d);const Mx=Math.max(Wd,Hd);const m=Math.max(1,Mx*.045);const k=Mx/105;const r=Mx*(Mx<40?.026:.019);const sw=Mx*.0036;const fs=Mx*.03;
+  let s=`<svg class="dibsvg${opt.cls?" "+opt.cls:""}" viewBox="${-m} ${-m} ${Wd+2*m} ${Hd+2*m}"${opt.edit?` style="width:min(100%,calc(66vh * ${((Wd+2*m)/(Hd+2*m)).toFixed(3)}))"`:""} xmlns="http://www.w3.org/2000/svg"${opt.id?` id="${opt.id}"`:""} role="img" aria-label="${esc(opt.label||"Dibujo del ejercicio")}">
+    <defs><marker id="ah${opt.id||""}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="${4}" markerHeight="${4}" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker></defs>
+    <rect x="${-m}" y="${-m}" width="${Wd+2*m}" height="${Hd+2*m}" fill="#2E7D4A"/>`;
+  for(let i=0;i<Wd;i+=Wd/10)s+=`<rect x="${i}" y="0" width="${Wd/20}" height="${Hd}" fill="#fff" fill-opacity=".045"/>`;
+  const L=`fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${sw}"`;
+  if(d.bg==="zona")s+=`<rect x="0" y="0" width="${Wd}" height="${Hd}" ${L} stroke-dasharray="${sw*5} ${sw*3.5}"/><text x="${Wd/2}" y="${-m*.3}" text-anchor="middle" font-size="${fs*.75}" fill="#fff" fill-opacity=".8">${Math.round(Wd)} × ${Math.round(Hd)} m</text>`;
+  else{s+=`<rect x="0" y="0" width="${Wd}" height="${Hd}" ${L}/>`;const half=d.bg==="medio";
+    const area=(x0,dir)=>`<rect x="${dir>0?x0:x0-16.5}" y="${(Hd-40.3)/2}" width="16.5" height="40.3" ${L}/><rect x="${dir>0?x0:x0-5.5}" y="${(Hd-18.3)/2}" width="5.5" height="18.3" ${L}/><circle cx="${x0+dir*11}" cy="${Hd/2}" r=".3" fill="#fff"/>`;
+    if(!half){s+=`<line x1="${Wd/2}" y1="0" x2="${Wd/2}" y2="${Hd}" ${L}/><circle cx="${Wd/2}" cy="${Hd/2}" r="9.15" ${L}/>`+area(0,1)+area(Wd,-1);}
+    else{s+=`<path d="M0 ${Hd/2-9.15}A9.15 9.15 0 0 1 0 ${Hd/2+9.15}" ${L}/>`+area(Wd,-1);}}
+  (d.it||[]).forEach((o,i)=>{const sel=opt.sel===i?` class="dsel"`:"";const di=opt.edit?` data-i="${i}"`:"";
+    if(["a","b","c","g"].includes(o.t))s+=`<g${di}${sel} transform="translate(${o.x} ${o.y})"><circle r="${r}" fill="${DB_COL[o.t]}" stroke="#fff" stroke-width="${sw*.8}"/>${o.n?`<text y="${r*.38}" text-anchor="middle" font-size="${r*1.05}" font-weight="700" fill="${o.t==="c"?"#2a1f05":"#fff"}">${esc(o.n)}</text>`:""}</g>`;
+    else if(o.t==="cono")s+=`<path${di}${sel} d="M${o.x} ${o.y-r*.8}L${o.x+r*.7} ${o.y+r*.55}H${o.x-r*.7}Z" fill="#FF8C1A" stroke="#fff" stroke-width="${sw*.5}"/>`;
+    else if(o.t==="bal")s+=`<circle${di}${sel} cx="${o.x}" cy="${o.y}" r="${r*.55}" fill="#fff" stroke="#111" stroke-width="${sw*.6}"/>`;
+    else if(o.t==="port"||o.t==="mini"){const h=o.t==="port"?7.32:3;const vert=o.v!==false;s+=`<rect${di}${sel} x="${vert?o.x-.6:o.x-h/2}" y="${vert?o.y-h/2:o.y-.6}" width="${vert?1.2:h}" height="${vert?h:1.2}" fill="#fff" stroke="#111" stroke-width="${sw*.4}"/>`;}
+    else if(o.t==="txt")s+=`<text${di}${sel} x="${o.x}" y="${o.y}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#fff" stroke="#16231B" stroke-width="${sw*.9}" paint-order="stroke">${esc(o.s||"")}</text>`;
+    else if(o.t==="zona")s+=`<rect${di}${sel} x="${Math.min(o.x,o.x+o.w)}" y="${Math.min(o.y,o.y+o.h)}" width="${Math.abs(o.w)}" height="${Math.abs(o.h)}" fill="${o.c||"#F2C230"}" fill-opacity=".22" stroke="${o.c||"#F2C230"}" stroke-width="${sw}" stroke-dasharray="${sw*4} ${sw*2.5}"/>`;
+    else if(o.t==="pase"||o.t==="mov"||o.t==="cond"){let dpath;
+      if(o.t==="cond"){const dx=o.x2-o.x1,dy=o.y2-o.y1,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len,waves=Math.max(2,Math.round(len/(r*2.4))),N=waves*8;let p=`M${o.x1} ${o.y1}`;
+        for(let j=1;j<=N;j++){const t=j/N,a=t>.88?0:Math.sin(t*waves*2*Math.PI)*r*.5;p+=`L${(o.x1+dx*t+nx*a).toFixed(2)} ${(o.y1+dy*t+ny*a).toFixed(2)}`;}dpath=p;}
+      else dpath=`M${o.x1} ${o.y1}L${o.x2} ${o.y2}`;
+      s+=`<path${di}${sel} d="${dpath}" fill="none" stroke="#fff" stroke-width="${sw*1.3}"${o.t==="pase"?` stroke-dasharray="${sw*4} ${sw*3}"`:""} marker-end="url(#ah${opt.id||""})" stroke-linecap="round"/>`;
+      if(opt.edit)s+=`<path data-i="${i}" d="M${o.x1} ${o.y1}L${o.x2} ${o.y2}" stroke="transparent" stroke-width="${r*1.6}"/>`;}
+  });
+  if(opt.extra)s+=opt.extra;
+  return s+`</svg>`;}
+function dibThumb(id){const d=DIB[id];return d&&d.it&&d.it.length?`<span class="dibth" aria-hidden="true">${dibSvg(d,{id:"t"+id})}</span>`:"";}
+function dibDetail(x){const box=$("#dibBox");if(!box)return;const d=DIB[x.id];
+  box.innerHTML=`<h3>Dibujo</h3>${d&&d.it&&d.it.length?`<div class="dibprev">${dibSvg(d,{id:"p"+x.id,label:"Dibujo de "+x.nombre})}</div>`:`<p class="txt muted">Sin dibujo todavía.</p>`}
+    <div class="dibacts"><button type="button" class="btn${d?"":" primary"}" data-dib-ed="${esc(x.id)}">${d?"Editar el dibujo":"Dibujar el ejercicio"}</button>${d?`<button type="button" class="btn" data-dib-png="${esc(x.id)}">Descargar imagen</button>`:""}</div>`;}
+async function dibPng(d,name){const svg=dibSvg(d,{id:"x"});const [Wd,Hd]=dibDims(d);const ratio=(Hd+6)/(Wd+6);const W_=1600,H_=Math.round(W_*ratio);
+  const img=new Image();const url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));
+  await new Promise((ok,ko)=>{img.onload=ok;img.onerror=ko;img.src=url;});const c=document.createElement("canvas");c.width=W_;c.height=H_;c.getContext("2d").drawImage(img,0,0,W_,H_);URL.revokeObjectURL(url);
+  const blob=await new Promise(r=>c.toBlob(r,"image/png"));const dl=await DLP;await dl.save({filename:`${name}.png`,data:blob});}
+// editor
+let DE=null; // {id,d,tool,sel,hist,drag,txt}
+function dibOpen(id){const x=EJ.items.find(e=>e.id===id);const base=DIB[id]?JSON.parse(JSON.stringify(DIB[id])):{bg:x&&x.largo&&x.ancho?"zona":"campo",w:x&&x.largo||40,h:x&&x.ancho||30,it:[]};
+  DE={id,x,d:base,tool:"a",sel:-1,hist:[],drag:null,txt:""};
+  let m=$("#dibModal");if(!m){m=document.createElement("div");m.id="dibModal";m.className="dibm";m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");document.body.appendChild(m);}
+  m.hidden=false;document.body.classList.add("noscroll");dibPaint(true);}
+function dibClose(){const m=$("#dibModal");if(m)m.hidden=true;document.body.classList.remove("noscroll");DE=null;}
+function dibPush(){DE.hist.push(JSON.stringify(DE.d));if(DE.hist.length>60)DE.hist.shift();}
+function dibPaint(full){const m=$("#dibModal");if(!m||!DE)return;const d=DE.d;
+  if(full){m.innerHTML=`<div class="dibbox"><div class="dibhead"><div><div class="kicker">${esc(DE.id)}</div><h2>${esc(DE.x?DE.x.nombre:"Ejercicio")}</h2></div>
+      <div class="dibacts"><button type="button" class="btn" data-de="cancel">Cancelar</button><button type="button" class="btn primary" data-de="save">Guardar</button></div></div>
+    <div class="dibtools" role="toolbar" aria-label="Herramientas de dibujo">${DB_TOOLS.map(([k,t])=>`<button type="button" class="dt dt-${k}" data-tool="${k}" aria-pressed="${DE.tool===k}" title="${t}"><span class="ic"></span>${t}</button>`).join("")}</div>
+    <div class="dibstage" id="dibStage"></div><p class="muted dibhint" id="dibHint"></p>
+    <div class="dibopts"><label>Fondo <select data-de="bg"><option value="campo"${d.bg==="campo"?" selected":""}>Campo entero</option><option value="medio"${d.bg==="medio"?" selected":""}>Medio campo</option><option value="zona"${d.bg==="zona"?" selected":""}>Espacio del ejercicio</option></select></label>
+      <span class="dibzona"${d.bg==="zona"?"":" hidden"}><label>Largo <input type="number" min="8" max="105" data-de="w" value="${d.w||40}"> m</label> <label>Ancho <input type="number" min="8" max="68" data-de="h" value="${d.h||30}"> m</label></span>
+      <label class="dibtxt">Texto <input type="text" maxlength="30" data-de="txt" value="${esc(DE.txt)}" placeholder="Escribe y pulsa en el campo"></label>
+      <button type="button" class="btn" data-de="undo">Deshacer</button><button type="button" class="btn" data-de="rot">Girar portería</button><button type="button" class="btn" data-de="del">Borrar lo seleccionado</button><button type="button" class="btn" data-de="clear">Vaciar</button></div>
+    </div>`;}
+  m.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool===DE.tool));
+  const z=m.querySelector(".dibzona");if(z)z.hidden=d.bg!=="zona";
+  $("#dibStage").innerHTML=dibSvg(DE.pv?{...d,it:d.it.concat([DE.pv])}:d,{id:"ed",edit:true,sel:DE.sel,label:"Lienzo del dibujo"});
+  $("#dibHint").textContent={sel:"Pulsa un elemento para seleccionarlo y arrástralo para moverlo.",pase:"Arrastra desde el origen hasta el destino del pase.",cond:"Arrastra para dibujar la conducción.",mov:"Arrastra para dibujar el desmarque.",zona:"Arrastra para marcar la zona.",txt:"Escribe el texto arriba y pulsa en el campo."}[DE.tool]||"Pulsa en el campo para colocarlo.";}
+function dibPt(e){const svg=$("#dibStage svg");const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());const [Wd,Hd]=dibDims(DE.d);
+  return {x:Math.round(Math.max(-2,Math.min(Wd+2,q.x))*10)/10,y:Math.round(Math.max(-2,Math.min(Hd+2,q.y))*10)/10};}
+document.addEventListener("pointerdown",e=>{if(!DE||!e.target.closest("#dibStage svg"))return;e.preventDefault();const p=dibPt(e);const t=DE.tool;
+  const hit=e.target.closest("[data-i]");
+  if(t==="sel"){DE.sel=hit?+hit.dataset.i:-1;if(hit){dibPush();DE.drag={k:"move",p0:p,o0:JSON.parse(JSON.stringify(DE.d.it[DE.sel]))};}dibPaint();return;}
+  if(["pase","cond","mov","zona"].includes(t)){DE.drag={k:t,p0:p,p1:p};return;}
+  DE.drag={k:"place",p0:p};});
+document.addEventListener("pointermove",e=>{if(!DE||!DE.drag)return;const p=dibPt(e);const g=DE.drag;
+  if(g.k==="move"){const o=DE.d.it[DE.sel],dx=p.x-g.p0.x,dy=p.y-g.p0.y,a=g.o0;if(o.x1!=null){o.x1=a.x1+dx;o.y1=a.y1+dy;o.x2=a.x2+dx;o.y2=a.y2+dy;}else{o.x=a.x+dx;o.y=a.y+dy;}dibPaint();return;}
+  if(g.k!=="place"){g.p1=p;DE.pv=g.k==="zona"?{t:"zona",x:g.p0.x,y:g.p0.y,w:p.x-g.p0.x,h:p.y-g.p0.y}:{t:g.k,x1:g.p0.x,y1:g.p0.y,x2:p.x,y2:p.y};dibPaint();}});
+document.addEventListener("pointerup",e=>{if(!DE||!DE.drag)return;const g=DE.drag;DE.drag=null;DE.pv=null;const p=g.p1||g.p0;
+  if(g.k==="move"){dibPaint();return;}
+  if(g.k==="place"){const t=DE.tool;dibPush();const o={t,x:g.p0.x,y:g.p0.y};
+    if(["a","b","c","g"].includes(t)){if(t!=="g"&&t!=="c")o.n=String(DE.d.it.filter(i=>i.t===t).length+1);}
+    if(t==="txt"){if(!DE.txt.trim()){DE.hist.pop();$("#dibHint").textContent="Escribe primero el texto arriba.";return;}o.s=DE.txt.trim();}
+    DE.d.it.push(o);DE.sel=DE.d.it.length-1;dibPaint();return;}
+  const q=g.p1||p;if(Math.hypot(q.x-g.p0.x,q.y-g.p0.y)<1){dibPaint();return;}dibPush();
+  DE.d.it.push(g.k==="zona"?{t:"zona",x:g.p0.x,y:g.p0.y,w:q.x-g.p0.x,h:q.y-g.p0.y}:{t:g.k,x1:g.p0.x,y1:g.p0.y,x2:q.x,y2:q.y});DE.sel=DE.d.it.length-1;dibPaint();});
+document.addEventListener("click",async e=>{
+  const ed=e.target.closest("[data-dib-ed]");if(ed){dibOpen(ed.dataset.dibEd);return;}
+  const pn=e.target.closest("[data-dib-png]");if(pn){const id=pn.dataset.dibPng;try{await dibPng(DIB[id],`dibujo_${id}`);}catch(err){}return;}
+  if(!DE)return;const tb=e.target.closest("[data-tool]");if(tb){DE.tool=tb.dataset.tool;DE.sel=-1;dibPaint();return;}
+  const a=e.target.closest("button[data-de]");if(!a)return;const k=a.dataset.de;
+  if(k==="cancel"){dibClose();return;}
+  if(k==="save"){const id=DE.id;if(DE.d.it.length)DIB[id]=DE.d;else delete DIB[id];saveDib();dibClose();if(typeof renderEj==="function")renderEj();return;}
+  if(k==="undo"){const h=DE.hist.pop();if(h){DE.d=JSON.parse(h);DE.sel=-1;dibPaint();}return;}
+  if(k==="rot"){const o=DE.d.it[DE.sel];if(o&&(o.t==="port"||o.t==="mini")){dibPush();o.v=o.v===false;dibPaint();}return;}
+  if(k==="del"){if(DE.sel>=0){dibPush();DE.d.it.splice(DE.sel,1);DE.sel=-1;dibPaint();}return;}
+  if(k==="clear"){if(DE.d.it.length){dibPush();DE.d.it=[];DE.sel=-1;dibPaint();}return;}});
+document.addEventListener("change",e=>{if(!DE)return;const k=e.target.dataset&&e.target.dataset.de;if(!k)return;
+  if(k==="bg"){dibPush();DE.d.bg=e.target.value;dibPaint();}else if(k==="w"||k==="h"){dibPush();DE.d[k]=Math.max(8,num(e.target.value)||30);dibPaint();}});
+document.addEventListener("input",e=>{if(DE&&e.target.dataset&&e.target.dataset.de==="txt"){DE.txt=e.target.value;if(DE.tool!=="txt"){DE.tool="txt";const m=$("#dibModal");m.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool==="txt"));}}});
+document.addEventListener("keydown",e=>{if(!DE)return;if(e.key==="Escape"){dibClose();return;}
+  if((e.key==="Delete"||e.key==="Backspace")&&DE.sel>=0&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();dibPush();DE.d.it.splice(DE.sel,1);DE.sel=-1;dibPaint();}
+  if((e.ctrlKey||e.metaKey)&&e.key==="z"){e.preventDefault();const h=DE.hist.pop();if(h){DE.d=JSON.parse(h);DE.sel=-1;dibPaint();}}});
+
+// ---------------------------------------------------------------- temporada (macrociclo, mesociclos y microciclos)
+function renderTemporada(){const box=$("#temporada");if(!box)return;const C=PLN.cal;
+  if(!C){box.innerHTML=`<p class="note">Carga el calendario de la temporada para ver la planificación.</p>`;return;}
+  const cur=todayWeek();const groups=[];C.weeks.forEach(w=>{const g=groups[groups.length-1];if(g&&g.k===w.meso)g.w.push(w);else groups.push({k:w.meso,w:[w]});});
+  const res=n=>PLN.plan&&PLN.plan.sem[n]&&PLN.plan.sem[n].res;
+  box.innerHTML=`<div class="wkhead"><div><h2>Temporada 2026/27</h2><div class="muted" style="font-size:12.5px">${C.weeks.length} semanas · pulsa una semana para abrirla</div></div></div>
+    <div class="tmacro" aria-label="Macrociclo">${groups.map(g=>`<div class="tm m-${esc(stcNorm(g.k))}" style="flex:${g.w.length}" title="${esc(MESO_N[g.k]||g.k)}: ${g.w.length} semanas"><span>${esc(MESO_N[g.k]||g.k)}</span></div>`).join("")}</div>
+    ${groups.map(g=>{const meso=mesoOf(g.k);return `<section class="tmeso"><header><h3>${esc(MESO_N[g.k]||g.k)}</h3>${meso?`<p>${esc(meso.obj)}${meso.carga?` · <b>carga ${esc(meso.carga)}</b>`:""}${meso.fechas?` · <span class="muted">${esc(meso.fechas)}</span>`:""}</p>`:""}</header>
+      <div class="tweeks">${g.w.map(w=>{const days=trainDays(w);const L=days.map(d=>SEM.ses[d]?loadOf(SEM.ses[d].items).ua:0);const tot=L.reduce((a,b)=>a+b,0);
+        const aus=days.reduce((a,d)=>a+Object.keys(AUS.reg[d]||{}).length,0);const rest=/^J\d+$/.test(w.jor||"")&&stcRetirado(w.rival);const r=res(w.n);
+        return `<button type="button" class="tw${w.n===cur?" cur":""}" data-tw="${w.n}"><span class="twn">S${w.n} <small>${esc(w.rango)}</small></span>
+          <span class="twr">${rest?`Descanso`:/^J\d+$/.test(w.jor||"")?`${stcCrest(w.rival)}${esc(w.jor)} · ${esc(w.rival.replace(/-.*$|\s*\((Casa|Fuera)\)\s*$/i,""))}`:esc(w.rival||MESO_N[w.meso]||"")}</span>
+          ${w.pri?`<span class="twp">${esc(w.pri)}</span>`:""}
+          <span class="twl">${days.length?`<span class="twbars">${L.map(v=>`<i style="height:${Math.min(100,v/6)}%" class="${v?"":"z"}"></i>`).join("")}</span>${tot?`${tot} UA`:"sin sesiones guardadas"}`:"sin entrenos"}${aus?` · ${aus} ausencias`:""}${r?` · ${esc(r)}`:""}</span></button>`;}).join("")}</div></section>`;}).join("")}`;}
+function ejApplySub(){const t=ejSub==="temporada";["#wk","#aus","#sess"].forEach(s=>{const e=$(s);if(e)e.hidden=t;});const em=document.querySelector("#viewEj .ejmain");if(em)em.hidden=t;
+  const tp=$("#temporada");if(tp){tp.hidden=!t;if(t)renderTemporada();}}
+
+// ---------------------------------------------------------------- eventos de la semana
+(()=>{const wk=$("#wk");if(wk){wk.addEventListener("change",e=>{const t=e.target;const n=wkSel??todayWeek();
+    if(t.id==="wkDia"){(SEM.w[n]=SEM.w[n]||{}).dia=+t.value;saveSem();renderWeek();}
+    if(t.id==="wkHora"){(SEM.w[n]=SEM.w[n]||{}).hora=t.value;saveSem();}});
+  wk.addEventListener("click",e=>{const b=e.target.closest("[data-ses-open]");if(!b)return;const ap=SEM.ses[b.dataset.sesOpen];if(!ap)return;
+    sess.items=ap.items.filter(id=>EJ.items.some(x=>x.id===id));sess.day=ap.md||sess.day;saveEj();renderEj();const s=$("#sess");if(s)s.scrollIntoView({behavior:"smooth",block:"start"});});}
+  const au=$("#aus");if(au){au.addEventListener("click",e=>{const b=e.target.closest("[data-au]");if(b){const [d,m]=b.dataset.au.split("|");const r=AUS.reg[d]=AUS.reg[d]||{};const c=auNext(r[m]);
+      if(c)r[m]=c;else delete r[m];if(!Object.keys(r).length)delete AUS.reg[d];saveAus();const n=wkSel??todayWeek();renderAus(n,PLN.cal.weeks.find(w=>w.n===n));
+      const nb=document.querySelector(`[data-au="${CSS.escape(b.dataset.au)}"]`);if(nb)nb.focus();return;}
+    const o=e.target.closest("[data-au-out]");if(o){o.dataset.auOut.split("|").forEach(m=>unavailable.add(m));save();const n=wkSel??todayWeek();renderAus(n,PLN.cal.weeks.find(w=>w.n===n));}});
+    au.addEventListener("change",e=>{if(e.target.id==="wkNotas"){const n=wkSel??todayWeek();(SEM.w[n]=SEM.w[n]||{}).notas=e.target.value.trim();saveSem();}});}
+  const tp=$("#temporada");if(tp)tp.addEventListener("click",e=>{const b=e.target.closest("[data-tw]");if(!b)return;wkSel=+b.dataset.tw;savePl();ejSub="semana";if(typeof hmSecbar==="function")hmSecbar();renderEj();window.scrollTo({top:0});});
+  const ss=$("#sess");if(ss){ss.addEventListener("click",e=>{const b=e.target.closest("[data-ses-save]");if(!b)return;const sel=$("#sesDate");if(!sel||!sel.value)return;const [d,md]=sel.value.split("|");
+    saveSesTo(d,md);renderEj();const t=$("#sToast");if(t){t.textContent=`Guardada en el ${entFmt(d)}`;setTimeout(()=>{t.textContent="";},2200);}});}
+})();
+// fechas a las que se puede guardar la sesión: los entrenos de la semana que se está viendo
+function sesSaveHtml(){if(!PLN.cal||!sess.items.length)return "";const n=wkSel??todayWeek();const W=PLN.cal.weeks.find(w=>w.n===n);if(!W)return "";const days=trainDays(W);if(!days.length)return "";
+  const opts=days.map(d=>{const dw=(new Date(d+"T12:00:00").getDay()+6)%7;const md=mdFor(n,dw)||"Libre";return `<option value="${d}|${md}"${md===sess.day?" selected":""}>${entFmt(d)} · ${md}${SEM.ses[d]?" (sustituye la guardada)":""}</option>`;}).join("");
+  return `<label class="f" for="sesDate">Guardar en<select id="sesDate">${opts}</select></label><button type="button" class="btn primary" data-ses-save="1">Guardar en el calendario</button>`;}
+function entReload(){loadEnt();}
+loadEnt();

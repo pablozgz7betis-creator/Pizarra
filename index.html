@@ -321,7 +321,9 @@ svg.pitch.dragmode .node{touch-action:none;cursor:grab}
 
   <div id="viewEj" role="tabpanel" aria-labelledby="tabEj" hidden style="display:grid;gap:16px">
     <div class="banner" id="ejBanner"></div>
+    <section class="card temp" id="temporada" aria-label="Temporada" hidden></section>
     <section class="card wk" id="wk" aria-label="Semana"></section>
+    <section class="card aus" id="aus" aria-label="Ausencias"></section>
     <section class="card sess" id="sess" aria-label="Sesión del día"></section>
     <div class="ejmain">
       <section class="card ejlist" aria-label="Lista de ejercicios">
@@ -1237,7 +1239,7 @@ const NUMK=new Set(["jmin","jopt","jmax","largo","ancho","m2","series","tserie",
 const LOADS=["Baja","Media-Baja","Media","Media-Alta","Alta"];
 const lv=s=>{const i=LOADS.indexOf(String(s||"").trim());return i<0?0:i+1;};
 const LVC=["var(--off)","var(--l1)","var(--l2)","var(--l3)","var(--l4)","var(--l5)"];
-const MD_DAYS=[["MD-5","Martes · MD-5 · duración"],["MD-4","Miércoles · MD-4 · tensión"],["MD-2","Viernes · MD-2 · velocidad"],["MD-3","MD-3"],["MD-1","MD-1"],["Libre","Libre"]];
+const MD_DAYS=[["MD-5","MD-5 · duración"],["MD-4","MD-4 · tensión"],["MD-3","MD-3 · duración"],["MD-2","MD-2 · velocidad"],["MD-1","MD-1 · activación"],["Libre","Libre"]];
 const RUTINAS=20; // rutina inicial + final
 function xlDate(v){if(typeof v==="number"&&v>20000){const d=new Date(Math.round((v-25569)*864e5));return d.toISOString().slice(0,10);}return v==null?"":String(v).trim();}
 function parseBBDD(wb){
@@ -1356,6 +1358,7 @@ function renderEjDetail(){
     ${x.ticket?`<div><h3>Ticket Bicoach</h3><pre class="ticket">${esc(x.ticket)}</pre></div>`:""}
     ${x.diagrama||x.video?`<div><h3>Recursos</h3><p class="txt">${x.diagrama?"Diagrama: "+link(x.diagrama):""}${x.diagrama&&x.video?"\n":""}${x.video?"Vídeo: "+link(x.video):""}</p></div>`:""}
     <div><h3>Historial</h3><p class="txt">${x.usos.length?`Usado ${x.usos.length} ${x.usos.length===1?"vez":"veces"}: ${esc(x.usos.join(" · "))}${ago!=null?` (último, hace ${ago} día${ago===1?"":"s"})`:""}`:"Sin usos registrados."}${x.eficacia?"\nEficacia: "+esc(x.eficacia):""}${x.notas?"\n"+esc(x.notas):""}</p></div>`;
+  box.insertAdjacentHTML("beforeend",`<div id="dibBox" class="dibbox0"></div>`);if(typeof dibDetail==="function")dibDetail(x);
   $("#dAdd").addEventListener("click",()=>toggleSess(x.id));
   const dc=$("#dCopy");if(dc)dc.addEventListener("click",()=>copyText(x.ticket,"#dToast","Ticket copiado"));
 }
@@ -1370,7 +1373,10 @@ function sessWarnings(){
   xs.forEach(x=>{if(x.md&&x.md!==day&&!/Libre/i.test(x.md))W.push({lvl:"warn",t:`<b>${x.id}</b> está pensado para ${esc(x.md)} y hoy es ${esc(day)}.`});});
   if(day==="MD-2"){xs.forEach(x=>{const l=lv(x.cf);if(l>=5)W.push({lvl:"err",t:`<b>${x.id} es de carga física alta a 48 h del partido.</b> Cámbialo o recórtalo a la mitad.`});else if(l===4)W.push({lvl:"warn",t:`<b>${x.id} es de carga media-alta en MD-2.</b> Series cortas y recuperación completa.`});});}
   if(day==="MD-4"){xs.forEach(x=>{if(x.m2!=null&&x.m2>150&&!/Oleadas|Estaciones/i.test(x.formato||""))W.push({lvl:"warn",t:`<b>${x.id}: ${x.m2} m² por jugador.</b> Es estímulo de duración, no de tensión: recorta series o espacio para no repetir el martes.`});});}
-  if(day==="MD-5"&&xs.every(x=>x.m2!=null&&x.m2<100))W.push({lvl:"warn",t:`<b>Ningún ejercicio en espacio grande.</b> El martes es el día de duración: falta volumen en espacio amplio.`});
+  if(day==="MD-1"){xs.forEach(x=>{const l=lv(x.cf);if(l>=4)W.push({lvl:"err",t:`<b>${x.id}: carga física ${esc(x.cf)} la víspera del partido.</b> MD-1 es activación: nada de duelos reales ni esprints de más de 10 m.`});
+      if(x.m2!=null&&x.m2>150)W.push({lvl:"warn",t:`<b>${x.id}: ${x.m2} m² por jugador.</b> En espacio grande hay esprints largos: no en MD-1.`});});
+    if(tot>60)W.push({lvl:"warn",t:`<b>${tot}' en MD-1.</b> La víspera, 50-55' como mucho.`});}
+  if((day==="MD-5"||day==="MD-3")&&xs.every(x=>x.m2!=null&&x.m2<100))W.push({lvl:"warn",t:`<b>Ningún ejercicio en espacio grande.</b> El martes es el día de duración: falta volumen en espacio amplio.`});
   const hi=xs.map(x=>lv(x.cf)>=4);let run=0,maxRun=0;hi.forEach(h=>{run=h?run+1:0;maxRun=Math.max(maxRun,run);});
   if(maxRun>=3)W.push({lvl:"err",t:`<b>Tres bloques seguidos de carga física media-alta o alta.</b> Pon uno de carga media o baja en medio.`});
   else if(xs.length>=2&&hi.every(Boolean))W.push({lvl:"warn",t:`<b>Todos los bloques son de carga media-alta o alta.</b> Revisa si el día lo admite.`});
@@ -1383,21 +1389,22 @@ function sessWarnings(){
 function sessText(){
   const xs=sess.items.map(EX).filter(Boolean);const d=MD_DAYS.find(m=>m[0]===sess.day);
   const tot=xs.reduce((a,x)=>a+(x.total||0),0)+RUTINAS;
-  return [`SESIÓN · ${d?d[1]:sess.day} · ${nHoy()} jugadores · unos ${tot}'`,`Rutina inicial · 10'`,
+  return [`SESIÓN · ${d?d[1]:sess.day} · ${nHoy()} jugadores · unos ${Math.round(tot)}'`,`Rutina inicial · 10'`,
     ...xs.map((x,i)=>`${i+1}. ${x.id} · ${x.nombre} · ${x.total?x.total+"'":"?'"} · carga física ${x.cf||"?"}${x.series?` · ${x.series}×${x.tserie}' (rec. ${x.rec||0}')`:""}`),`Rutina final · 10'`].join("\n");
 }
 function renderSess(){
   const xs=sess.items.map(EX).filter(Boolean);const W=sessWarnings();
   const tot=xs.reduce((a,x)=>a+(x.total||0),0)+RUTINAS;
   const tickets=xs.filter(x=>x.ticket);
-  $("#sess").innerHTML=`<div class="sesshead"><div><h2>Sesión</h2><div class="muted" style="font-size:12.5px">${xs.length?`${xs.length} ejercicio${xs.length===1?"":"s"} · unos ${tot}' con rutinas`:"Añade ejercicios con el botón + de la lista."}</div></div>
+  const LD=typeof loadOf==="function"?loadOf(sess.items):null;
+  $("#sess").innerHTML=`<div class="sesshead"><div><h2>Sesión</h2><div class="muted" style="font-size:12.5px">${xs.length?`${xs.length} ejercicio${xs.length===1?"":"s"} · unos ${Math.round(tot)}' con rutinas${LD?` · carga planificada ${loadTag(LD,sess.day)||LD.ua+" UA"}`:""}`:"Añade ejercicios con el botón + de la lista."}</div></div>
     <label class="f" for="sDay">Día<select id="sDay">${MD_DAYS.map(([k,t])=>`<option value="${k}"${k===sess.day?" selected":""}>${esc(t)}</option>`).join("")}</select></label></div>
-    ${xs.length?`<ol class="slots">${xs.map((x,i)=>`<li class="slot"><span class="n">${i+1}</span><div><div class="t">${esc(x.id)} · ${esc(x.nombre)}</div><div class="s">${esc(x.md||"")} · ${esc(x.tension||"")} · ${x.total?x.total+"'":"sin duración"}${x.m2!=null?` · ${x.m2} m²/jug.`:""} · física ${lvlBars(x.cf)}</div></div>
+    ${xs.length?`<ol class="slots">${xs.map((x,i)=>`<li class="slot"><span class="n">${i+1}</span>${typeof dibThumb==="function"?dibThumb(x.id):""}<div><div class="t">${esc(x.id)} · ${esc(x.nombre)}</div><div class="s">${esc(x.md||"")} · ${esc(x.tension||"")} · ${x.total?x.total+"'":"sin duración"}${x.m2!=null?` · ${x.m2} m²/jug.`:""} · física ${lvlBars(x.cf)}</div></div>
       <div class="acts"><button type="button" data-up="${i}" aria-label="Subir" ${i===0?"disabled":""}>↑</button><button type="button" data-down="${i}" aria-label="Bajar" ${i===xs.length-1?"disabled":""}>↓</button><button type="button" data-rm="${esc(x.id)}" aria-label="Quitar">×</button></div></li>`).join("")}</ol>
     <div><h3 style="font:700 11.5px var(--f-body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 6px">Carga física por bloque</h3>
       <div class="chain" style="--n:${xs.length}">${xs.map(x=>{const l=lv(x.cf);return `<div style="height:${l?20+l*16:14}%;background:${LVC[l]}" title="${esc(x.id)}: ${esc(x.cf||"sin dato")}">${esc(x.id)}</div>`;}).join("")}</div></div>
     <ul class="warn">${W.length?W.map(w=>`<li><span class="dotw ${w.lvl}"></span><span>${w.t}</span></li>`).join(""):`<li><span class="dotw ok"></span><span>Las cargas encajan con el día y caben todos los jugadores.</span></li>`}</ul>
-    <div class="sessfoot"><button type="button" class="btn" id="sCopy">Copiar sesión</button><button type="button" class="btn" id="sCal" title="Una línea por ejercicio, en el formato de las celdas del calendario">Copiar para el calendario</button>${tickets.length?`<button type="button" class="btn" id="sTickets">Copiar tickets Bicoach (${tickets.length})</button>`:""}<button type="button" class="btn" id="sClear">Vaciar</button><span class="toast" id="sToast"></span></div>`:""}`;
+    <div class="sessfoot">${typeof sesSaveHtml==="function"?sesSaveHtml():""}<button type="button" class="btn" id="sCopy">Copiar sesión</button><button type="button" class="btn" id="sCal" title="Una línea por ejercicio, en el formato de las celdas del calendario">Copiar para el calendario</button>${tickets.length?`<button type="button" class="btn" id="sTickets">Copiar tickets Bicoach (${tickets.length})</button>`:""}<button type="button" class="btn" id="sClear">Vaciar</button><span class="toast" id="sToast"></span></div>`:""}`;
   $("#sDay").addEventListener("change",e=>{sess.day=e.target.value;saveEj();renderSess();});
   $("#sess").querySelectorAll("[data-up],[data-down],[data-rm]").forEach(b=>b.addEventListener("click",()=>{
     if(b.dataset.rm){toggleSess(b.dataset.rm);return;}
@@ -1421,7 +1428,7 @@ function renderEjBanner(){
   if(ejMsg){b.insertAdjacentHTML("beforeend",`<span class="err">${esc(ejMsg)}</span>`);ejMsg="";}
 }
 function renderEj(){if(!EJ)return;if(ejSel&&!EX(ejSel))ejSel=null;if(!ejSel&&EJ.items[0])ejSel=EJ.items[0].id;
-  renderEjBanner();renderWeek();renderEjFilters();renderEjList();renderEjDetail();renderSess();}
+  renderEjBanner();renderWeek();renderEjFilters();renderEjList();renderEjDetail();renderSess();if(typeof ejApplySub==="function")ejApplySub();}
 // ================================================================ SEMANA (calendario + planificación)
 const LSPL="pizarraPlan.v1";
 let PLN={cal:null,plan:null},wkSel=null;
@@ -1512,18 +1519,19 @@ function renderWeek(){
   const sc=hasJ&&!rest?C.scout.find(o=>jrx.test(o.ida)||jrx.test(o.vuelta)):null;
   const ida=sc&&jrx.test(sc.ida);
   const meso=mesoOf(W.meso);const pw=PLN.plan&&PLN.plan.sem[n];
-  const DAYS=[[1,"Martes","MD-5",0],[2,"Miércoles","MD-4",1],[4,"Viernes","MD-2",2]];
+  const DAYS=[[1,"Martes","MD-5",0],[2,"Miércoles","MD-4",1],[4,"Viernes","MD-2",2]].map(([dw,nm,md,pi])=>[dw,nm,(typeof mdFor==="function"&&mdFor(n,dw))||md,pi]);
   const st=prinStatus(n);const grp=k=>st.filter(p=>p.st===k).sort((a,b)=>a.p-b.p||((b.since??99)-(a.since??99)));
   const chip=p=>`<button type="button" class="pchip ${p.st}" data-p="${esc(p.n)}" aria-pressed="${filt.cal===p.n}" title="Prioridad ${p.p} · ${p.count} sesiones hasta esta semana">${esc(p.n)}<small>${p.since==null?"nunca":p.since===0?"esta semana":`hace ${p.since} sem.`}</small></button>`;
   const T=k=>sc&&C.trad[k]&&C.trad[k][sc[{E:"linea",F:"presion",G:"construyen",H:"pivote",I:"atacan"}[k]]];
   const row=(lab,v,k)=>v?`<dt>${lab}</dt><dd>${esc(v)}${k&&T(k)?`<i>→ ${esc(T(k))}</i>`:""}</dd>`:"";
   box.innerHTML=`<div class="wkhead"><div><h2>Semana ${W.n} · ${esc(W.rango)}${n===cur?" · esta semana":""}</h2>
       <div class="wkrival">${rest?`${esc(W.jor)} · Descanso <span class="muted">(${esc(W.rival.replace(/\s*\((Casa|Fuera)\)\s*$/i,""))}, retirado)</span>`:W.jor&&W.jor!=="—"?`${stcCrest(W.rival)}${esc(W.jor)} · ${esc(W.rival)}`:esc(W.rival||MESO_N[W.meso]||W.meso)}</div>
-      <div class="muted" style="font-size:12.5px">${esc(MESO_N[W.meso]||W.meso)}${meso?` · ${esc(meso.fase)} · carga ${esc(meso.carga)}`:""}${pw&&pw.res?` · resultado: ${esc(pw.res)}`:""}</div></div>
+      <div class="muted" style="font-size:12.5px">${esc(MESO_N[W.meso]||W.meso)}${meso?` · ${esc(meso.fase)} · carga ${esc(meso.carga)}`:""}${pw&&pw.res?` · resultado: ${esc(pw.res)}`:""}</div>${typeof wkMatchHtml==="function"?wkMatchHtml(n,W):""}</div>
     <div class="wknav"><button type="button" class="btn" id="wkPrev" aria-label="Semana anterior">◀</button><button type="button" class="btn" id="wkNow"${n===cur?" disabled":""}>Hoy</button><button type="button" class="btn" id="wkNext" aria-label="Semana siguiente">▶</button></div></div>
     ${W.pri||W.sec||W.notas?`<div class="wkfocus">${W.pri?`<span class="tag mom">Principal: ${esc(W.pri)}</span>`:""}${W.sec?`<span class="tag">Secundario: ${esc(W.sec)}</span>`:""}${W.notas?`<span class="muted">${esc(W.notas)}</span>`:""}</div>`:""}
     <div class="wkgrid">${DAYS.map(([dw,name,md,pi])=>{const s=ss.find(x=>x.dow===dw);const plan=pw&&[pw.m,pw.x,pw.v][pi];
-      return `<div class="wkday"><h3>${name}${rest?" · sin partido":` · ${md}`}</h3>${s&&s.items.length?`<ul>${s.items.map(it=>`<li>${esc(it.t)}</li>`).join("")}</ul>`:`<span class="muted" style="font-size:13px">Sin nada apuntado en el calendario.</span>`}
+      const dd=typeof entDay==="function"?entDay(W.lunes,dw):"";const ap=dd&&typeof sesOf==="function"?sesOf(dd):null;
+      return `<div class="wkday"><h3>${name}${rest?" · sin partido":` · ${md}${typeof MD_TEN!=="undefined"&&MD_TEN[md]?` · ${MD_TEN[md]}`:""}`}</h3>${ap?sesDayHtml(dd,ap,md):s&&s.items.length?`<ul>${s.items.map(it=>`<li>${esc(it.t)}</li>`).join("")}</ul>`:`<span class="muted" style="font-size:13px">Sin nada apuntado en el calendario.</span>`}
         ${plan?`<div class="plan">Plan anual: ${esc(plan)}</div>`:""}<button type="button" class="btn" data-day="${md}"${sess.day===md?" disabled":""}>${sess.day===md?"Sesión de este día":"Preparar sesión de este día"}</button></div>`;}).join("")}</div>
     <div class="wkcols">
       <div class="wkbox"><h3>${rest?"Semana de descanso":`Rival${sc?` · ${esc(sc.rival)} · ${ida?"ida":"vuelta"}`:""}`}</h3>${rest?`<p class="note" style="margin:0">El rival de esta jornada está retirado: no hay partido.</p>`:""}${sc?`<dl class="scout">${row("Sistema",sc.sistema)}${row("Su última línea",sc.linea,"E")}${row("Su presión",sc.presion,"F")}${row("Cómo construyen",sc.construyen,"G")}${row("Su pivote",sc.pivote,"H")}${row("Atacan por",sc.atacan,"I")}${row("ABP",sc.abp)}${row("Jugadores clave",sc.clave)}${row("Les hacemos daño",sc.dano)}${row("Nos puede doler",sc.duele)}${row("Notas",sc.notas)}${!ida&&sc.resIda?row("Resultado ida",sc.resIda):""}</dl>`:rest?"":`<span class="muted" style="font-size:13px">${W.jor&&W.jor!=="—"?"Sin ficha de scouting para este rival.":"Semana sin partido."}</span>`}</div>
@@ -1534,9 +1542,10 @@ function renderWeek(){
         ${meso?`<div><h3>Mesociclo</h3><p class="note" style="margin:4px 0 0">${esc(meso.obj)}${meso.enf?`<br><span class="muted">${esc(meso.enf)}</span>`:""}</p></div>`:""}
         ${PLN.plan&&PLN.plan.modelo?`<details><summary class="muted" style="font-size:12.5px;cursor:pointer">Modelo vigente</summary><p class="note" style="margin:6px 0 0">${esc(PLN.plan.modelo)}</p></details>`:""}</div>
     </div>`;
-  $("#wkPrev").addEventListener("click",()=>{wkSel=Math.max(C.weeks[0].n,n-1);savePl();renderWeek();});
-  $("#wkNext").addEventListener("click",()=>{wkSel=Math.min(C.weeks[C.weeks.length-1].n,n+1);savePl();renderWeek();});
-  $("#wkNow").addEventListener("click",()=>{wkSel=null;savePl();renderWeek();});
+  $("#wkPrev").addEventListener("click",()=>{wkSel=Math.max(C.weeks[0].n,n-1);savePl();renderWeek();renderSess();});
+  $("#wkNext").addEventListener("click",()=>{wkSel=Math.min(C.weeks[C.weeks.length-1].n,n+1);savePl();renderWeek();renderSess();});
+  $("#wkNow").addEventListener("click",()=>{wkSel=null;savePl();renderWeek();renderSess();});
+  if(typeof renderAus==="function")renderAus(n,W);
   box.querySelectorAll("[data-day]").forEach(b=>b.addEventListener("click",()=>{sess.day=b.dataset.day;saveEj();renderEj();}));
   box.querySelectorAll(".pchip").forEach(b=>b.addEventListener("click",()=>{filt.cal=filt.cal===b.dataset.p?"":b.dataset.p;saveEj();renderEj();
     if(filt.cal)$(".ejlist").scrollIntoView({behavior:"smooth",block:"start"});}));
@@ -1830,7 +1839,7 @@ loadAbp();setTab("home");
 window.STC_reload=function(){
   const keepTab=tab,keepPhase=phase,keepSel=selPos;
   try{
-    DATA=null;const had2=load();if(!DATA)DATA=EJEMPLO;ensureDerived(DATA);if(typeof jugReload==="function")jugReload();
+    DATA=null;const had2=load();if(!DATA)DATA=EJEMPLO;ensureDerived(DATA);if(typeof jugReload==="function")jugReload();if(typeof entReload==="function")entReload();
     loadPh();loadPl();loadEj();if(!EJ)EJ=EJ_EJEMPLO;loadPriv();loadAbp();
     if(typeof loadRival==="function")loadRival();
     tab=keepTab;phase=keepPhase;selPos=keepSel;
@@ -1843,6 +1852,8 @@ window.STC_reload=function(){
 <script src="rival.js"></script>
 <link rel="stylesheet" href="plantilla.css">
 <script src="plantilla.js"></script>
+<link rel="stylesheet" href="entreno.css">
+<script src="entreno.js"></script>
 <link rel="stylesheet" href="home.css">
 <script src="home.js"></script>
 <script type="module" src="cloud.js"></script>
