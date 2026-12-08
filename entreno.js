@@ -68,8 +68,13 @@ function ausFromWorkbook(wb,match){if(!match||Object.keys(AUS.reg).length)return
   if(n)saveAus();return n;}
 
 // ---------------------------------------------------------------- dibujo de ejercicios
-const DB_TOOLS=[["sel","Mover"],["a","Jugador rojo"],["b","Jugador azul"],["c","Comodín"],["g","Portero"],["cono","Cono"],["bal","Balón"],["port","Portería"],["mini","Miniportería"],["pase","Pase"],["cond","Conducción"],["mov","Desmarque"],["zona","Zona"],["txt","Texto"]];
-const DB_COL={a:"#D9483B",b:"#2F6FD0",c:"#F2C230",g:"#1E9E55"};
+const DB_TOOLS=[["sel","Mover"],["a","Equipo 1"],["b","Equipo 2"],["d","Equipo 3"],["e","Equipo 4"],["c","Comodín"],["g","Portero"],["cono","Cono"],["bal","Balón"],["port","Portería"],["mini","Miniportería"],["pase","Pase"],["cond","Conducción"],["mov","Desmarque"],["zona","Zona"],["txt","Texto"]];
+// colores de peto: cada equipo del dibujo puede llevar el que quieras
+const DB_PAL=[["rojo","#D9483B"],["azul","#2F6FD0"],["blanco","#F4F4F4"],["negro","#1B1B1B"],["naranja","#FF7A1A"],["amarillo","#F2C230"],["verde","#1E9E55"],["morado","#7B4FC9"],["rosa","#E85FA8"],["celeste","#5BC0EB"]];
+const DB_COL={a:"#D9483B",b:"#2F6FD0",d:"#F4F4F4",e:"#1B1B1B",c:"#F2C230",g:"#1E9E55"};
+const DB_TEAM=["a","b","d","e","c","g"];
+const dbCol=(d,t)=>(d&&d.cols&&d.cols[t])||DB_COL[t];
+const dbLight=c=>{const h=c.replace("#","");const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);return (r*299+g*587+b*114)/1000>150;};
 function dibDims(d){if(d.bg==="medio")return [52.5,68];if(d.bg==="zona")return [Math.max(8,d.w||40),Math.max(8,d.h||30)];return [105,68];}
 function dibSvg(d,opt){opt=opt||{};const [Wd,Hd]=dibDims(d);const Mx=Math.max(Wd,Hd);const m=Math.max(1,Mx*.045);const k=Mx/105;const r=Mx*(Mx<40?.026:.019);const sw=Mx*.0036;const fs=Mx*.03;
   let s=`<svg class="dibsvg${opt.cls?" "+opt.cls:""}" viewBox="${-m} ${-m} ${Wd+2*m} ${Hd+2*m}"${opt.edit?` style="width:min(100%,calc(66vh * ${((Wd+2*m)/(Hd+2*m)).toFixed(3)}))"`:""} xmlns="http://www.w3.org/2000/svg"${opt.id?` id="${opt.id}"`:""} role="img" aria-label="${esc(opt.label||"Dibujo del ejercicio")}">
@@ -83,7 +88,7 @@ function dibSvg(d,opt){opt=opt||{};const [Wd,Hd]=dibDims(d);const Mx=Math.max(Wd
     if(!half){s+=`<line x1="${Wd/2}" y1="0" x2="${Wd/2}" y2="${Hd}" ${L}/><circle cx="${Wd/2}" cy="${Hd/2}" r="9.15" ${L}/>`+area(0,1)+area(Wd,-1);}
     else{s+=`<path d="M0 ${Hd/2-9.15}A9.15 9.15 0 0 1 0 ${Hd/2+9.15}" ${L}/>`+area(Wd,-1);}}
   (d.it||[]).forEach((o,i)=>{const sel=opt.sel===i?` class="dsel"`:"";const di=opt.edit?` data-i="${i}"`:"";
-    if(["a","b","c","g"].includes(o.t))s+=`<g${di}${sel} transform="translate(${o.x} ${o.y})"><circle r="${r}" fill="${DB_COL[o.t]}" stroke="#fff" stroke-width="${sw*.8}"/>${o.n?`<text y="${r*.38}" text-anchor="middle" font-size="${r*1.05}" font-weight="700" fill="${o.t==="c"?"#2a1f05":"#fff"}">${esc(o.n)}</text>`:""}</g>`;
+    if(DB_TEAM.includes(o.t)){const col=dbCol(d,o.t),lt=dbLight(col);s+=`<g${di}${sel} transform="translate(${o.x} ${o.y})"><circle r="${r}" fill="${col}" stroke="${lt?"#16231B":"#fff"}" stroke-width="${sw*.8}"/>${o.n?`<text y="${r*.38}" text-anchor="middle" font-size="${r*1.05}" font-weight="700" fill="${lt?"#16231B":"#fff"}">${esc(o.n)}</text>`:""}</g>`;}
     else if(o.t==="cono")s+=`<path${di}${sel} d="M${o.x} ${o.y-r*.8}L${o.x+r*.7} ${o.y+r*.55}H${o.x-r*.7}Z" fill="#FF8C1A" stroke="#fff" stroke-width="${sw*.5}"/>`;
     else if(o.t==="bal")s+=`<circle${di}${sel} cx="${o.x}" cy="${o.y}" r="${r*.55}" fill="#fff" stroke="#111" stroke-width="${sw*.6}"/>`;
     else if(o.t==="port"||o.t==="mini"){const h=o.t==="port"?7.32:3;const vert=o.v!==false;s+=`<rect${di}${sel} x="${vert?o.x-.6:o.x-h/2}" y="${vert?o.y-h/2:o.y-.6}" width="${vert?1.2:h}" height="${vert?h:1.2}" fill="#fff" stroke="#111" stroke-width="${sw*.4}"/>`;}
@@ -118,13 +123,16 @@ function dibPaint(full){const m=$("#dibModal");if(!m||!DE)return;const d=DE.d;
   if(full){m.innerHTML=`<div class="dibbox"><div class="dibhead"><div><div class="kicker">${esc(DE.id)}</div><h2>${esc(DE.x?DE.x.nombre:"Ejercicio")}</h2></div>
       <div class="dibacts"><button type="button" class="btn" data-de="cancel">Cancelar</button><button type="button" class="btn primary" data-de="save">Guardar</button></div></div>
     <div class="dibtools" role="toolbar" aria-label="Herramientas de dibujo">${DB_TOOLS.map(([k,t])=>`<button type="button" class="dt dt-${k}" data-tool="${k}" aria-pressed="${DE.tool===k}" title="${t}"><span class="ic"></span>${t}</button>`).join("")}</div>
+    <div class="dibpal" hidden></div>
     <div class="dibstage" id="dibStage"></div><p class="muted dibhint" id="dibHint"></p>
     <div class="dibopts"><label>Fondo <select data-de="bg"><option value="campo"${d.bg==="campo"?" selected":""}>Campo entero</option><option value="medio"${d.bg==="medio"?" selected":""}>Medio campo</option><option value="zona"${d.bg==="zona"?" selected":""}>Espacio del ejercicio</option></select></label>
       <span class="dibzona"${d.bg==="zona"?"":" hidden"}><label>Largo <input type="number" min="8" max="105" data-de="w" value="${d.w||40}"> m</label> <label>Ancho <input type="number" min="8" max="68" data-de="h" value="${d.h||30}"> m</label></span>
       <label class="dibtxt">Texto <input type="text" maxlength="30" data-de="txt" value="${esc(DE.txt)}" placeholder="Escribe y pulsa en el campo"></label>
       <button type="button" class="btn" data-de="undo">Deshacer</button><button type="button" class="btn" data-de="rot">Girar portería</button><button type="button" class="btn" data-de="del">Borrar lo seleccionado</button><button type="button" class="btn" data-de="clear">Vaciar</button></div>
     </div>`;}
-  m.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool===DE.tool));
+  m.querySelectorAll("[data-tool]").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.tool===DE.tool);if(DB_TEAM.includes(b.dataset.tool)){const ic=b.querySelector(".ic");if(ic){ic.style.background=dbCol(d,b.dataset.tool);ic.style.boxShadow="inset 0 0 0 1.5px rgba(0,0,0,.35)";}}});
+  const pal=m.querySelector(".dibpal");if(pal){const t=DE.tool;const on=DB_TEAM.includes(t);pal.hidden=!on;
+    if(on){const nm=(DB_TOOLS.find(x=>x[0]===t)||[])[1];const cur=dbCol(d,t);pal.innerHTML=`<span>Color de ${esc((nm||"").toLowerCase())}:</span>${DB_PAL.map(([n,c])=>`<button type="button" class="sw${c===cur?" on":""}" data-col="${c}" style="background:${c}" aria-label="${n}" aria-pressed="${c===cur}" title="${n}"></button>`).join("")}`;}}
   const z=m.querySelector(".dibzona");if(z)z.hidden=d.bg!=="zona";
   $("#dibStage").innerHTML=dibSvg(DE.pv?{...d,it:d.it.concat([DE.pv])}:d,{id:"ed",edit:true,sel:DE.sel,label:"Lienzo del dibujo"});
   $("#dibHint").textContent={sel:"Pulsa un elemento para seleccionarlo y arrástralo para moverlo.",pase:"Arrastra desde el origen hasta el destino del pase.",cond:"Arrastra para dibujar la conducción.",mov:"Arrastra para dibujar el desmarque.",zona:"Arrastra para marcar la zona.",txt:"Escribe el texto arriba y pulsa en el campo."}[DE.tool]||"Pulsa en el campo para colocarlo.";}
@@ -141,7 +149,7 @@ document.addEventListener("pointermove",e=>{if(!DE||!DE.drag)return;const p=dibP
 document.addEventListener("pointerup",e=>{if(!DE||!DE.drag)return;const g=DE.drag;DE.drag=null;DE.pv=null;const p=g.p1||g.p0;
   if(g.k==="move"){dibPaint();return;}
   if(g.k==="place"){const t=DE.tool;dibPush();const o={t,x:g.p0.x,y:g.p0.y};
-    if(["a","b","c","g"].includes(t)){if(t!=="g"&&t!=="c")o.n=String(DE.d.it.filter(i=>i.t===t).length+1);}
+    if(DB_TEAM.includes(t)){if(t!=="g"&&t!=="c")o.n=String(DE.d.it.filter(i=>i.t===t).length+1);}
     if(t==="txt"){if(!DE.txt.trim()){DE.hist.pop();$("#dibHint").textContent="Escribe primero el texto arriba.";return;}o.s=DE.txt.trim();}
     DE.d.it.push(o);DE.sel=DE.d.it.length-1;dibPaint();return;}
   const q=g.p1||p;if(Math.hypot(q.x-g.p0.x,q.y-g.p0.y)<1){dibPaint();return;}dibPush();
@@ -149,7 +157,8 @@ document.addEventListener("pointerup",e=>{if(!DE||!DE.drag)return;const g=DE.dra
 document.addEventListener("click",async e=>{
   const ed=e.target.closest("[data-dib-ed]");if(ed){dibOpen(ed.dataset.dibEd);return;}
   const pn=e.target.closest("[data-dib-png]");if(pn){const id=pn.dataset.dibPng;try{await dibPng(DIB[id],`dibujo_${id}`);}catch(err){}return;}
-  if(!DE)return;const tb=e.target.closest("[data-tool]");if(tb){DE.tool=tb.dataset.tool;DE.sel=-1;dibPaint();return;}
+  if(!DE)return;const sw=e.target.closest("[data-col]");if(sw&&DB_TEAM.includes(DE.tool)){dibPush();DE.d.cols={...(DE.d.cols||{}),[DE.tool]:sw.dataset.col};dibPaint();return;}
+  const tb=e.target.closest("[data-tool]");if(tb){DE.tool=tb.dataset.tool;DE.sel=-1;dibPaint();return;}
   const a=e.target.closest("button[data-de]");if(!a)return;const k=a.dataset.de;
   if(k==="cancel"){dibClose();return;}
   if(k==="save"){const id=DE.id;if(DE.d.it.length)DIB[id]=DE.d;else delete DIB[id];saveDib();dibClose();if(typeof renderEj==="function")renderEj();return;}
@@ -173,7 +182,8 @@ function renderTemporada(){const box=$("#temporada");if(!box)return;const C=PLN.
     <div class="tmacro" aria-label="Macrociclo">${groups.map(g=>`<div class="tm m-${esc(stcNorm(g.k))}" style="flex:${g.w.length}" title="${esc(MESO_N[g.k]||g.k)}: ${g.w.length} semanas"><span>${esc(MESO_N[g.k]||g.k)}</span></div>`).join("")}</div>
     ${groups.map(g=>{const meso=mesoOf(g.k);return `<section class="tmeso"><header><h3>${esc(MESO_N[g.k]||g.k)}</h3>${meso?`<p>${esc(meso.obj)}${meso.carga?` · <b>carga ${esc(meso.carga)}</b>`:""}${meso.fechas?` · <span class="muted">${esc(meso.fechas)}</span>`:""}</p>`:""}</header>
       <div class="tweeks">${g.w.map(w=>{const days=trainDays(w);const L=days.map(d=>SEM.ses[d]?loadOf(SEM.ses[d].items).ua:0);const tot=L.reduce((a,b)=>a+b,0);
-        const aus=days.reduce((a,d)=>a+Object.keys(AUS.reg[d]||{}).length,0);const rest=/^J\d+$/.test(w.jor||"")&&stcRetirado(w.rival);const r=res(w.n);
+        const aus=days.reduce((a,d)=>a+Object.keys(AUS.reg[d]||{}).length,0);const rest=/^J\d+$/.test(w.jor||"")&&stcRetirado(w.rival);
+        const fxw=typeof anaFixtures==="function"?anaFixtures().find(f=>f.n===w.n):null;const rr=fxw?anaRes(fxw):null;const r=rr?`${anaOut(rr)} ${rr.gf}-${rr.gc}`:res(w.n);
         return `<button type="button" class="tw${w.n===cur?" cur":""}" data-tw="${w.n}"><span class="twn">S${w.n} <small>${esc(w.rango)}</small></span>
           <span class="twr">${rest?`Descanso`:/^J\d+$/.test(w.jor||"")?`${stcCrest(w.rival)}${esc(w.jor)} · ${esc(w.rival.replace(/-.*$|\s*\((Casa|Fuera)\)\s*$/i,""))}`:esc(w.rival||MESO_N[w.meso]||"")}</span>
           ${w.pri?`<span class="twp">${esc(w.pri)}</span>`:""}

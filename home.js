@@ -27,7 +27,7 @@ const HM_MENU=[
  {k:"ej",t:"Entrenamiento",ic:"ej",c:"#D9483B",i:"#FFFFFF",go:"ej"},
  {k:"psico",t:"Psicología",ic:"psico",c:"#6C4FA3",i:"#FFFFFF",soon:true},
  {k:"fisico",t:"Preparador físico",ic:"fisico",c:"#B85A17",i:"#FFFFFF",soon:true},
- {k:"analista",t:"Analista",ic:"analista",c:"#12706F",i:"#FFFFFF",soon:true},
+ {k:"analista",t:"Analista",ic:"analista",c:"#12706F",i:"#FFFFFF",go:"analista"},
  {k:"rival",t:"Scouting",ic:"rival",c:"#1D3F66",i:"#FFFFFF",go:"rival"}
 ];
 const HM_TABCOL={tabHome:"var(--s-home)",tabOnce:"var(--s-once)",tabAbp:"var(--s-abp)",tabEj:"#FF8A7A",tabRival:"#8DB8F0"};
@@ -37,7 +37,10 @@ function hmStatus(k){try{
   if(k==="plantilla"){if(typeof JUG==="undefined"||!JUG)return "Carga el Excel de plantilla para empezar";const ms=JUG.order.filter(m=>JUG.players[m]);
     const out=ms.filter(m=>unavailable.has(m)).length;const pdi=ms.reduce((a,m)=>a+((JUG.players[m].pdi&&JUG.players[m].pdi.obj)||[]).filter(o=>o.estado==="Sin empezar"||o.estado==="En curso").length,0);
     return [`${ms.length} jugadores`,out?`${out} no disponible${out>1?"s":""}`:"",pdi?`${pdi} objetivos de PDI en marcha`:""].filter(Boolean).join(" · ");}
-  if(k==="psico"||k==="fisico"||k==="analista")return "En construcción";
+  if(k==="psico"||k==="fisico")return "En construcción";
+  if(k==="analista"){if(typeof anaFixtures!=="function"||!PLN.cal)return "Resultados, jugadores y liga";const fx=anaFixtures().filter(f=>!f.amistoso);const R=fx.map(anaRes).filter(Boolean);
+    const pts=R.reduce((a,r)=>a+(r.gf>r.gc?3:r.gf===r.gc?1:0),0);const pos=ligaPos();
+    const last=fx.filter(f=>anaRes(f)).slice(-1)[0];return [`${pts} puntos${pos?` · ${pos}º`:""}`,last?`último: ${last.rival} ${anaRes(last).gf}-${anaRes(last).gc}`:""].filter(Boolean).join(" · ");}
   if(k==="jornada"){const fx=typeof rvNextFixture==="function"?rvNextFixture():null;const nx=fx&&fx.retirado?"Esta semana descansamos":(()=>{const n=rvAutoNext();if(!n)return "";const l=rvNextLeg(rvFicha(n));return `${l?l.txt.split(" · ")[0]+" · ":""}${n}`;})();
     return [nx,sys].filter(Boolean).join(" · ");}
   if(k==="once"){const ex=DATA&&DATA.source==="excel";const n=DATA&&DATA.players?DATA.players.length:0;const out=typeof unavailable!=="undefined"&&unavailable?unavailable.size:0;
@@ -176,13 +179,14 @@ $("#viewHome").addEventListener("click",e=>{const b=e.target.closest("button");i
 // ABP: un solo bloque con «A favor / En contra»
 $("#abpMode").addEventListener("click",e=>{const m=e.target.closest("button")?.dataset.m;if(m&&m!==tab)setTab(m);});
 // barra de sección (fuera de la portada): volver al inicio y nombre del bloque
-const HM_TITLES={plantilla:["Plantilla","plantilla","#F7F9F3"],once:["Jornada","once","#F2C230"],abp:["Jornada","once","#F2C230"],abpd:["Jornada","once","#F2C230"],ej:["Entrenamiento","ej","#FF8A7A"],rival:["Scouting","rival","#8DB8F0"]};
+const HM_TITLES={plantilla:["Plantilla","plantilla","#F7F9F3"],analista:["Analista","analista","#7FD3CF"],once:["Jornada","once","#F2C230"],abp:["Jornada","once","#F2C230"],abpd:["Jornada","once","#F2C230"],ej:["Entrenamiento","ej","#FF8A7A"],rival:["Scouting","rival","#8DB8F0"]};
 (()=>{const h=document.querySelector("header.top");if(!h)return;const d=document.createElement("div");d.className="secbar";d.id="secbar";h.insertBefore(d,h.firstChild);
   d.addEventListener("click",e=>{if(e.target.closest("[data-home]")){setTab("home");window.scrollTo({top:0});return;}
+    const as=e.target.closest("[data-asub]");if(as){anaSub=as.dataset.asub;hmSecbar();renderAnalista();window.scrollTo({top:0});return;}
     const es=e.target.closest("[data-esub]");if(es){ejSub=es.dataset.esub;hmSecbar();if(typeof ejApplySub==="function")ejApplySub();window.scrollTo({top:0});return;}
     const j=e.target.closest("[data-jsub]");if(j&&j.dataset.jsub!==tab&&!(j.dataset.jsub==="abp"&&tab==="abpd"))setTab(j.dataset.jsub);});})();
 function hmSecbar(){const d=$("#secbar");if(!d)return;const T=HM_TITLES[tab];if(!T){d.innerHTML="";return;}
-  d.innerHTML=`<button type="button" class="back" data-home aria-label="Volver al inicio"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="crestslot">${hmCrest()}</span></button><h1 class="sectitle" style="--sc:${T[2]}">${HM_SVG(T[1],"sti")}${T[0]}</h1>${tab==="ej"&&typeof ejSub!=="undefined"?`<div class="seg jsub" role="group" aria-label="Apartados de entrenamiento"><button type="button" data-esub="semana" aria-pressed="${ejSub!=="temporada"}">Semana</button><button type="button" data-esub="temporada" aria-pressed="${ejSub==="temporada"}">Temporada</button></div>`:""}${["once","abp","abpd"].includes(tab)?`<div class="seg jsub" role="group" aria-label="Apartados de la jornada"><button type="button" data-jsub="once" aria-pressed="${tab==="once"}">Alineación</button><button type="button" data-jsub="abp" aria-pressed="${tab!=="once"}">ABP</button></div>`:""}`;}
+  d.innerHTML=`<button type="button" class="back" data-home aria-label="Volver al inicio"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="crestslot">${hmCrest()}</span></button><h1 class="sectitle" style="--sc:${T[2]}">${HM_SVG(T[1],"sti")}${T[0]}</h1>${tab==="analista"&&typeof anaSub!=="undefined"?`<div class="seg jsub" role="group" aria-label="Apartados del analista">${[["partidos","Partidos"],["jugadores","Jugadores"],["liga","Liga"]].map(([k,t])=>`<button type="button" data-asub="${k}" aria-pressed="${anaSub===k}">${t}</button>`).join("")}</div>`:""}${tab==="ej"&&typeof ejSub!=="undefined"?`<div class="seg jsub" role="group" aria-label="Apartados de entrenamiento"><button type="button" data-esub="semana" aria-pressed="${ejSub!=="temporada"}">Semana</button><button type="button" data-esub="temporada" aria-pressed="${ejSub==="temporada"}">Temporada</button></div>`:""}${["once","abp","abpd"].includes(tab)?`<div class="seg jsub" role="group" aria-label="Apartados de la jornada"><button type="button" data-jsub="once" aria-pressed="${tab==="once"}">Alineación</button><button type="button" data-jsub="abp" aria-pressed="${tab!=="once"}">ABP</button></div>`:""}`;}
 $("#fileIn").addEventListener("change",e=>{const fs=[...(e.target.files||[])];if(!fs.length)return;
   homeMsg="";hmFiles="Cargado: "+fs.map(f=>f.name.replace(/\.[a-z0-9]+$/i,"")).join(" · ");
   setTimeout(()=>{if(tab==="home")renderHome();},1500);});

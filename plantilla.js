@@ -102,6 +102,7 @@ function plFromWorkbook(wb){
   const motes=(DATA&&DATA.players?DATA.players:[]).map(p=>p.name);
   const j=parseJug(wb,motes);JUG=j;saveJug();applyJug();plMsg="";
   if(typeof ausFromWorkbook==="function")ausFromWorkbook(wb,j._match);
+  if(typeof anaFromWorkbook==="function")anaFromWorkbook(wb,j._match);
 }
 
 // ---------------------------------------------------------------- edición
