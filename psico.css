@@ -33,7 +33,11 @@ button.psc:hover{border-color:var(--muted)}
 .pse{justify-self:start;font:700 11.5px var(--f-body);padding:2px 8px;border-radius:999px;background:#6C4FA3;color:#fff}
 .pse.e1{background:#2e9d5a}.pse.e2{background:var(--line);color:var(--muted)}
 .pscond{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 14px}
-.psrec{margin:0;padding-left:18px;font-size:12.5px;color:var(--muted)}
+.psrec{margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--muted);display:grid;gap:4px}
+.psrec li{display:grid;grid-template-columns:minmax(170px,auto) 1fr;gap:8px;align-items:center}
+.psrec b{color:var(--ink);font-weight:600}
+.psrec .txtin{padding:4px 8px;font-size:12.5px}
+@media (max-width:620px){.psrec li{grid-template-columns:1fr}}
 .pstbl{display:grid;gap:2px}
 .psrow{display:grid;grid-template-columns:minmax(90px,.8fr) 48px minmax(0,2fr);align-items:center;gap:8px;text-align:left;padding:6px 8px;border:0;border-radius:8px;background:none;font:inherit;color:inherit;cursor:pointer;font-size:13px}
 .psrow:hover{background:var(--line)}
