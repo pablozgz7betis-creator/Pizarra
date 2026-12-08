@@ -35,7 +35,7 @@ function anaMinutes(p){const out={};if(!p)return out;const conv=p.conv||{};
   const r={};Object.entries(out).forEach(([m,o])=>{r[m]=Math.max(0,o.fin-o.ini);});return r;}
 function anaTotals(){const T={};const z=()=>({pj:0,tit:0,min:0,goles:0,asist:0,ama:0,dama:0,roja:0,acc:{},src:""});
   const B=ANA.base&&ANA.base.players||{};Object.entries(B).forEach(([m,b])=>{const t=T[m]=z();["pj","min","goles","asist","ama","dama","roja"].forEach(k=>t[k]=b[k]||0);t.acc={...(b.acc||{})};t.src="excel";});
-  const hasta=ANA.base?ANA.base.hasta:"";
+  const hasta=anaCorte();
   anaFixtures().forEach(f=>{const p=ANA.partidos[f.id];if(!p||(hasta&&f.fecha<=hasta))return;const M=anaMinutes(p);
     Object.entries(M).forEach(([m,mi])=>{const t=T[m]=T[m]||z();if(mi>0)t.pj++;if((p.conv||{})[m]==="T")t.tit++;t.min+=mi;});
     (p.goles||[]).forEach(g=>{if(g.m&&g.m!=="pp"){(T[g.m]=T[g.m]||z()).goles++;}if(g.as){(T[g.as]=T[g.as]||z()).asist++;}});
@@ -52,7 +52,10 @@ function anaFromWorkbook(wb,match){if(!match||ANA.base)return 0;const R=sheetRow
     if(mode==="campo"){o.goles=n(r[6]);o.asist=n(r[8]);ANA_ACC.forEach(([k],i)=>{const v=n(r[10+i]);if(v)o.acc[k]=v;});o.ama=n(r[25]);o.dama=n(r[26]);o.roja=n(r[27]);}
     else{o.gc=n(r[6]);o.cero=n(r[8]);[["parada",10],["bma",13],["salOk",14],["salKo",15],["salLib",17],["aereo",18]].forEach(([k,c])=>{const v=n(r[c]);if(v)o.acc[k]=v;});}
     cnt++;});
-  if(!cnt)return 0;const d=new Date();ANA.base={hasta:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`,players:P};saveAna();return cnt;}
+  // el acumulado del Excel llega hasta Racing (J10): lo de La Cartuja en adelante se registra en la app (Pablo, 8-dic)
+  if(!cnt)return 0;ANA.base={hastaJ:"J10",players:P};saveAna();return cnt;}
+// fecha de corte del acumulado: los partidos hasta ese día ya están dentro del Excel
+function anaCorte(){const b=ANA.base;if(!b)return "";if(b.hastaJ){const f=anaFixtures().find(x=>x.id===b.hastaJ);if(f)return f.fecha;}return b.hasta||"";}
 
 // ---------------------------------------------------------------- liga
 function ligaTeams(){const rows=(typeof rvRows==="function"?rvRows():[]).map(r=>r.rival);const T=[{id:ANA_US,names:[ANA_US]}];
@@ -126,7 +129,7 @@ function anaPartidosHtml(){const fx=anaFixtures();const hoy=entIso(new Date());c
       <div class="amadd"><button type="button" class="btn" data-aact="amistoso">Añadir amistoso</button></div></section>
       <section class="card adet" id="anaDet">${sel?anaMatchHtml(sel):`<p class="muted">Elige un partido para registrar el resultado, la convocatoria, los minutos y el análisis.</p>`}</section></div>`;}
 function anaMatchHtml(f){const p=anaPart(f.id);const r=anaRes(f);const ms=anaPlayers();const M=anaMinutes(p);const conv=p.conv||{};
-  const hasta=ANA.base&&ANA.base.hasta;const enBase=hasta&&f.fecha<=hasta;
+  const hasta=anaCorte();const enBase=hasta&&f.fecha<=hasta;
   const played=ms.filter(m=>M[m]>0);const tit=ms.filter(m=>conv[m]==="T"),sup=ms.filter(m=>conv[m]==="S");
   const opt=(L,v,empty)=>`<option value="">${empty||"—"}</option>`+L.map(m=>`<option value="${esc(m)}"${m===v?" selected":""}>${esc(shortName(m))}</option>`).join("");
   const nG=(p.goles||[]).length;const live=typeof RVS!=="undefined"&&RVS.live&&RVS.live.ev&&RVS.live.ev.length;
@@ -138,7 +141,7 @@ function anaMatchHtml(f){const p=anaPart(f.id);const r=anaRes(f);const ms=anaPla
     <div class="ablk"><h3>Indicadores del equipo ${live?`<button type="button" class="btn sm" data-aact="live">Traer del directo</button>`:""}</h3>
       <div class="aind">${[["Nosotros",ANA_IND.slice(0,5)],["Ellos",ANA_IND.slice(5)]].map(([g,L])=>`<div><h4>${g}</h4>${L.map(([k,t])=>`<div class="actr"><span>${esc(t)}</span><button type="button" data-ind="${k}:-1" aria-label="Restar">−</button><b>${p.ind[k]||0}</b><button type="button" data-ind="${k}:1" aria-label="Sumar">+</button></div>`).join("")}</div>`).join("")}</div></div>
     <div class="ablk"><h3>Convocatoria y minutos <button type="button" class="btn sm" data-aact="once">Traer el once de la Jornada</button></h3>
-      ${enBase?`<p class="note">Este partido ya está en el acumulado que vino del Excel: sus minutos, goles y tarjetas se guardan pero no se suman otra vez a los jugadores.</p>`:""}
+      ${enBase?`<p class="note">Este partido ya está en el acumulado de tu Excel (llega hasta ${esc(ANA.base.hastaJ||"")}): sus minutos, goles y tarjetas se guardan pero no se suman otra vez. Si no estaba, cambia el corte en «Jugadores».</p>`:""}
       <div class="aconv">${ms.map(m=>{const st=conv[m]||"";return `<div class="acv"><span>${esc(shortName(m))}${M[m]!=null?` <small>${M[m]}'</small>`:""}</span><div class="seg" role="group" aria-label="${esc(shortName(m))}">${[["T","Titular"],["S","Suplente"],["","No"]].map(([k,t])=>`<button type="button" data-conv="${esc(m)}:${k}" aria-pressed="${st===k}">${t}</button>`).join("")}</div></div>`;}).join("")}</div>
       <h4>Cambios</h4>${(p.cambios||[]).map((c,i)=>`<div class="arow" data-ci="${i}"><label class="f">Sale<select data-cf="sale">${opt(tit.concat(sup),c.sale)}</select></label><label class="f">Entra<select data-cf="entra">${opt(sup,c.entra)}</select></label><label class="f">Minuto<input class="txtin amin" type="number" min="0" max="${ANA_DUR}" data-cf="min" value="${c.min??""}"></label><button type="button" class="btn" data-aact="delc" data-i="${i}">Quitar</button></div>`).join("")}
       <button type="button" class="btn" data-aact="addc">Añadir cambio</button></div>
@@ -154,7 +157,9 @@ function anaJugHtml(){const T=anaTotals();const ms=anaPlayers();const tot=anaFix
   const rows=ms.map(m=>({m,t:T[m]||{pj:0,tit:0,min:0,goles:0,asist:0,ama:0,dama:0,roja:0,acc:{}}}));
   const key={min:r=>-r.t.min,goles:r=>-r.t.goles,asist:r=>-r.t.asist,pj:r=>-r.t.pj,tarj:r=>-(r.t.ama+r.t.dama*2+r.t.roja*3)}[anaSort]||(()=>0);rows.sort((a,b)=>key(a)-key(b));
   const top=[["min","Minutos"],["goles","Goles"],["asist","Asistencias"],["pj","Partidos"],["tarj","Tarjetas"]];
-  return `<section class="card ajug"><div class="ajh"><h2>Jugadores</h2><span class="muted">${ANA.base?`Acumulado del Excel hasta el ${esc(anaFecha(ANA.base.hasta))} + partidos registrados después`:`Solo lo registrado en la app (carga el Excel de plantilla para traer el acumulado)`}</span>
+  const lfx=anaFixtures().filter(f=>!f.amistoso);
+  return `<section class="card ajug"><div class="ajh"><h2>Jugadores</h2><span class="muted">${ANA.base?`Acumulado de tu Excel + los partidos que registres después`:`Solo lo registrado en la app (carga el Excel de plantilla para traer el acumulado)`}</span>
+      ${ANA.base?`<label class="lbl">Tu Excel llega hasta <select data-aact="corte">${lfx.map(f=>`<option value="${esc(f.id)}"${(ANA.base.hastaJ||"")===f.id?" selected":""}>${esc(f.j)} · ${esc(f.rival)}</option>`).join("")}</select></label>`:""}
       <label class="lbl">Ordenar <select data-aact="sort">${top.map(([k,t])=>`<option value="${k}"${anaSort===k?" selected":""}>${t}</option>`).join("")}</select></label></div>
     <div class="atbl" role="table"><div class="atr hdr" role="row"><span>Jugador</span><span>PJ</span><span>Tit.</span><span>Min.</span><span>% min.</span><span>Goles</span><span>Asist.</span><span>Min/gol</span><span>Tarjetas</span><span>Acciones destacadas</span></div>
     ${rows.map(({m,t})=>{const pct=tot?Math.round(t.min/(tot*ANA_DUR)*100):0;const acc=Object.entries(t.acc).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>`${(ANA_ACC.concat(ANA_ACC_GK).find(x=>x[0]===k)||[k,k])[1]} ${v}`).join(" · ");
@@ -206,6 +211,7 @@ function anaLigaHtml(){const tab=ligaTable();const js=Object.keys(ANA.liga.res).
     if(a==="delres"){const L=ANA.liga.res[b.dataset.j];if(L){L.splice(+b.dataset.i,1);if(!L.length)delete ANA.liga.res[b.dataset.j];}rer();return;}});
   box.addEventListener("change",e=>{const t=e.target;
     if(t.dataset.aact==="sort"){anaSort=t.value;renderAnalista();return;}
+    if(t.dataset.aact==="corte"&&ANA.base){ANA.base.hastaJ=t.value;delete ANA.base.hasta;saveAna();renderAnalista();return;}
     if(t.dataset.aact==="accpl"){anaPlSel=t.value;renderAnalista();return;}
     const f=anaSel&&anaFixtures().find(x=>x.id===anaSel);if(!f)return;const p=anaPart(f.id);
     if(t.dataset.af){const k=t.dataset.af;if(k==="gf"||k==="gc"){const v=num(t.value);if(v==null)delete p[k];else p[k]=v;}else if(k==="casa")p.casa=t.checked;else p[k]=t.value.trim();saveAna();if(k!=="notas")renderAnalista();return;}

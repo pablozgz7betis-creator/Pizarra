@@ -1,0 +1,25 @@
+/* OJEADOR */
+.ojliga{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-top:4px}
+.ojliga b{color:var(--ink)}
+.ojr{display:inline-block;font-weight:700;border-radius:6px;padding:0 6px;color:#fff;background:#8a8a8a}
+.ojr.G{background:#2e9d5a}.ojr.P{background:#d9483b}
+.ojr.big{font:700 30px/1 var(--f-display);padding:6px 12px;border-radius:10px}
+.ojtbl{display:grid;gap:2px;overflow-x:auto}
+.ojrow{display:grid;grid-template-columns:minmax(170px,1.4fr) minmax(130px,1fr) minmax(110px,1fr) minmax(120px,1fr) 110px;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:0;background:none;font:inherit;color:inherit;text-align:left;min-width:680px;font-size:13px}
+button.ojrow{cursor:pointer}button.ojrow:hover{background:var(--line)}
+button.ojrow:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.ojrow.hdr{font:700 11px var(--f-body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.ojn{display:flex;align-items:center;gap:6px;min-width:0}
+.ojn b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ojn small{color:var(--muted);font-weight:600}
+.ojn .tcrest{height:22px;max-width:24px;margin:0}
+.ojrow .racha i{width:18px;height:18px;font-size:10px}
+.ojc{display:flex;align-items:center;gap:6px;font-weight:600}
+.ojc i{display:inline-block;width:54px;height:8px;border-radius:4px;background:linear-gradient(90deg,currentColor var(--p),var(--line) var(--p))}
+.ojc i.ok{color:#2e9d5a}.ojc i.mid{color:#e0a100}.ojc i.lo{color:#d9483b}
+.ojsisrow{display:flex;align-items:center;gap:10px}
+.ojsisrow .txtin{flex:1;min-width:0}
+.ojsis{width:74px;flex:none;border-radius:6px}
+.ojida{border-left:4px solid #12706F}
+.ojidar{display:flex;gap:14px;align-items:flex-start}
+.ojidar p{margin:0 0 4px;font-size:13.5px}

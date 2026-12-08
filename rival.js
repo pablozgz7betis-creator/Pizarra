@@ -356,8 +356,8 @@ function rvRender(){
   const name=rvCur();const f=rvFicha(name);const lg=rvNextLeg(f);const auto=rvAutoNext();const fromXl=!!rvCalScout();
   const rows=rvRows();
   const selOpts=rows.map(r=>{const l=rvNextLeg(r);return `<option value="${esc(r.rival)}"${r.rival===name?" selected":""}>${esc(r.rival)}${stcRetirado(r.rival)?" · retirado":l?` · ${esc(l.txt)}${l.casa?" (C)":" (F)"}`:""}${r.rival===auto?" · próximo":""}</option>`;}).join("");
-  const subs=[["guia","Guía"],["ficha","Ficha de ojeo"],["plan","Plan de partido"],["live","En el partido"]];
-  const res=[f.resIda?`Ida: ${esc(f.resIda)}`:"",f.resVuelta?`Vuelta: ${esc(f.resVuelta)}`:""].filter(Boolean).join(" · ");
+  const subs=[["rivales","Rivales"],["guia","Guía"],["ficha","Ficha de ojeo"],["plan","Plan de partido"],["live","En el partido"]];
+  const res=(typeof ojResTxt==="function"&&ojResTxt(name))||[f.resIda?`Ida: ${esc(f.resIda)}`:"",f.resVuelta?`Vuelta: ${esc(f.resVuelta)}`:""].filter(Boolean).join(" · ");
   let h=`${rvMsg?`<div class="banner"><b>Aviso.</b><span>${esc(rvMsg)}</span></div>`:""}
   <section class="card rvcard"><div class="rvbar">
     <label class="f" for="rvSel">Rival<select id="rvSel">${selOpts}</select></label>
@@ -365,9 +365,11 @@ function rvRender(){
     <div class="rvhead"><label class="rvcrest" title="${stcCrestSrc(name)?"Cambiar el escudo":"Poner el escudo"}">${stcCrest(name)||`<span class="rvcrest0" aria-hidden="true">＋</span><span class="vh">Poner el escudo de ${esc(name)}</span>`}<input type="file" accept="image/*" data-crest="${esc(name)}" hidden></label><h2>${esc(name)}</h2>${stcRetirado(name)?`<span class="tag">Retirado · esa jornada descansamos</span>`:""}<span class="muted">${lg?`${lg.past?"Último partido":lg.k==="Ida"?"Ida":"Vuelta"} · ${esc(lg.txt)} · ${lg.casa?"en casa":"fuera"}`:""}${name===auto?" · próximo rival":""}</span>${res?`<span class="tag">${res}</span>`:""}${f.sistema?`<span class="tag mom">${esc(f.sistema)}</span>`:""}</div>
   </section>`;
   rvMsg="";
-  if(RVS.sub==="guia")h+=rvGuia();
+  if(typeof ojLigaLine==="function")h=h.replace("</section>",`${ojLigaLine(name)}</section>`);
+  if(RVS.sub==="rivales"&&typeof ojRivalesHtml==="function")h+=ojRivalesHtml();
+  else if(RVS.sub==="guia")h+=rvGuia();
   else if(RVS.sub==="ficha")h+=rvFichaHtml(f,fromXl);
-  else if(RVS.sub==="plan")h+=rvPlanHtml(f);
+  else if(RVS.sub==="plan"){const lg=rvNextLeg(f);h+=(lg&&lg.k==="Vuelta"&&typeof ojIdaHtml==="function"?ojIdaHtml(name):"")+rvPlanHtml(f);}
   else h+=rvLiveHtml(f);
   $("#viewRival").innerHTML=h;
 }
@@ -385,7 +387,7 @@ function rvFichaHtml(f,fromXl){const local=!!RVS.fichas[f.rival];const inXl=from
    <div class="squadhead"><h2>Ficha de ojeo</h2><span class="muted" style="font-size:12.5px">${local?"Con cambios hechos aquí":inXl?"Del Excel cargado":"Sin datos: carga el calendario o rellénala aquí"} · se guarda en la nube del equipo</span></div>
    <div class="rvgrid">
     <div class="wkbox"><h3>Como en tu Excel (hoja SCOUTING)</h3>
-     <div class="rvf"><div class="k"><span>Sistema <small>col. D</small></span></div><input class="txtin" id="rvSis" list="rvSisL" value="${esc(f.sistema||"")}" placeholder="1-4-3-3" autocomplete="off"><datalist id="rvSisL">${RV_SIS.map(s=>`<option value="${s}">`).join("")}</datalist></div>
+     <div class="rvf"><div class="k"><span>Sistema <small>col. D</small></span></div><div class="ojsisrow"><input class="txtin" id="rvSis" list="rvSisL" value="${esc(f.sistema||"")}" placeholder="1-4-3-3" autocomplete="off"><datalist id="rvSisL">${RV_SIS.map(s=>`<option value="${s}">`).join("")}</datalist>${typeof ojSisSvg==="function"?ojSisSvg(f.sistema):""}</div></div>
      ${RV_XL.map(([L,k,lab,vals])=>fld(k,lab,vals,"",L)).join("")}</div>
     <div class="wkbox"><h3>Para afinar el plan</h3>
      ${RV_EX.map(([k,lab,hint,vals])=>fld(k,lab,vals,k==="puntas"&&!f.puntas&&pun?`Por el sistema: ${pun} punta${pun>1?"s":""}`:hint)).join("")}</div>
@@ -446,7 +448,7 @@ function rvLiveHtml(f){const L=RVS.live;const name=f.rival;
     ${ht?`<div class="wkbox"><h3>Para el descanso: 1 + 1</h3><ul class="rvl">${ht.fix?`<li><span class="dotw err"></span><span><b>Corregir: ${esc(ht.fix.t)}</b> (${ht.fix.v}). ${esc(ht.fix.d)}</span></li>`:""}${ht.good?`<li><span class="dotw ok"></span><span><b>Reforzar: ${esc(ht.good.t)}</b> (${ht.good.v}).</span></li>`:""}<li><span class="dotw warn"></span><span>Llegadas al área en la 1ª parte: ${ht.us} nuestras, ${ht.them} suyas.</span></li></ul></div>`:""}</section>
    <section class="card rvcard"><h2>Confirmar el ojeo (0-15′)</h2>${confH}</section>
   </div>
-  <section class="card rvcard"><div class="squadhead"><h2>Por tramos</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-act="copylive">Copiar resumen</button><button type="button" class="btn" data-act="tonotes">Llevar a las notas de la ficha</button><button type="button" class="btn" data-act="reset">${rvArm===3?"Pulsa otra vez para borrar":"Borrar el partido"}</button></div></div>
+  <section class="card rvcard"><div class="squadhead"><h2>Por tramos</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="toana">Pasar al Analista</button><button type="button" class="btn" data-act="copylive">Copiar resumen</button><button type="button" class="btn" data-act="tonotes">Llevar a las notas de la ficha</button><button type="button" class="btn" data-act="reset">${rvArm===3?"Pulsa otra vez para borrar":"Borrar el partido"}</button></div></div>
    ${tbl}
    ${L.notes.length?`<div><h3>Notas</h3><ul class="rvl">${L.notes.map((x,i)=>`<li><span class="dotw warn"></span><span><b>${rvAbs(x.h,x.m)}′</b> ${esc(x.txt)} <button type="button" class="rvlink" data-delnote="${i}" aria-label="Borrar nota">×</button></span></li>`).join("")}</ul></div>`:""}
   </section>`;}
@@ -455,6 +457,8 @@ function rvReadHtml(f){return `<ul class="rvl">${rvReadings(f).map(o=>`<li><span
 // ---------------------------------------------------------------- eventos
 function rvArmSet(n){rvArm=n;clearTimeout(rvArmSet.t);if(n)rvArmSet.t=setTimeout(()=>{rvArm=0;if(tab==="rival")renderRival();},4000);}
 $("#viewRival").addEventListener("click",e=>{
+  const oj=e.target.closest("[data-oj]");if(oj){RVS.sel=oj.dataset.oj;RVS.selFor=rvAutoNext();RVS.sub="ficha";saveRival();renderRival();window.scrollTo({top:0});return;}
+  if(e.target.closest('[data-act="toana"]')&&typeof ojLiveToAna==="function"){rvMsg=ojLiveToAna();renderRival();window.scrollTo({top:0});return;}
   const b=e.target.closest("button");if(!b||!$("#viewRival").contains(b))return;const L=RVS.live;
   if(b.dataset.sub){RVS.sub=b.dataset.sub;rvArmSet(0);saveRival();renderRival();window.scrollTo({top:0,behavior:"smooth"});return;}
   if(b.dataset.opt){const k=b.dataset.opt,v=b.dataset.val;const f=rvFicha(rvCur());rvSet(k,f[k]===v?"":v);renderRival();return;}
