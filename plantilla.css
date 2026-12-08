@@ -93,3 +93,5 @@
 .plgrid2{align-items:start}
 .pltool .seg{max-width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.pltool .seg::-webkit-scrollbar{display:none}.pltool .seg button{white-space:nowrap}
 .plr.hdr .plr-n{font-size:inherit}
+.plinc{list-style:none;margin:0;padding:0;display:grid;gap:6px}.plinc li{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:13px;background:var(--line);border-radius:8px;padding:6px 8px}
+.plincadd{align-items:end}

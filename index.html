@@ -798,6 +798,13 @@ function propose(){
   const cost=pos.map(ps=>pool.map(pl=>{const r=L[ps.id].role;let s=score(pl,r);if(ps.id==="POR"&&pl.dem!=="POR")s=-100;if(ps.id!=="POR"&&pl.dem==="POR")s=-100;return -s;}));
   while(cost[0]&&cost[0].length<pos.length)cost.forEach(c=>c.push(1000));
   const a=hungarian(cost);pos.forEach((ps,i)=>{L[ps.id].player=a[i]>=0&&pool[a[i]]?pool[a[i]].name:null;});
+  // incompatibilidades: si el once junta a dos que no funcionan, sale el que peor encaja y entra el mejor disponible para ese rol
+  for(let g=0;g<6;g++){let fixed=false;
+    for(let i=0;i<pos.length&&!fixed;i++)for(let j=i+1;j<pos.length&&!fixed;j++){const A=L[pos[i].id],B=L[pos[j].id];if(!incompatFor(A.player,B.player,pos[i],pos[j]))continue;
+      const k=score(P(A.player),A.role)<score(P(B.player),B.role)?i:j;const S_=L[pos[k].id];const inXI=new Set(pos.map(p=>L[p.id].player));
+      const alt=pool.filter(pl=>!inXI.has(pl.name)&&(pos[k].id==="POR")===(pl.dem==="POR")&&rating(pl,S_.role)>=1).sort((x,y)=>score(y,S_.role)-score(x,S_.role))[0];
+      if(alt){S_.player=alt.name;fixed=true;}}
+    if(!fixed)break;}
   save();render();
 }
 
@@ -807,8 +814,8 @@ function pairInfo(ra,rb){if(!DATA)return null;return (DATA.pairs||[]).find(p=>pa
 function ctxOK(ctx,pa,pb){
   const c=(ctx||"Siempre").toLowerCase();
   if(c.startsWith("siempre"))return true;
-  if(c.includes("ofensiv")){const L=lu();return pa.tag==="lateral"&&pb.tag==="lateral"&&L[pa.id].role==="LO"&&L[pb.id].role==="LO";}
-  if(c.includes("lateral"))return pa.tag==="lateral"&&pb.tag==="lateral";
+  if(c.includes("ofensiv")){const L=lu();const off=p=>(p.tag==="lateral"&&L[p.id].role==="LO")||(p.tag==="carrilero"&&L[p.id].role==="CAO");return off(pa)&&off(pb);}
+  if(c.includes("lateral")){const w=p=>p.tag==="lateral"||p.tag==="carrilero";return w(pa)&&w(pb);}
   if(c.includes("doble pivote"))return pa.tag==="doblepivote"&&pb.tag==="doblepivote";
   return true;
 }

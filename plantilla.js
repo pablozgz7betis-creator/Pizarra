@@ -33,6 +33,7 @@ const PL_AREAS=[["Técnica",[["tt","B"],["tt","C"],["tt","D"],["tt","I"]]],["Ata
  ["Velocidad",[["fi","G"],["fi","J"],["fi","K"]]],["Físico",[["fi","H"],["fi","I"],["fi","L"],["fi","M"]]],["Mental",PL_RANGE("B","M").map(l=>["me",l])]];
 const PL_AREAS_GK=[["Paradas",[["tt","V"]]],["Salidas",[["tt","W"]]],["1 contra 1",[["tt","X"]]],["Juego aéreo",[["tt","Y"]]],["Juego con pie",[["tt","Z"]]],["Organización",[["tt","AA"]]],["Mental",PL_RANGE("B","M").map(l=>["me",l])]];
 const PL_ESTADOS=["Sin empezar","En curso","Conseguido","Aparcado"];
+const PL_CTX=["Siempre","Ambos laterales o carrileros ofensivos","Ambos laterales o carrileros","Ambos en el doble pivote"];
 const PL_AREA_PDI=["Técnica","Táctica","Física","Mental"];
 
 // ---------------------------------------------------------------- guardar y cargar
@@ -174,6 +175,14 @@ function plFicha(m){const j=JUG.players[m];const p=DATA.players.find(x=>x.name==
     h+=`<div class="plcard"><h3>Roles <span class="muted">· nota 1-3 y encaje 1-10 calculado con los atributos</span></h3><div class="plroles">${codes.map(c=>{const r=rating(p,c),ix=idx(p,c);
       return `<div class="plrole ${rCls(r)}"><span class="rn" title="${esc(DEF[c]||"")}">${esc(ROLE_NAME[c]||c)}${isDerived(c)?" <small>(estimada)</small>":""}</span>${E?`<select data-rl="${c}" aria-label="Nota en ${esc(ROLE_NAME[c]||c)}"><option value="0"${!r?" selected":""}>–</option>${[1,2,3].map(v=>`<option value="${v}"${r===v?" selected":""}>${v}</option>`).join("")}</select>`:`<b>${r||"–"}</b>`}<span class="ri">${ix!=null?plFmt(ix):""}</span></div>`;}).join("")}</div>
       ${p.note?`<p class="plobs"><b>Notas:</b> ${esc(p.note)}</p>`:""}</div>`;}
+  // incompatibilidades con otros jugadores (las usa la Jornada)
+  if(p){const inc=(DATA.incompat||[]).map((x,i)=>({...x,i})).filter(x=>x.a===m||x.b===m);const others=JUG.order.filter(x=>x!==m&&DATA.players.some(q=>q.name===x));
+    h+=`<div class="plcard"><h3>Incompatibilidades <span class="muted">· parejas que no funcionan juntas</span></h3>
+      ${inc.length?`<ul class="plinc">${inc.map(x=>`<li><b>${esc(shortName(x.a===m?x.b:x.a))}</b> <span class="tag">${esc(x.ctx)}</span> <span>${esc(x.motivo)}</span>${E?`<button type="button" class="btn" data-plact="delinc" data-ii="${x.i}">Quitar</button>`:""}</li>`).join("")}</ul>`:`<p class="muted">Ninguna.</p>`}
+      ${E?`<div class="plfs plincadd"><label class="plf"><span>Con</span><select data-ni="b">${others.map(x=>`<option value="${esc(x)}">${esc(shortName(x))}</option>`).join("")}</select></label>
+        <label class="plf"><span>Cuándo</span><select data-ni="ctx">${PL_CTX.map(c=>`<option>${c}</option>`).join("")}</select></label>
+        <label class="plf wide"><span>Motivo</span><input class="txtin" data-ni="motivo" placeholder="Por qué no funcionan juntos"></label>
+        <button type="button" class="btn" data-plact="addinc">Añadir incompatibilidad</button></div>`:""}</div>`;}
   // plan de desarrollo individual
   const d=j.pdi||{deb:{},obj:[]};const act=d.obj.filter(o=>o.estado==="Sin empezar"||o.estado==="En curso").length;
   h+=`<div class="plcard pdi"><h3>Plan de desarrollo individual</h3>
@@ -219,6 +228,9 @@ function renderPlantilla(){const box=$("#viewPlantilla");if(!box)return;
     const a=b.dataset.plact;if(!a)return;
     if(a==="edit"){plEdit=!plEdit;renderPlantilla();return;}
     if(a==="addobj"){const d=JUG.players[plSel].pdi=JUG.players[plSel].pdi||{deb:{},obj:[]};d.obj.push({id:"o"+Date.now().toString(36),area:"",plan:"",ind:"",resp:"",rev:"",estado:"Sin empezar"});plTouch();renderPlantilla();return;}
+    if(a==="delinc"){DATA.incompat.splice(+b.dataset.ii,1);save();JUG.edited=Date.now();saveJug();renderPlantilla();return;}
+    if(a==="addinc"){const w=b.closest(".plincadd");const g=k=>w.querySelector(`[data-ni="${k}"]`).value.trim();const o=g("b");if(!o)return;
+      DATA.incompat=DATA.incompat||[];DATA.incompat.push({a:plSel,b:o,ctx:g("ctx"),motivo:g("motivo")||"No funcionan juntos."});save();JUG.edited=Date.now();saveJug();renderPlantilla();return;}
     if(a==="delobj"){JUG.players[plSel].pdi.obj.splice(+b.dataset.oi,1);plTouch();renderPlantilla();return;}
     if(a==="pendok"&&plPending){const wb=plPending;plPending=null;try{loadPlantillaWb(wb,true);}catch(err){plMsg=err.message||String(err);}renderPlantilla();return;}
     if(a==="pendno"){plPending=null;renderPlantilla();return;}
