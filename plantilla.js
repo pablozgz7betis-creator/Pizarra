@@ -103,6 +103,7 @@ function plFromWorkbook(wb){
   const j=parseJug(wb,motes);JUG=j;saveJug();applyJug();plMsg="";
   if(typeof ausFromWorkbook==="function")ausFromWorkbook(wb,j._match);
   if(typeof anaFromWorkbook==="function")anaFromWorkbook(wb,j._match);
+  if(typeof psiFromWorkbook==="function")psiFromWorkbook(wb,j._match);
 }
 
 // ---------------------------------------------------------------- edición
@@ -153,7 +154,7 @@ function plRow(m){const j=JUG.players[m];const p=DATA.players.find(x=>x.name===m
     <span class="plr-n"><b>${esc(shortName(m))}</b><small>${esc(j.pos||j.dem||"")}${j.edad?` · ${j.edad} años`:""}${j.alt?` · ${j.alt} cm`:""}${out?" · no disponible":""}</small></span>
     <span class="plr-dem">${esc(j.dem||"")}</span>
     <span class="plr-m">${M.gk!=null?`<i class="${plTone(M.gk)}" title="Media de portero">${plFmt(M.gk)}<em>POR</em></i>`:`<i class="${plTone(M.tt)}" title="Técnico-táctica">${plFmt(M.tt)}<em>T-T</em></i>`}<i class="${plTone(M.fi)}" title="Física">${plFmt(M.fi)}<em>FÍS</em></i><i class="${plTone(M.me)}" title="Mental">${plFmt(M.me)}<em>MEN</em></i><i class="g ${plTone(M.glob)}" title="Global">${plFmt(M.glob)}<em>GLOB</em></i></span>
-    <span class="plr-r">${nat.slice(0,4).map(c=>`<span class="rc${isDerived(c)?" est":""}" title="${esc(ROLE_NAME[c]||c)}${isDerived(c)?" · nota estimada":""}">${esc(c)}</span>`).join("")}${act?`<span class="pdib" title="Objetivos del PDI en marcha">PDI ${act}</span>`:""}</span></button>`;}
+    <span class="plr-r">${nat.slice(0,4).map(c=>`<span class="rc${isDerived(c)?" est":""}" title="${esc(ROLE_NAME[c]||c)}${isDerived(c)?" · nota estimada":""}">${esc(c)}</span>`).join("")}${act?`<span class="pdib" title="Objetivos del PDI en marcha">PDI ${act}</span>`:""}${typeof psAvisos==="function"&&psAvisos(m).length?`<span class="psib" title="${esc(psAvisos(m).map(x=>x.t).join(" · "))}">💬 ${psAvisos(m).length}</span>`:""}</span></button>`;}
 function plNumIn(m,s,l){const v=plVal(m,s,l);return `<input type="number" class="plin" min="1" max="10" step="0.5" inputmode="decimal" value="${v??""}" data-at="${s}:${l}" aria-label="${esc(plLab(s,l))}">`;}
 function plBar(v){return `<span class="plbar"><span style="width:${v==null?0:v*10}%" class="${plTone(v)}"></span></span><b class="plv">${v==null?"–":plFmt(v)}</b>`;}
 function plFicha(m){const j=JUG.players[m];const p=DATA.players.find(x=>x.name===m);const gk=plIsGK(m);const M=plMeans(m);const E=plEdit;

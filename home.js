@@ -25,7 +25,7 @@ const HM_MENU=[
  {k:"plantilla",t:"Plantilla",ic:"plantilla",c:"#F7F9F3",i:"#16231B",go:"plantilla"},
  {k:"jornada",t:"Jornada",ic:"once",c:"#F2C230",i:"#2A1F05",go:"once"},
  {k:"ej",t:"Entrenamiento",ic:"ej",c:"#D9483B",i:"#FFFFFF",go:"ej"},
- {k:"psico",t:"Psicología",ic:"psico",c:"#6C4FA3",i:"#FFFFFF",soon:true},
+ {k:"psico",t:"Psicología",ic:"psico",c:"#6C4FA3",i:"#FFFFFF",go:"psico"},
  {k:"fisico",t:"Preparador físico",ic:"fisico",c:"#B85A17",i:"#FFFFFF",soon:true},
  {k:"analista",t:"Analista",ic:"analista",c:"#12706F",i:"#FFFFFF",go:"analista"},
  {k:"rival",t:"Scouting",ic:"rival",c:"#1D3F66",i:"#FFFFFF",go:"rival"}
@@ -37,7 +37,9 @@ function hmStatus(k){try{
   if(k==="plantilla"){if(typeof JUG==="undefined"||!JUG)return "Carga el Excel de plantilla para empezar";const ms=JUG.order.filter(m=>JUG.players[m]);
     const out=ms.filter(m=>unavailable.has(m)).length;const pdi=ms.reduce((a,m)=>a+((JUG.players[m].pdi&&JUG.players[m].pdi.obj)||[]).filter(o=>o.estado==="Sin empezar"||o.estado==="En curso").length,0);
     return [`${ms.length} jugadores`,out?`${out} no disponible${out>1?"s":""}`:"",pdi?`${pdi} objetivos de PDI en marcha`:""].filter(Boolean).join(" · ");}
-  if(k==="psico"||k==="fisico")return "En construcción";
+  if(k==="fisico")return "En construcción";
+  if(k==="psico"){if(typeof psTotalAvisos!=="function")return "Charlas y conducta";const n=psTotalAvisos();const p=PSI.charlas.filter(c=>c.estado==="Pendiente").length;
+    return n?`${n} aviso${n>1?"s":""}${p?` · ${p} charla${p>1?"s":""} pendiente${p>1?"s":""}`:""}`:"Sin avisos";}
   if(k==="analista"){if(typeof anaFixtures!=="function"||!PLN.cal)return "Resultados, jugadores y liga";const fx=anaFixtures().filter(f=>!f.amistoso);const R=fx.map(anaRes).filter(Boolean);
     const pts=R.reduce((a,r)=>a+(r.gf>r.gc?3:r.gf===r.gc?1:0),0);const pos=ligaPos();
     const last=fx.filter(f=>anaRes(f)).slice(-1)[0];return [`${pts} puntos${pos?` · ${pos}º`:""}`,last?`último: ${last.rival} ${anaRes(last).gf}-${anaRes(last).gc}`:""].filter(Boolean).join(" · ");}
@@ -179,7 +181,7 @@ $("#viewHome").addEventListener("click",e=>{const b=e.target.closest("button");i
 // ABP: un solo bloque con «A favor / En contra»
 $("#abpMode").addEventListener("click",e=>{const m=e.target.closest("button")?.dataset.m;if(m&&m!==tab)setTab(m);});
 // barra de sección (fuera de la portada): volver al inicio y nombre del bloque
-const HM_TITLES={plantilla:["Plantilla","plantilla","#F7F9F3"],analista:["Analista","analista","#7FD3CF"],once:["Jornada","once","#F2C230"],abp:["Jornada","once","#F2C230"],abpd:["Jornada","once","#F2C230"],ej:["Entrenamiento","ej","#FF8A7A"],rival:["Scouting","rival","#8DB8F0"]};
+const HM_TITLES={psico:["Psicología","psico","#C9B6F0"],plantilla:["Plantilla","plantilla","#F7F9F3"],analista:["Analista","analista","#7FD3CF"],once:["Jornada","once","#F2C230"],abp:["Jornada","once","#F2C230"],abpd:["Jornada","once","#F2C230"],ej:["Entrenamiento","ej","#FF8A7A"],rival:["Scouting","rival","#8DB8F0"]};
 (()=>{const h=document.querySelector("header.top");if(!h)return;const d=document.createElement("div");d.className="secbar";d.id="secbar";h.insertBefore(d,h.firstChild);
   d.addEventListener("click",e=>{if(e.target.closest("[data-home]")){setTab("home");window.scrollTo({top:0});return;}
     const as=e.target.closest("[data-asub]");if(as){anaSub=as.dataset.asub;hmSecbar();renderAnalista();window.scrollTo({top:0});return;}
