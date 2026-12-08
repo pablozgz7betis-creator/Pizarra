@@ -104,6 +104,7 @@ function plFromWorkbook(wb){
   if(typeof ausFromWorkbook==="function")ausFromWorkbook(wb,j._match);
   if(typeof anaFromWorkbook==="function")anaFromWorkbook(wb,j._match);
   if(typeof psiFromWorkbook==="function")psiFromWorkbook(wb,j._match);
+  if(typeof fisFromWorkbook==="function"){if(!FIS)loadFis();fisFromWorkbook(wb,j._match);}
 }
 
 // ---------------------------------------------------------------- edición
@@ -113,6 +114,11 @@ function plSetField(m,k,v){JUG.players[m][k]=v;plTouch();}
 function plSetRating(m,code,v){const p=DATA.players.find(x=>x.name===m);if(!p)return;p.ratings=p.ratings||{};if(v>0)p.ratings[code]=v;else delete p.ratings[code];
   if(DATA.derived)DATA.derived=DATA.derived.filter(c=>c!==code||!p.ratings[code]);save();JUG.edited=Date.now();saveJug();}
 
+// ---------------------------------------------------------------- tests físicos: los lleva el Preparador físico (tres tomas); aquí, la última
+function plTestsHtml(m,E){
+  if(typeof FIS_T==="undefined"||!FIS)return `<div class="plcard"><h3>Tests físicos <span class="muted">· última toma</span></h3><ul class="platt">${PL_TESTS.map(l=>{const v=plVal(m,"fi",l);return `<li><span>${esc(plLab("fi",l))}</span>${E?`<input type="number" class="plin" step="0.01" inputmode="decimal" value="${v??""}" data-at="fi:${l}" data-raw="1" aria-label="${esc(plLab("fi",l))}">`:`<b class="plv">${v==null?"–":String(v).replace(".",",")}</b>`}</li>`;}).join("")}</ul>`;
+  const li=FIS_T.map(T=>{const L=fisLast(m,T.k);if(!L)return "";return `<li><span>${esc(T.n)} <small class="muted">${esc(T.u)}</small></span><b class="plv">${fisF(L.v,T.dec)}${L.t!=="ini"?` <small class="muted">${FIS_TN[L.t]}</small>`:""}${L.t!=="ini"?fisChip(fisDelta(m,T.k,L.t),T):""}</b></li>`;}).join("");
+  return `<div class="plcard"><h3>Tests físicos <span class="muted">· última toma</span></h3><ul class="platt">${li||`<li><span class="muted">Sin tests todavía.</span></li>`}</ul><div class="arow"><button type="button" class="btn sm" data-gofis="${esc(m)}">${E?"Se apuntan en Preparador físico":"Ver las tres tomas"}</button></div>`;}
 // ---------------------------------------------------------------- exportar a Excel (copia para consultar o imprimir)
 function plExportXlsx(){
   if(!JUG)return;const wb=XLSX.utils.book_new();const ms=JUG.order.filter(m=>JUG.players[m]);
@@ -121,13 +127,15 @@ function plExportXlsx(){
     ...ms.map(m=>{const j=JUG.players[m];return [m,j.dem||"",j.dem2||"",j.pos||"",j.edad??"",j.pie||"",j.alt??"",j.peso??"",j.club??"",j.niv||"",j.obs||""];})]);
   const blk=(s,a,b,extra)=>[["Jugador",...PL_RANGE(a,b).map(l=>plLab(s,l)),...extra.map(e=>e[0])],...ms.map(m=>[m,...PL_RANGE(a,b).map(l=>plVal(m,s,l)??""),...extra.map(e=>e[1](m)??"")])];
   sheet("TÉCNICO-TÁCTICO",blk("tt","B","AA",[["Media campo",m=>plMeans(m).tt],["Media portero",m=>plMeans(m).gk]]));
-  sheet("FÍSICO",blk("fi","B","M",[["Media física",m=>plMeans(m).fi]]));
+  {const fl=(m,l)=>{if(typeof FIS_T==="undefined"||!FIS)return plVal(m,"fi",l);const T=FIS_T.find(x=>x.fi===l);const L=T&&fisLast(m,T.k);return T?(L?L.v:null):plVal(m,"fi",l);};
+   sheet("FÍSICO",[["Jugador",...PL_RANGE("B","M").map(l=>plLab("fi",l)),"Media física"],...ms.map(m=>[m,...PL_RANGE("B","M").map(l=>fl(m,l)??""),plMeans(m).fi??""])]);}
   sheet("MENTAL-COMPETENCIAL",blk("me","B","M",[["Media mental",m=>plMeans(m).me],["Rendimiento partido vs entreno",m=>JUG.players[m].rend||""]]));
   const codes=ROLES_BASE.map(r=>r[0]);
   sheet("ROLES",[["Jugador","Demarcación",...codes.map(c=>ROLE_NAME[c]||c)],["","",...codes],...ms.map(m=>{const p=DATA.players.find(x=>x.name===m);return [m,p?p.dem:"",...codes.map(c=>p&&p.ratings&&p.ratings[c]?p.ratings[c]:"")];})]);
   sheet("DEBILIDADES Y PDI",[["Jugador","Debilidad técnica","Debilidad táctica","Debilidad física","Debilidad mental","Área","Plan de mejora","Indicador","Responsable","Revisión","Estado"],
     ...ms.flatMap(m=>{const d=JUG.players[m].pdi||{deb:{},obj:[]};const base=[m,d.deb.tec||"",d.deb.tac||"",d.deb.fis||"",d.deb.men||""];
       return d.obj.length?d.obj.map((o,i)=>[...(i?["","","","",""]:base),o.area,o.plan,o.ind,o.resp,o.rev,o.estado]):[[...base,"","","","","",""]];})]);
+  if(typeof fisExportSheets==="function")fisExportSheets().forEach(([n,aoa])=>sheet(n,aoa));
   const out=XLSX.write(wb,{bookType:"xlsx",type:"array"});const d=new Date();
   const fn=`Plantilla_STC_${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}.xlsx`;
   return DLP.then(dl=>dl.save({filename:fn,data:new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})})).then(()=>fn);
@@ -174,7 +182,7 @@ function plFicha(m){const j=JUG.players[m];const p=DATA.players.find(x=>x.name==
   // bloques de atributos
   h+=`<div class="plblocks">${PL_BLOCKS.filter(b=>!b.gk||gk).map(b=>{const vs=b.c.map(l=>plVal(m,b.s,l));
     return `<div class="plcard"><h3>${b.t} <span class="muted">· media ${plFmt(plAvg(vs))}</span></h3><ul class="platt">${b.c.map(l=>`<li><span>${esc(plLab(b.s,l))}</span>${E?plNumIn(m,b.s,l):plBar(plVal(m,b.s,l))}</li>`).join("")}</ul></div>`;}).join("")}
-    <div class="plcard"><h3>Tests físicos <span class="muted">· última toma</span></h3><ul class="platt">${PL_TESTS.map(l=>{const v=plVal(m,"fi",l);return `<li><span>${esc(plLab("fi",l))}</span>${E?`<input type="number" class="plin" step="0.01" inputmode="decimal" value="${v??""}" data-at="fi:${l}" data-raw="1" aria-label="${esc(plLab("fi",l))}">`:`<b class="plv">${v==null?"–":String(v).replace(".",",")}</b>`}</li>`;}).join("")}</ul>
+    ${plTestsHtml(m,E)}
       ${j.rend?`<p class="plobs"><b>Partido vs entreno:</b> ${esc(j.rend)}</p>`:""}</div></div>`;
   // roles
   if(p){const codes=ROLES_BASE.map(r=>r[0]).filter(c=>(c==="POR-L")===gk);

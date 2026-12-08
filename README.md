@@ -1,6 +1,7 @@
 # Stadium Casablanca · Juvenil B
 
-App del cuerpo técnico: alineación y roles, ABP, entrenamientos y scouting.
+App del cuerpo técnico en siete bloques: plantilla, jornada (alineación, roles y ABP), entrenamiento,
+psicología, preparador físico (tests y carga), analista y scouting.
 Se instala en el móvil y el ordenador y se sincroniza entre los miembros del cuerpo técnico.
 
 **Este repositorio es público y no contiene datos del equipo.** Plantilla, jugadas, sesiones y scouting
@@ -10,6 +11,7 @@ No subas aquí Excels ni copias `.json`: el `.gitignore` ya los bloquea.
 ## Cómo funciona
 
 - `index.html`, `home.js`, `rival.js`: la pizarra. Guarda todo en el almacenamiento del navegador (`pizarra…`).
+- Un archivo `.js` y su `.css` por bloque: `plantilla`, `entreno`, `analista`, `ojeador`, `psico` y `fisico`.
 - `store.js`: avisa de cada cambio en esas claves.
 - `cloud.js`: inicio de sesión con Google y sincronización con Firestore
   (`equipos/{equipo}/datos/{clave}`). Si no hay conexión, la app sigue funcionando y sube los cambios al volver.

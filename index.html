@@ -268,6 +268,7 @@ svg.pitch.dragmode .node{touch-action:none;cursor:grab}
     <button type="button" role="tab" id="tabPlantilla" aria-controls="viewPlantilla" aria-selected="false" hidden>Plantilla</button>
     <button type="button" role="tab" id="tabAnalista" aria-controls="viewAnalista" aria-selected="false" hidden>Analista</button>
     <button type="button" role="tab" id="tabPsico" aria-controls="viewPsico" aria-selected="false" hidden>Psicología</button>
+    <button type="button" role="tab" id="tabFisico" aria-controls="viewFisico" aria-selected="false" hidden>Preparador físico</button>
     <button type="button" role="tab" id="tabOnce" aria-controls="viewOnce" aria-selected="false">Alineación</button>
     <button type="button" role="tab" id="tabAbp" aria-controls="viewAbp" aria-selected="false">ABP</button>
     <button type="button" role="tab" id="tabEj" aria-controls="viewEj" aria-selected="false">Entrenamientos</button>
@@ -278,6 +279,7 @@ svg.pitch.dragmode .node{touch-action:none;cursor:grab}
   <div id="viewPlantilla" role="tabpanel" aria-labelledby="tabPlantilla" hidden style="display:grid;gap:16px"></div>
   <div id="viewAnalista" role="tabpanel" aria-labelledby="tabAnalista" hidden style="display:grid;gap:16px"></div>
   <div id="viewPsico" role="tabpanel" aria-labelledby="tabPsico" hidden style="display:grid;gap:16px"></div>
+  <div id="viewFisico" role="tabpanel" aria-labelledby="tabFisico" hidden style="display:grid;gap:16px"></div>
 
   <div id="viewOnce" role="tabpanel" aria-labelledby="tabOnce" style="display:grid;gap:16px">
   <div class="banner" id="banner"></div>
@@ -1555,14 +1557,14 @@ function renderWeek(){
     if(filt.cal)$(".ejlist").scrollIntoView({behavior:"smooth",block:"start"});}));
 }
 
-const TABS=[["home","#tabHome","#viewHome"],["plantilla","#tabPlantilla","#viewPlantilla"],["analista","#tabAnalista","#viewAnalista"],["psico","#tabPsico","#viewPsico"],["once","#tabOnce","#viewOnce"],["abp","#tabAbp","#viewAbp"],["abpd","#tabAbp","#viewAbp"],["ej","#tabEj","#viewEj"],["rival","#tabRival","#viewRival"]];
+const TABS=[["home","#tabHome","#viewHome"],["plantilla","#tabPlantilla","#viewPlantilla"],["analista","#tabAnalista","#viewAnalista"],["psico","#tabPsico","#viewPsico"],["fisico","#tabFisico","#viewFisico"],["once","#tabOnce","#viewOnce"],["abp","#tabAbp","#viewAbp"],["abpd","#tabAbp","#viewAbp"],["ej","#tabEj","#viewEj"],["rival","#tabRival","#viewRival"]];
 function setTab(t){tab=TABS.some(x=>x[0]===t)?t:"once";const cur=TABS.find(x=>x[0]===tab);
   [...new Set(TABS.map(x=>x[1]))].forEach(b=>$(b).setAttribute("aria-selected",TABS.some(([k,bb])=>bb===b&&k===tab)));
-  ["#viewHome","#viewPlantilla","#viewAnalista","#viewPsico","#viewOnce","#viewEj","#viewAbp","#viewRival"].forEach(v=>{$(v).hidden=v!==cur[2];});
+  ["#viewHome","#viewPlantilla","#viewAnalista","#viewPsico","#viewFisico","#viewOnce","#viewEj","#viewAbp","#viewRival"].forEach(v=>{$(v).hidden=v!==cur[2];});
   if(tab==="abp"||tab==="abpd"){const m=tab==="abpd"?"def":"of";if(abp.mode!==m){abp.mode=m;abp.sel=null;}}
   $("#onceCtl").hidden=tab!=="once";
   $("#fileLbl").textContent=tab==="home"?"Cargar Excel":tab==="rival"?"Cargar Excel (calendario con scouting, BBDD)":tab==="ej"?"Cargar Excel (BBDD, calendario, planificación)":"Cargar Excel de plantilla";
-  saveEj();if(tab==="ej")renderEj();if(tab==="abp"||tab==="abpd"){saveAbp();renderAbp();}if(tab==="rival"&&typeof renderRival==="function")renderRival();if(tab==="home"&&typeof renderHome==="function")renderHome();if(tab==="plantilla"&&typeof renderPlantilla==="function")renderPlantilla();if(tab==="analista"&&typeof renderAnalista==="function")renderAnalista();if(tab==="psico"&&typeof renderPsico==="function")renderPsico();if(typeof afterTab==="function")afterTab();}
+  saveEj();if(tab==="ej")renderEj();if(tab==="abp"||tab==="abpd"){saveAbp();renderAbp();}if(tab==="rival"&&typeof renderRival==="function")renderRival();if(tab==="home"&&typeof renderHome==="function")renderHome();if(tab==="plantilla"&&typeof renderPlantilla==="function")renderPlantilla();if(tab==="analista"&&typeof renderAnalista==="function")renderAnalista();if(tab==="psico"&&typeof renderPsico==="function")renderPsico();if(tab==="fisico"&&typeof renderFisico==="function")renderFisico();if(typeof afterTab==="function")afterTab();}
 $("#tabOnce").addEventListener("click",()=>setTab("once"));
 $("#tabEj").addEventListener("click",()=>setTab("ej"));
 $("#tabAbp").addEventListener("click",()=>setTab("abp"));
@@ -1843,7 +1845,7 @@ loadAbp();setTab("home");
 window.STC_reload=function(){
   const keepTab=tab,keepPhase=phase,keepSel=selPos;
   try{
-    DATA=null;const had2=load();if(!DATA)DATA=EJEMPLO;ensureDerived(DATA);if(typeof jugReload==="function")jugReload();if(typeof entReload==="function")entReload();if(typeof anaReload==="function")anaReload();if(typeof psiReload==="function")psiReload();
+    DATA=null;const had2=load();if(!DATA)DATA=EJEMPLO;ensureDerived(DATA);if(typeof jugReload==="function")jugReload();if(typeof entReload==="function")entReload();if(typeof anaReload==="function")anaReload();if(typeof psiReload==="function")psiReload();if(typeof fisReload==="function")fisReload();
     loadPh();loadPl();loadEj();if(!EJ)EJ=EJ_EJEMPLO;loadPriv();loadAbp();
     if(typeof loadRival==="function")loadRival();
     tab=keepTab;phase=keepPhase;selPos=keepSel;
@@ -1864,6 +1866,8 @@ window.STC_reload=function(){
 <script src="ojeador.js"></script>
 <link rel="stylesheet" href="psico.css">
 <script src="psico.js"></script>
+<link rel="stylesheet" href="fisico.css">
+<script src="fisico.js"></script>
 <link rel="stylesheet" href="home.css">
 <script src="home.js"></script>
 <script type="module" src="cloud.js"></script>
