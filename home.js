@@ -43,7 +43,7 @@ function hmStatus(k){try{
   if(k==="analista"){if(typeof anaFixtures!=="function"||!PLN.cal)return "Resultados, jugadores y liga";const fx=anaFixtures().filter(f=>!f.amistoso);const R=fx.map(anaRes).filter(Boolean);
     const pts=R.reduce((a,r)=>a+(r.gf>r.gc?3:r.gf===r.gc?1:0),0);const pos=ligaPos();
     const last=fx.filter(f=>anaRes(f)).slice(-1)[0];return [`${pts} puntos${pos?` · ${pos}º`:""}`,last?`último: ${last.rival} ${anaRes(last).gf}-${anaRes(last).gc}`:""].filter(Boolean).join(" · ");}
-  if(k==="jornada"){const fx=typeof rvNextFixture==="function"?rvNextFixture():null;const nx=fx&&fx.retirado?"Esta semana descansamos":(()=>{const n=rvAutoNext();if(!n)return "";const l=rvNextLeg(rvFicha(n));return `${l?l.txt.split(" · ")[0]+" · ":""}${n}`;})();
+  if(k==="jornada"){const fx=typeof rvNextFixture==="function"?rvNextFixture():null;const amW=hmAmSemana();const nx=fx&&fx.retirado?(amW?`Sin liga esta semana · amistoso contra ${amW.rival}`:"Esta semana descansamos"):(()=>{const n=rvAutoNext();if(!n)return "";const l=rvNextLeg(rvFicha(n));return `${l?l.txt.split(" · ")[0]+" · ":""}${n}`;})();
     return [nx,sys].filter(Boolean).join(" · ");}
   if(k==="once"){const ex=DATA&&DATA.source==="excel";const n=DATA&&DATA.players?DATA.players.length:0;const out=typeof unavailable!=="undefined"&&unavailable?unavailable.size:0;
     return ex?`${sys} · ${n} jugadores${out?` · ${out} no disponible${out>1?"s":""}`:""}`:`${sys} · datos de ejemplo: carga tu Excel de plantilla`;}
@@ -55,7 +55,7 @@ function hmStatus(k){try{
     else parts.push("sin calendario cargado");
     if(sess&&sess.items&&sess.items.length)parts.push(`sesión en preparación: ${sess.items.length} tarea${sess.items.length>1?"s":""}`);
     return parts.join(" · ");}
-  if(k==="rival"){const fx=rvNextFixture();if(fx&&fx.retirado)return `Esta semana descansamos (${fx.txt})`;const n=rvAutoNext();if(!n)return "";const f=rvFicha(n);const l=rvNextLeg(f);return `Próximo: ${n}${l?` · ${l.txt} · ${l.casa?"en casa":"fuera"}`:""}${f.sistema?` · ${f.sistema}`:""}`;}
+  if(k==="rival"){const fx=rvNextFixture();if(fx&&fx.retirado){const a=hmAmSemana();return a?`Sin liga esta semana (${fx.txt}) · amistoso contra ${a.rival}`:`Esta semana descansamos (${fx.txt})`;}const n=rvAutoNext();if(!n)return "";const f=rvFicha(n);const l=rvNextLeg(f);return `Próximo: ${n}${l?` · ${l.txt} · ${l.casa?"en casa":"fuera"}`:""}${f.sistema?` · ${f.sistema}`:""}`;}
  }catch(e){}return "";}
 function hmQuick(k){
   if(k==="once")return [["ph:dibujo","Dibujo"],["ph:ataque","Con balón"],["ph:bloque","Bloque medio"],["ph:presion","Presión alta"]];
@@ -65,6 +65,8 @@ function hmQuick(k){
   return [];}
 let hmMonth=null;var hmAdminOpen=false;
 const HM_MES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+// amistoso de esta semana que aún no se ha jugado (function: se usa antes de esta línea)
+function hmAmSemana(){try{if(typeof anaAmistosos!=="function"||!PLN.cal)return null;const h=hmIso(new Date());const n=weekOfDate(h);return anaAmistosos().find(a=>a.fecha>=h&&weekOfDate(a.fecha)===n)||null;}catch(e){return null;}}
 const hmIso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 // qué hay cada día: entrenos (martes, miércoles y viernes de las semanas con competición o pretemporada) y partidos del calendario
 function hmDays(){const out={};const C=PLN&&PLN.cal;if(!C||!Array.isArray(C.weeks))return out;
@@ -77,6 +79,8 @@ function hmDays(){const out={};const C=PLN&&PLN.cal;if(!C||!Array.isArray(C.week
     // partido movido a otro día de esa semana (p. ej., sábado)
     if(typeof wkMatch==="function"){const m=wkMatch(w.n);if(m){const from=Object.keys(out).find(k=>out[k].match&&out[k].w===w.n);if(from&&from!==m.date){(out[m.date]=out[m.date]||{w:w.n}).match=out[from].match;out[m.date].ent=false;out[m.date].hora=m.hora;delete out[from].match;}
       else if(from)out[from].hora=m.hora;}}});
+  if(typeof anaAmistosos==="function")anaAmistosos().forEach(a=>{const o=out[a.fecha]=out[a.fecha]||{};if(o.match&&!o.match.rest)return;
+    o.match={j:"Amistoso",r:a.rival,casa:a.casa,rest:false,am:a.id};o.ent=false;o.hora=a.hora;if(o.w==null)try{o.w=weekOfDate(a.fecha);}catch(e){}});
   if(typeof SEM!=="undefined")Object.entries(SEM.ses||{}).forEach(([d,ap])=>{const o=out[d]=out[d]||{};o.ent=true;o.items=(ap.items||[]).map(id=>{const x=EJ&&EJ.items?EJ.items.find(e=>e.id===id):null;return x?`${x.id} ${x.nombre}`:id;});o.saved=true;});
   return out;}
 function hmCal(){const t=new Date();if(!hmMonth)hmMonth=new Date(t.getFullYear(),t.getMonth(),1);
@@ -84,19 +88,25 @@ function hmCal(){const t=new Date();if(!hmMonth)hmMonth=new Date(t.getFullYear()
   const D=hmDays();const today=hmIso(t);const has=Object.keys(D).length>0;
   let cells="";for(let i=0;i<off;i++)cells+=`<div class="cd out" aria-hidden="true"></div>`;
   for(let d=1;d<=days;d++){const k=hmIso(new Date(y,m,d));const o=D[k]||{};const mt=o.match;
-    const chip=mt?(mt.rest?`<span class="cm rest"><span class="lg">Descanso</span><span class="sh">Desc.</span></span>`:`<span class="cm match">${stcCrest(mt.r)}<span>${esc(mt.j||"Partido")}</span><small>${mt.casa?"C":"F"}${o.hora?" "+esc(o.hora):""}</small></span>`):o.ent?`<span class="cm ent${o.saved?" saved":""}"><i></i><span>${o.saved?"Sesión":"Entreno"}</span></span>`:"";
-    const lbl=`${d} de ${HM_MES[m]}${mt?(mt.rest?": descanso":`: ${mt.j} ${mt.r}, ${mt.casa?"en casa":"fuera"}`):o.ent?": entrenamiento":""}`;
-    const act=mt&&!mt.rest?`data-cal="rv:${esc(mt.r)}"`:o.w?`data-cal="wk:${o.w}"`:"";
+    const chip=mt?(mt.rest?`<span class="cm rest"><span class="lg">Descanso</span><span class="sh">Desc.</span></span>`:mt.am?`<span class="cm match am">${stcCrest(mt.r)}<span class="lg">Amistoso</span><span class="sh">Am.</span><small>${mt.casa?"C":"F"}${o.hora?" "+esc(o.hora):""}</small></span>`:`<span class="cm match">${stcCrest(mt.r)}<span>${esc(mt.j||"Partido")}</span><small>${mt.casa?"C":"F"}${o.hora?" "+esc(o.hora):""}</small></span>`):o.ent?`<span class="cm ent${o.saved?" saved":""}"><i></i><span>${o.saved?"Sesión":"Entreno"}</span></span>`:"";
+    const lbl=`${d} de ${HM_MES[m]}${mt?(mt.rest?": descanso":`: ${mt.j} ${mt.r}, ${mt.casa?"en casa":"fuera"}${o.hora?`, a las ${o.hora}`:""}`):o.ent?": entrenamiento":""}`;
+    const act=mt&&mt.am?`data-cal="am:${esc(mt.am)}"`:mt&&!mt.rest?`data-cal="rv:${esc(mt.r)}"`:o.w?`data-cal="wk:${o.w}"`:"";
     cells+=`<${act?"button type=\"button\"":"div"} class="cd${k===today?" today":""}${mt?" hasm":o.ent?" hase":""}" ${act} aria-label="${esc(lbl)}"${o.items?` title="${esc(o.items.join(" · "))}"`:""}><span class="dn">${d}</span>${chip}</${act?"button":"div"}>`;}
   return `<section class="hcal" aria-label="Calendario"><div class="hcal-h"><h2>${HM_MES[m][0].toUpperCase()+HM_MES[m].slice(1)} <span>${y}</span></h2><button type="button" class="btn" data-temp="1">Ver la temporada</button>
     <div class="hcal-nav"><button type="button" class="btn" data-mon="-1" aria-label="Mes anterior">‹</button><button type="button" class="btn" data-mon="0">Hoy</button><button type="button" class="btn" data-mon="1" aria-label="Mes siguiente">›</button></div></div>
     <div class="hcal-g" role="grid"><div class="cw">L</div><div class="cw">M</div><div class="cw">X</div><div class="cw">J</div><div class="cw">V</div><div class="cw">S</div><div class="cw">D</div>${cells}</div>
-    <p class="hcal-l">${has?`<span class="cm ent"><i></i><span>Entreno</span></span><span class="cm match"><span>J</span></span> Partido (C en casa, F fuera) <span class="cm rest">Descanso</span> · Pulsa un día para abrir su semana o el rival.`:"Carga el calendario de la temporada para ver entrenos y partidos."}</p></section>`;}
+    <p class="hcal-l">${has?`<span class="cm ent"><i></i><span>Entreno</span></span><span class="cm match"><span>J</span></span> Partido (C en casa, F fuera) <span class="cm match am"><span>Amistoso</span></span> <span class="cm rest">Descanso</span> · Pulsa un día para abrir su semana o el rival.`:"Carga el calendario de la temporada para ver entrenos y partidos."}</p></section>`;}
 function renderHome(){const box=$("#viewHome");if(!box)return;
-  let nx="";try{const L=RVS.live;const g=k=>L.ev.filter(e=>e.k===k).length;
+  let nx="";try{const L=RVS.live;
+    const amH=(a,liga)=>`<div class="hnext"><span class="k">Próximo partido · amistoso</span><b>${stcCrest(a.rival)}${esc(a.rival)}</b><span>${esc(entFmt(a.fecha))}${a.hora?` · ${esc(a.hora)}`:""} · ${a.casa?"en casa":"fuera"}${liga?` · después, ${esc(liga)}`:""}</span>
+        <div class="row"><button type="button" class="btn primary" data-go="once">Preparar el partido</button><button type="button" class="btn" data-cal="am:${esc(a.id)}">Abrir en Analista</button></div></div>`;
+    const hoyI=hmIso(new Date());const am=typeof anaAmistosos==="function"?anaAmistosos().find(a=>a.fecha>=hoyI):null;const g=k=>L.ev.filter(e=>e.k===k).length;
     if(L&&L.rival&&(L.running||(L.ev.length&&rvSecs()>0))){nx=`<div class="hnext live"><span class="k">Partido en curso</span><b>${esc(L.rival)} · ${g("golNos")}-${g("golEllos")}</b><span>${L.half}ª parte · minuto ${rvAbs(L.half,rvMinNow())}′${L.running?"":" · reloj parado"}</span><div class="row"><button type="button" class="btn primary" data-hq="rv:live">Abrir el directo</button></div></div>`;}
     else{const fx=rvNextFixture();
-     if(fx&&fx.retirado)nx=`<div class="hnext rest"><span class="k">Esta semana</span><b>Descanso</b><span>${esc(fx.txt)} · ${esc(fx.r)} se ha retirado</span>
+     // fecha del próximo de liga (con el día real de la semana) para compararla con el amistoso
+     let ligaF=null,ligaT="";try{const n0=rvAutoNext();const l0=n0?rvNextLeg(rvFicha(n0)):null;if(l0){ligaF=hmIso(l0.d);const wm0=PLN.cal&&typeof wkMatch==="function"?wkMatch(weekOfDate(ligaF)):null;if(wm0&&!wm0.amistoso)ligaF=wm0.date;ligaT=`${n0} el ${entFmt(ligaF)}`;}}catch(e){}
+     if(am&&(!ligaF||am.fecha<ligaF||(fx&&fx.retirado&&weekOfDate(am.fecha)===weekOfDate(hoyI))))nx=amH(am,ligaT);
+     else if(fx&&fx.retirado)nx=`<div class="hnext rest"><span class="k">Esta semana</span><b>Descanso</b><span>${esc(fx.txt)} · ${esc(fx.r)} se ha retirado</span>
         <div class="row"><button type="button" class="btn" data-hq="ej:#wk">Ver la semana</button></div></div>`;
      else{const n=rvAutoNext();if(n){const f=rvFicha(n);const l=rvNextLeg(f);
       // día y hora reales si se han puesto en la semana (Entrenamiento)
@@ -174,6 +184,7 @@ $("#viewHome").addEventListener("click",e=>{const b=e.target.closest("button");i
   if(b.dataset.temp){if(typeof ejSub!=="undefined")ejSub="temporada";setTab("ej");window.scrollTo({top:0});return;}
   if(b.dataset.mon!=null){const t=new Date();hmMonth=b.dataset.mon==="0"?new Date(t.getFullYear(),t.getMonth(),1):new Date(hmMonth.getFullYear(),hmMonth.getMonth()+(+b.dataset.mon),1);renderHome();return;}
   if(b.dataset.cal){const [k,v]=b.dataset.cal.split(/:(.*)/s);
+    if(k==="am"){try{anaSub="partidos";anaSel=v;anaVid=false;}catch(err){}setTab("analista");window.scrollTo({top:0});return;}
     if(k==="wk"){wkSel=+v;savePl();if(typeof ejSub!=="undefined")ejSub="semana";setTab("ej");setTimeout(()=>{const w=$("#wk");if(w)w.scrollIntoView({behavior:"smooth",block:"start"});},30);return;}
     if(k==="rv"){try{const r=rvRows().find(x=>stcNorm(x.rival)&&(stcNorm(v).includes(stcNorm(x.rival))||stcNorm(x.rival).includes(stcNorm(v))));RVS.sel=r?r.rival:v;RVS.selFor=rvAutoNext();RVS.sub="ficha";saveRival();}catch(err){}setTab("rival");window.scrollTo({top:0});return;}}
   if(b.dataset.soon){homeMsg=`${b.dataset.soon} está en construcción: llega en las próximas entregas.`;renderHome();window.scrollTo({top:0});return;}

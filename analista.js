@@ -21,8 +21,10 @@ function anaFixtures(){const C=PLN.cal;const out=[];if(!C)return out;
   (C.sessions||[]).forEach(se=>{const m=/^(J\d+)\s*·\s*(.+?)\s*\((CASA|FUERA)\)\s*$/i.exec(se.match||"");if(!m||stcRetirado(m[2]))return;
     const n=weekOfDate(se.date);const wm=typeof wkMatch==="function"&&n?wkMatch(n):null;
     out.push({id:m[1],j:m[1],rival:anaRival(m[2]),casa:/casa/i.test(m[3]),fecha:wm?wm.date:se.date,hora:wm&&wm.hora||"",n});});
-  Object.values(ANA.partidos).filter(p=>p.amistoso).forEach(p=>out.push({id:p.id,j:"Amistoso",rival:p.rival,casa:p.casa,fecha:p.fecha,amistoso:true}));
+  anaAmistosos().forEach(a=>out.push({...a,j:"Amistoso",amistoso:true}));
   return out.sort((a,b)=>a.fecha<b.fecha?-1:1);}
+// amistosos (se leen directamente: wkMatch los usa y anaFixtures usa wkMatch)
+function anaAmistosos(){if(typeof ANA==="undefined"||!ANA||!ANA.partidos)return [];return Object.values(ANA.partidos).filter(p=>p.amistoso&&p.fecha).map(p=>({id:p.id,rival:p.rival||"Amistoso",casa:!!p.casa,fecha:p.fecha,hora:p.hora||""})).sort((a,b)=>(a.fecha+a.hora)<(b.fecha+b.hora)?-1:1);}
 function anaRival(name){try{const r=rvRows().find(x=>{const a=stcNorm(x.rival),b=stcNorm(name);return a&&(b.includes(a)||a.includes(b)||stcTokens(x.rival).every(t=>b.includes(t)));});return r?r.rival:name;}catch(e){return name;}}
 // resultado: el de la app; si no hay, el del Excel de planificación (escrito local-visitante)
 function anaRes(f){const p=ANA.partidos[f.id];if(p&&p.gf!=null&&p.gc!=null)return {gf:p.gf,gc:p.gc,src:"app"};
@@ -208,7 +210,7 @@ function anaMatchHtml(f){const p=anaPart(f.id);const r=anaRes(f);const ms=anaPla
   return `<div class="adh"><div><div class="kicker">${esc(f.j)} · ${esc(anaFecha(f.fecha))}${f.hora?" · "+esc(f.hora):""} · ${f.casa?"en casa":"fuera"}</div><h2>${stcCrest(f.rival)}${esc(f.rival)}</h2></div>
       <div class="ares"><label>Nosotros<input type="number" min="0" max="30" inputmode="numeric" data-af="gf" value="${p.gf??(r?r.gf:"")}"></label><span>–</span><label>Ellos<input type="number" min="0" max="30" inputmode="numeric" data-af="gc" value="${p.gc??(r?r.gc:"")}"></label></div></div>
     ${r&&r.src==="excel"&&p.gf==null?`<p class="note">Resultado del Excel de planificación. Si lo cambias aquí, manda el de la app.</p>`:""}
-    ${f.amistoso?`<div class="arow"><label class="f">Rival<input class="txtin" data-af="rival" value="${esc(f.rival)}"></label><label class="f">Fecha<input class="txtin" type="date" data-af="fecha" value="${esc(f.fecha)}"></label><label class="chk"><input type="checkbox" data-af="casa"${f.casa?" checked":""}> En casa</label><button type="button" class="btn" data-aact="delam">Borrar amistoso</button></div>`:""}
+    ${f.amistoso?`<div class="arow"><label class="f">Rival<input class="txtin" data-af="rival" value="${esc(f.rival)}"></label><label class="f">Fecha<input class="txtin" type="date" data-af="fecha" value="${esc(f.fecha)}"></label><label class="f">Hora<input class="txtin" type="time" data-af="hora" value="${esc(f.hora||"")}"></label><label class="chk"><input type="checkbox" data-af="casa"${f.casa?" checked":""}> En casa</label><button type="button" class="btn" data-aact="delam">Borrar amistoso</button></div>`:""}
     <div class="ablk"><h3>Las 3 prioridades <span class="muted">· nota del 1 al 5</span></h3><div class="aprios">${ANA_PRIO.map(([k,t])=>`<div class="apr"><span>${esc(t)}</span><div class="seg" role="group" aria-label="${esc(t)}">${[1,2,3,4,5].map(v=>`<button type="button" data-prio="${k}:${v}" aria-pressed="${+p.prio[k]===v}">${v}</button>`).join("")}</div></div>`).join("")}</div></div>
     <div class="ablk"><h3>Indicadores del equipo ${live?`<button type="button" class="btn sm" data-aact="live">Traer del directo</button>`:""}</h3>
       <div class="aind">${[["Nosotros",ANA_IND.slice(0,5)],["Ellos",ANA_IND.slice(5)]].map(([g,L])=>`<div><h4>${g}</h4>${L.map(([k,t])=>`<div class="actr"><span>${esc(t)}</span><button type="button" data-ind="${k}:-1" aria-label="Restar">−</button><b>${p.ind[k]||0}</b><button type="button" data-ind="${k}:1" aria-label="Sumar">+</button></div>`).join("")}</div>`).join("")}</div></div>

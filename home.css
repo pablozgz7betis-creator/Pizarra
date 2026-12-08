@@ -132,3 +132,6 @@ button.cd:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
   .secbar .jsub{margin-left:0;flex-basis:100%;display:flex}.secbar .jsub button{flex:1}
   #sysSeg{max-width:100%;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}#sysSeg::-webkit-scrollbar{display:none}
 }
+.cm.match.am{background:#4E6A2E}
+.cm.match.am .sh{display:none}
+@media (max-width:620px){.cm.match.am .lg{display:none}.cm.match.am .sh{display:inline}}

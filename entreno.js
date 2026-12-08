@@ -12,13 +12,20 @@ const DOW_N=["lunes","martes","miércoles","jueves","viernes","sábado","domingo
 const entFmt=iso=>{const d=new Date(iso+"T12:00:00");return `${DOW_N[(d.getDay()+6)%7]} ${d.getDate()}-${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][d.getMonth()]}`;};
 
 // ---------------------------------------------------------------- partido de la semana y MD
-function wkMatch(n){const C=PLN.cal;if(!C)return null;const W=C.weeks.find(w=>w.n===n);if(!W||!/^J\d+$/.test(W.jor||"")||stcRetirado(W.rival))return null;
+// amistosos de una semana (los guarda el Analista)
+function wkAmistosos(n){if(typeof anaAmistosos!=="function"||!PLN.cal)return [];return anaAmistosos().filter(a=>weekOfDate(a.fecha)===n);}
+function wkMatch(n){const C=PLN.cal;if(!C)return null;const W=C.weeks.find(w=>w.n===n);if(!W)return null;
+  // sin partido de liga esa semana (pretemporada, descanso, Navidad), manda el amistoso: el MD se cuenta desde él
+  if(!/^J\d+$/.test(W.jor||"")||stcRetirado(W.rival)){const a=wkAmistosos(n)[0];if(!a)return null;return {dow:(new Date(a.fecha+"T12:00:00").getDay()+6)%7,hora:a.hora,date:a.fecha,amistoso:true,rival:a.rival,casa:a.casa,id:a.id};}
   const o=SEM.w[n]||{};const s=C.sessions.find(x=>x.match&&weekOfDate(x.date)===n);const dow=o.dia!=null&&o.dia!==""?+o.dia:(s?s.dow:6);
   return {dow,hora:o.hora||"",date:entDay(W.lunes,dow)};}
 function mdFor(n,dow){const m=wkMatch(n);if(!m)return null;const d=m.dow-dow;return d>0?"MD-"+d:d===0?"MD":"MD+"+(-d);}
 const MD_TEN={"MD-5":"duración","MD-4":"tensión","MD-3":"duración","MD-2":"velocidad","MD-1":"activación"};
 function wkMatchHtml(n,W){const m=wkMatch(n);if(!m)return "";const o=SEM.w[n]||{};
-  return `<div class="wkmatch"><label>Se juega el <select id="wkDia" aria-label="Día del partido">${[5,6,4].map(d=>`<option value="${d}"${m.dow===d?" selected":""}>${DOW_N[d]} ${entFmt(entDay(W.lunes,d)).split(" ")[1]}</option>`).join("")}</select></label>
+  const otros=wkAmistosos(n).filter(a=>a.id!==m.id);const extra=otros.length?`<div class="wkmatch">${otros.map(a=>`<span class="tag">Además, amistoso contra ${esc(a.rival)} el ${esc(entFmt(a.fecha))}${a.hora?` a las ${esc(a.hora)}`:""} · ${a.casa?"en casa":"fuera"}</span>`).join("")}</div>`:"";
+  if(m.amistoso)return `<div class="wkmatch"><span><b>Amistoso</b> contra ${stcCrest(m.rival)}${esc(m.rival)} · ${esc(entFmt(m.date))} · ${m.casa?"en casa":"fuera"}</span>
+    <label>a las <input type="time" data-amhora="${esc(m.id)}" value="${esc(m.hora||"")}" aria-label="Hora del amistoso"></label><span class="tag">Semana sin liga: el MD se cuenta desde el amistoso</span></div>${extra}`;
+  return extra+`<div class="wkmatch"><label>Se juega el <select id="wkDia" aria-label="Día del partido">${[5,6,4].map(d=>`<option value="${d}"${m.dow===d?" selected":""}>${DOW_N[d]} ${entFmt(entDay(W.lunes,d)).split(" ")[1]}</option>`).join("")}</select></label>
     <label>a las <input id="wkHora" type="time" value="${esc(o.hora||"")}" aria-label="Hora del partido"></label>${m.dow===5?`<span class="tag">Sábado: el viernes es MD-1</span>`:""}</div>`;}
 
 // ---------------------------------------------------------------- carga planificada (UA = minutos × esfuerzo percibido previsto)
@@ -185,7 +192,7 @@ function renderTemporada(){const box=$("#temporada");if(!box)return;const C=PLN.
         const aus=days.reduce((a,d)=>a+Object.keys(AUS.reg[d]||{}).length,0);const rest=/^J\d+$/.test(w.jor||"")&&stcRetirado(w.rival);
         const fxw=typeof anaFixtures==="function"?anaFixtures().find(f=>f.n===w.n):null;const rr=fxw?anaRes(fxw):null;const r=rr?`${anaOut(rr)} ${rr.gf}-${rr.gc}`:res(w.n);
         return `<button type="button" class="tw${w.n===cur?" cur":""}" data-tw="${w.n}"><span class="twn">S${w.n} <small>${esc(w.rango)}</small></span>
-          <span class="twr">${rest?`Descanso`:/^J\d+$/.test(w.jor||"")?`${stcCrest(w.rival)}${esc(w.jor)} · ${esc(w.rival.replace(/-.*$|\s*\((Casa|Fuera)\)\s*$/i,""))}`:esc(w.rival||MESO_N[w.meso]||"")}</span>
+          <span class="twr">${rest?`Descanso`:/^J\d+$/.test(w.jor||"")?`${stcCrest(w.rival)}${esc(w.jor)} · ${esc(w.rival.replace(/-.*$|\s*\((Casa|Fuera)\)\s*$/i,""))}`:esc(w.rival||MESO_N[w.meso]||"")}${(A=>A.length?` <small>· amistoso: ${A.map(a=>esc(a.rival)).join(", ")}</small>`:"")(wkAmistosos(w.n))}</span>
           ${w.pri?`<span class="twp">${esc(w.pri)}</span>`:""}
           <span class="twl">${days.length?`<span class="twbars">${L.map(v=>`<i style="height:${Math.min(100,v/6)}%" class="${v?"":"z"}"></i>`).join("")}</span>${tot?`${tot} UA`:"sin sesiones guardadas"}`:"sin entrenos"}${aus?` · ${aus} ausencias`:""}${r?` · ${esc(r)}`:""}</span></button>`;}).join("")}</div></section>`;}).join("")}`;}
 function ejApplySub(){const t=ejSub==="temporada";["#wk","#aus","#sess"].forEach(s=>{const e=$(s);if(e)e.hidden=t;});const em=document.querySelector("#viewEj .ejmain");if(em)em.hidden=t;
@@ -194,7 +201,8 @@ function ejApplySub(){const t=ejSub==="temporada";["#wk","#aus","#sess"].forEach
 // ---------------------------------------------------------------- eventos de la semana
 (()=>{const wk=$("#wk");if(wk){wk.addEventListener("change",e=>{const t=e.target;const n=wkSel??todayWeek();
     if(t.id==="wkDia"){(SEM.w[n]=SEM.w[n]||{}).dia=+t.value;saveSem();renderWeek();}
-    if(t.id==="wkHora"){(SEM.w[n]=SEM.w[n]||{}).hora=t.value;saveSem();}});
+    if(t.id==="wkHora"){(SEM.w[n]=SEM.w[n]||{}).hora=t.value;saveSem();}
+    if(t.dataset&&t.dataset.amhora&&typeof ANA!=="undefined"&&ANA.partidos[t.dataset.amhora]){ANA.partidos[t.dataset.amhora].hora=t.value;saveAna();}});
   wk.addEventListener("click",e=>{const b=e.target.closest("[data-ses-open]");if(!b)return;const ap=SEM.ses[b.dataset.sesOpen];if(!ap)return;
     sess.items=ap.items.filter(id=>EJ.items.some(x=>x.id===id));sess.day=ap.md||sess.day;saveEj();renderEj();const s=$("#sess");if(s)s.scrollIntoView({behavior:"smooth",block:"start"});});}
   const au=$("#aus");if(au){au.addEventListener("click",e=>{const b=e.target.closest("[data-au]");if(b){const [d,m]=b.dataset.au.split("|");const r=AUS.reg[d]=AUS.reg[d]||{};const c=auNext(r[m]);

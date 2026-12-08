@@ -86,10 +86,12 @@ function fisWeekN(){const C=PLN.cal;if(!C)return null;if(fisWk!=null&&C.weeks.so
 const fisDow=d=>(new Date(d+"T12:00:00").getDay()+6)%7;
 function fisDays(n){const C=PLN.cal;const W=C&&C.weeks.find(w=>w.n===n);if(!W)return [];const ds=new Map();
   trainDays(W).forEach(d=>ds.set(d,"ent"));const mt=wkMatch(n);if(mt)ds.set(mt.date,"par");
+  if(typeof wkAmistosos==="function")wkAmistosos(n).forEach(a=>ds.set(a.fecha,"par"));
   Object.keys(FIS.rpe).forEach(d=>{if(d>=W.lunes&&d<=entDay(W.lunes,6)&&!ds.has(d))ds.set(d,"extra");});
   return [...ds.entries()].sort((a,b)=>a[0]<b[0]?-1:1).map(([d,t])=>({d,t,md:mdFor(n,fisDow(d))}));}
 function fisPlan(d){const s=typeof SEM!=="undefined"&&SEM.ses?SEM.ses[d]:null;if(!s||!s.items||!s.items.length)return null;const L=loadOf(s.items);return L.n?L:null;}
-function fisFix(d){return typeof anaFixtures==="function"?anaFixtures().find(f=>f.fecha===d&&!f.amistoso)||null:null;}
+// partido de ese día (los amistosos también cargan)
+function fisFix(d){if(typeof anaFixtures!=="function")return null;const L=anaFixtures().filter(f=>f.fecha===d);return L.find(f=>!f.amistoso)||L[0]||null;}
 // minutos de cada jugador: en el partido, los del Analista; en el entreno, la duración de la sesión
 function fisMinutos(d,tipo){const R=FIS.rpe[d]||{};if(tipo==="par"){const f=fisFix(d);const p=f&&typeof ANA!=="undefined"?ANA.partidos[f.id]:null;
     if(p&&p.conv&&Object.values(p.conv).some(v=>v==="T")){const M=anaMinutes(p);return {by:M,def:0,src:"ana"};}return {by:null,def:R.min!=null?R.min:90,src:"dur"};}
