@@ -141,3 +141,7 @@
 :root[data-theme="dark"] .avt.ro td.top{background:#1d4a2e;color:#9fe0b4}:root[data-theme="dark"] .avt.ro td.topn{background:#5a221c;color:#ffb3a8}:root[data-theme="dark"] :is(.avt thead th.neg,.avc.neg:not(.z),.avs.neg){color:#ff8a7a}
 @media (max-width:620px){.avt .avn{min-width:92px;font-size:12.5px;padding-left:4px}.avt .avn small{min-width:26px}.avc{min-width:42px;height:40px}.avt thead th{min-width:46px;font-size:10px}}
 .aok{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#1E7A45 14%,transparent);font-size:13.5px;font-weight:600}
+.agcr{display:grid;grid-template-columns:minmax(120px,1.2fr) minmax(60px,2fr) 22px 40px;align-items:center;gap:8px;font-size:12.5px;padding:2px 0}
+.agcr i{height:10px;border-radius:0 4px 4px 0;background:#B04A3A;width:var(--p)}
+.agcr i.abp{background:#7A4FB0}
+.agcr b{text-align:right}.agcr small{color:var(--muted)}

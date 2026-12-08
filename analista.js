@@ -10,7 +10,11 @@ const ANA_IND=[["llegNos","Llegadas al área"],["ocNos","Ocasiones claras"],["ro
 // acciones individuales: las columnas del Excel ESTADÍSTICAS PARTIDO
 const ANA_ACC=[["oca","Genera ocasión"],["desc","Descarga"],["ter","3er hombre"],["salta","Pase que salta líneas"],["pmg","Pérdida que genera (marca)"],["rpa","Robo en presión alta"],["pps","Pérdida en pase de salida"],
   ["pcp","Pérdida en campo propio"],["rpv","Recuperación y pase vertical"],["ptp","Presión tras pérdida"],["robo","Robo"],["anti","Anticipación"],["rclave","Robo clave"],["cob","Cobertura"],["lleg","Llegada de 2ª línea"]];
-const ANA_ACC_GK=[["parada","Parada"],["bma","Balón muerto en el área"],["salOk","Salida con éxito"],["salKo","Salida con error"],["salLib","Salida de líbero"],["aereo","Aéreo ganado"]];
+const ANA_ACC_GK=[["parada","Parada"],["pdec","Parada decisiva (evita un gol cantado; no la cuentes también como parada)"],["uno","1 contra 1 o achique ganado"],["bma","Balón muerto en el área"],["salOk","Salida con éxito"],["salKo","Salida con error"],["salLib","Salida de líbero"],["aereo","Aéreo ganado"],
+  ["pieOk","Salida limpia con el pie bajo presión"],["pps","Pérdida en pase de salida"],["errGol","Error que acaba en ocasión o gol"]];
+// origen de los goles en contra: el ABP primero, porque es lo que más se entrena por separado
+const ANA_GC_ORIG=[["cor","Córner"],["fal","Falta"],["ban","Saque de banda"],["pen","Penalti"],["tra","Transición o contraataque"],["org","Ataque organizado"],["cen","Centro lateral"],["err","Error nuestro en salida"],["lej","Disparo lejano"],["otr","Otro"]];
+const ANA_GC_ABP=new Set(["cor","fal","ban","pen"]);
 
 // ---------------------------------------------------------------- partidos de la temporada (calendario + amistosos)
 function anaFixtures(){const C=PLN.cal;const out=[];if(!C)return out;
@@ -28,21 +32,43 @@ const anaOut=r=>r?(r.gf>r.gc?"G":r.gf<r.gc?"P":"E"):"";
 function anaPart(id){const p=ANA.partidos[id]||(ANA.partidos[id]={id,notas:""});["conv","ind","prio","acc","nota"].forEach(k=>{p[k]=p[k]||{};});["cambios","goles","tarj"].forEach(k=>{p[k]=p[k]||[];});return p;}
 
 // ---------------------------------------------------------------- minutos y totales por jugador
+// goles encajados por portero en un partido: con el minuto, el que estaba; sin minuto, si jugó uno solo, suyo
+function anaGcPor(f,p){const out={};if(!p)return out;const I=anaInterv(p);const gks=Object.keys(I).filter(m=>anaGK(m)&&I[m].fin>I[m].ini);if(!gks.length)return out;
+  gks.forEach(m=>out[m]=0);const r=anaRes(f);const tot=r?r.gc:(p.gcl||[]).length;let n=0;
+  (p.gcl||[]).forEach(g=>{let m=g.por&&gks.includes(g.por)?g.por:null;const mi=+g.min;if(!m&&g.min!==""&&g.min!=null&&!isNaN(mi))m=gks.find(k=>mi>=I[k].ini&&(mi<I[k].fin||(I[k].fin>=ANA_DUR&&mi>=ANA_DUR)));
+    if(!m&&gks.length===1)m=gks[0];if(m){out[m]++;n++;}});
+  let resto=Math.max(0,tot-n);if(resto){const m=gks.slice().sort((a,b)=>(I[b].fin-I[b].ini)-(I[a].fin-I[a].ini))[0];out[m]+=resto;if(gks.length>1)out._aprox=true;}
+  return out;}
+function anaInterv(p){const out={};if(!p)return out;const conv=p.conv||{};
+  Object.entries(conv).forEach(([m,st])=>{if(st==="T")out[m]={ini:0,fin:ANA_DUR};});
+  (p.cambios||[]).forEach(c=>{const mi=Math.max(0,Math.min(ANA_DUR,+c.min||0));if(c.sale&&out[c.sale])out[c.sale].fin=Math.min(out[c.sale].fin,mi);if(c.entra){out[c.entra]={ini:mi,fin:ANA_DUR};}});
+  (p.tarj||[]).forEach(t=>{if((t.tipo==="R"||t.tipo==="AA")&&out[t.m]){out[t.m].fin=Math.min(out[t.m].fin,Math.max(out[t.m].ini,+t.min||ANA_DUR));}});
+  return out;}
 function anaMinutes(p){const out={};if(!p)return out;const conv=p.conv||{};
   Object.entries(conv).forEach(([m,st])=>{if(st==="T")out[m]={ini:0,fin:ANA_DUR};});
   (p.cambios||[]).forEach(c=>{const mi=Math.max(0,Math.min(ANA_DUR,+c.min||0));if(c.sale&&out[c.sale])out[c.sale].fin=Math.min(out[c.sale].fin,mi);if(c.entra){out[c.entra]={ini:mi,fin:ANA_DUR};}});
   (p.tarj||[]).forEach(t=>{if((t.tipo==="R"||t.tipo==="AA")&&out[t.m]){out[t.m].fin=Math.min(out[t.m].fin,Math.max(out[t.m].ini,+t.min||ANA_DUR));}});
   const r={};Object.entries(out).forEach(([m,o])=>{r[m]=Math.max(0,o.fin-o.ini);});return r;}
 function anaTotals(){const T={};const z=()=>({pj:0,tit:0,min:0,goles:0,asist:0,ama:0,dama:0,roja:0,acc:{},src:""});
-  const B=ANA.base&&ANA.base.players||{};Object.entries(B).forEach(([m,b])=>{const t=T[m]=z();["pj","min","goles","asist","ama","dama","roja"].forEach(k=>t[k]=b[k]||0);t.acc={...(b.acc||{})};t.src="excel";});
+  const B=ANA.base&&ANA.base.players||{};Object.entries(B).forEach(([m,b])=>{const t=T[m]=z();["pj","min","goles","asist","ama","dama","roja","gc","cero"].forEach(k=>t[k]=b[k]||0);t.acc={...(b.acc||{})};t.src="excel";});
   const hasta=anaCorte();
-  anaFixtures().forEach(f=>{const p=ANA.partidos[f.id];if(!p||(hasta&&f.fecha<=hasta))return;const M=anaMinutes(p);
+  // los amistosos no suman a la temporada, igual que en tu Excel (allí van aparte, como pretemporada)
+  anaFixtures().forEach(f=>{const p=ANA.partidos[f.id];if(!p||f.amistoso||(hasta&&f.fecha<=hasta))return;const M=anaMinutes(p);
+    const GC=anaRes(f)?anaGcPor(f,p):{};Object.entries(GC).forEach(([m,n])=>{if(m==="_aprox")return;const t=T[m]=T[m]||z();t.gc=(t.gc||0)+n;if(GC._aprox)t.gcAprox=true;if(!n&&M[m]>=60)t.cero=(t.cero||0)+1;});
     Object.entries(M).forEach(([m,mi])=>{const t=T[m]=T[m]||z();if(mi>0)t.pj++;if((p.conv||{})[m]==="T")t.tit++;t.min+=mi;});
     (p.goles||[]).forEach(g=>{if(g.m&&g.m!=="pp"){(T[g.m]=T[g.m]||z()).goles++;}if(g.as){(T[g.as]=T[g.as]||z()).asist++;}});
     (p.tarj||[]).forEach(x=>{const t=T[x.m]=T[x.m]||z();if(x.tipo==="A")t.ama++;else if(x.tipo==="AA")t.dama++;else if(x.tipo==="R")t.roja++;});
     Object.entries(p.acc||{}).forEach(([m,a])=>{const t=T[m]=T[m]||z();Object.entries(a).forEach(([k,v])=>{t.acc[k]=(t.acc[k]||0)+v;});});});
   return T;}
 
+// goles en contra apuntados: de dónde vienen y en qué tramo del partido
+function anaGcHtml(fx){const L=[];let enc=0;fx.forEach(f=>{const p=ANA.partidos[f.id];const r=anaRes(f);if(f.amistoso)return;if(r)enc+=r.gc;(p&&p.gcl||[]).forEach(g=>L.push(g));});if(!L.length)return "";
+  const bar=(rows,n)=>{const mx=Math.max(1,...rows.map(x=>x[1]));return rows.filter(x=>x[1]).map(([t,v,abp])=>`<div class="agcr"><span>${esc(t)}</span><i style="--p:${Math.round(v/mx*100)}%"${abp?' class="abp"':""}></i><b>${v}</b><small>${Math.round(v/n*100)} %</small></div>`).join("");};
+  const conO=L.filter(g=>g.orig);const orig=ANA_GC_ORIG.map(([k,t])=>[t,conO.filter(g=>g.orig===k).length,ANA_GC_ABP.has(k)]).sort((a,b)=>b[1]-a[1]);const abp=conO.filter(g=>ANA_GC_ABP.has(g.orig)).length;
+  const conM=L.filter(g=>g.min!==""&&g.min!=null&&!isNaN(+g.min));const tr=[[0,15],[16,30],[31,45],[46,60],[61,75],[76,200]].map(([a,b])=>[b>100?"76-90+":`${a}-${b}`,conM.filter(g=>+g.min>=a&&+g.min<=b).length]);
+  return `<div><h3>Goles en contra <span class="muted">${L.length} apuntados de ${enc}</span></h3>
+    ${conO.length?`<p class="muted" style="margin:0 0 4px;font-size:12.5px">${abp} de ${conO.length} de balón parado (${Math.round(abp/conO.length*100)} %).</p>${bar(orig,conO.length)}`:""}
+    ${conM.length?`<h4 style="margin:8px 0 2px">Cuándo</h4>${bar(tr,conM.length)}`:""}</div>`;}
 // notas 1-10 por partido (las pone el entrenador al ver el vídeo)
 function anaNotaMedia(p){const v=Object.values((p&&p.nota)||{}).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;}
 function anaNotas(m){return anaFixtures().map(f=>{const p=ANA.partidos[f.id];const v=p&&p.nota?p.nota[m]:null;return v!=null?{f,v,med:anaNotaMedia(p)}:null;}).filter(Boolean);}
@@ -147,8 +173,8 @@ const anaDem=m=>{const p=DATA&&DATA.players?DATA.players.find(x=>x.name===m):nul
 function anaByPos(ms){const o=m=>{const i=ANA_DEM_ORD.indexOf(anaDem(m));return i<0?50:i;};return ms.slice().sort((a,b)=>o(a)-o(b)||shortName(a).localeCompare(shortName(b)));}
 // nombres cortos para las columnas (el largo sale al pasar por encima); en rojo, pérdidas y errores
 const ANA_SH={oca:"Genera ocasión",desc:"Descarga",ter:"3er hombre",salta:"Pase salta líneas",pmg:"Pérdida que da ocasión",rpa:"Robo presión alta",pps:"Pérdida pase salida",pcp:"Pérdida campo propio",rpv:"Recup. y pase vertical",ptp:"Presión tras pérdida",robo:"Robo",anti:"Anticipación",rclave:"Robo clave",cob:"Cobertura",lleg:"Llegada 2ª línea",
-  parada:"Parada",bma:"Balón muerto en el área",salOk:"Salida con éxito",salKo:"Salida con error",salLib:"Salida de líbero",aereo:"Aéreo ganado"};
-const ANA_NEG=new Set(["pmg","pps","pcp","salKo"]);
+  parada:"Parada",pdec:"Parada decisiva",uno:"1v1 o achique ganado",bma:"Balón muerto en el área",salOk:"Salida con éxito",salKo:"Salida con error",salLib:"Salida de líbero",aereo:"Aéreo ganado",pieOk:"Salida con el pie bajo presión",errGol:"Error que da ocasión o gol"};
+const ANA_NEG=new Set(["pmg","pps","pcp","salKo","errGol"]);
 function renderAnalista(){const box=$("#viewAnalista");if(!box)return;
   const head=anaMsg?`<div class="banner"><b>Aviso.</b><span>${esc(anaMsg)}</span></div>`:"";anaMsg="";
   if(!PLN.cal){box.innerHTML=head+`<div class="banner"><b>Falta el calendario.</b><span>Carga el Excel del calendario de la temporada para ver los partidos.</span></div>`;return;}
@@ -166,7 +192,7 @@ function anaPartidosHtml(){const fx=anaFixtures();const hoy=entIso(new Date());
       <div class="stat"><div class="v">${g}-${e}-${p}</div><div class="k">ganados, empatados, perdidos</div></div>
       <div class="stat"><div class="v">${gf}:${gc}</div><div class="k">goles a favor y en contra</div></div>
       <div class="stat"><div class="v racha">${jug.slice(-5).map(f=>`<i class="${anaOut(anaRes(f))}">${anaOut(anaRes(f))}</i>`).join("")||"–"}</div><div class="k">últimos 5</div></div></div>
-    <div class="acharts"><div><h3>Goles por partido</h3>${anaBars(jug)||`<p class="muted">Sin resultados.</p>`}</div>
+    <div class="acharts">${anaGcHtml(fx)}<div><h3>Goles por partido</h3>${anaBars(jug)||`<p class="muted">Sin resultados.</p>`}</div>
       ${hasPr?`<div><h3>Las 3 prioridades <span class="muted">(1-5 por partido)</span></h3>${pr.map(([t,v],i)=>`<div class="aprio"><span>${esc(t)}</span>${anaSpark(v,5,"p"+i,t)}</div>`).join("")}</div>`:""}
       ${hasOc?`<div><h3>Ocasiones claras</h3><div class="aprio"><span>Nuestras</span>${anaSpark(oc[0],Math.max(5,...oc[0].filter(x=>x!=null)),"p0","Ocasiones nuestras")}</div><div class="aprio"><span>Suyas</span>${anaSpark(oc[1],Math.max(5,...oc[1].filter(x=>x!=null)),"p2","Ocasiones suyas")}</div></div>`:""}</div></section>
     <div class="amain"><section class="card alist" aria-label="Partidos">${fx.map(f=>{const r=anaRes(f);const p=ANA.partidos[f.id];const has=p&&Object.keys(p.conv||{}).length;
@@ -197,6 +223,12 @@ function anaMatchHtml(f){const p=anaPart(f.id);const r=anaRes(f);const ms=anaPla
         :`<p class="muted" style="margin:0">Marca primero quién jugó en «Convocatoria y minutos».</p>`}</div>
     <div class="ablk"><h3>Goles <span class="muted">${nG} de ${p.gf??(r?r.gf:0)}</span></h3>${(p.goles||[]).map((g,i)=>`<div class="arow" data-gi="${i}"><label class="f">Gol de<select data-gf="m">${opt(played,g.m,"—")}<option value="pp"${g.m==="pp"?" selected":""}>En propia puerta</option></select></label><label class="f">Asistencia<select data-gf="as">${opt(played,g.as,"Sin asistencia")}</select></label><label class="f">Minuto<input class="txtin amin" type="number" min="0" max="${ANA_DUR+10}" data-gf="min" value="${g.min??""}"></label><button type="button" class="btn" data-aact="delg" data-i="${i}">Quitar</button></div>`).join("")}
       <button type="button" class="btn" data-aact="addg">Añadir gol</button></div>
+    <div class="ablk"><h3>Goles en contra <span class="muted">${(p.gcl||[]).length} de ${p.gc??(r?r.gc:0)} · con el minuto se sabe qué portero estaba; el origen dice qué entrenar</span></h3>
+      ${(p.gcl||[]).map((g,i)=>`<div class="arow" data-gci="${i}"><label class="f">Minuto<input class="txtin amin" type="number" min="0" max="${ANA_DUR+10}" data-gcf="min" value="${g.min??""}"></label>
+        <label class="f">De dónde viene<select data-gcf="orig"><option value="">—</option>${ANA_GC_ORIG.map(([k,t])=>`<option value="${k}"${g.orig===k?" selected":""}>${esc(t)}</option>`).join("")}</select></label>
+        <label class="f">Portero<select data-gcf="por"><option value="">Según el minuto</option>${played.filter(anaGK).map(m=>`<option value="${esc(m)}"${g.por===m?" selected":""}>${esc(shortName(m))}</option>`).join("")}</select></label>
+        <button type="button" class="btn" data-aact="delgc" data-i="${i}">Quitar</button></div>`).join("")}
+      <button type="button" class="btn" data-aact="addgc">Añadir gol en contra</button></div>
     <div class="ablk"><h3>Tarjetas</h3>${(p.tarj||[]).map((t,i)=>`<div class="arow" data-ti="${i}"><label class="f">Jugador<select data-tf="m">${opt(played,t.m)}</select></label><label class="f">Tipo<select data-tf="tipo">${[["A","Amarilla"],["AA","Doble amarilla"],["R","Roja directa"]].map(([k,x])=>`<option value="${k}"${t.tipo===k?" selected":""}>${x}</option>`).join("")}</select></label><label class="f">Minuto<input class="txtin amin" type="number" min="0" max="${ANA_DUR+10}" data-tf="min" value="${t.min??""}"></label><button type="button" class="btn" data-aact="delt" data-i="${i}">Quitar</button></div>`).join("")}
       <button type="button" class="btn" data-aact="addt">Añadir tarjeta</button></div>
     <div class="ablk"><h3>Acciones del vídeo <span class="muted">· todos los jugadores en una tabla, como en tu Excel</span></h3>
@@ -205,12 +237,13 @@ function anaMatchHtml(f){const p=anaPart(f.id);const r=anaRes(f);const ms=anaPla
     <div class="ablk"><h3>Análisis del partido</h3><textarea class="txtin" rows="4" data-af="notas" placeholder="Qué funcionó, qué no, y qué se lleva a la semana">${esc(p.notas||"")}</textarea></div>`;}
 // ---------------------------------------------------------------- acciones del vídeo: rejilla jugadores × acciones
 function anaVidGrid(p,ms,gk){const A=gk?ANA_ACC_GK:ANA_ACC;if(!ms.length)return "";const acc=p.acc||{};const v=(m,k)=>(acc[m]||{})[k]||0;
+  const f=gk?anaFixtures().find(x=>x.id===p.id):null;const GC=f?anaGcPor(f,p):{};
   const pos=m=>A.filter(([k])=>!ANA_NEG.has(k)).reduce((s,[k])=>s+v(m,k),0),neg=m=>A.filter(([k])=>ANA_NEG.has(k)).reduce((s,[k])=>s+v(m,k),0);
   const cell=(m,k)=>anaAccMode==="txt"?`<input class="avi" type="number" min="0" step="1" inputmode="numeric" data-acv="${esc(m)}|${k}" value="${v(m,k)||""}" aria-label="${esc(shortName(m))}, ${esc(ANA_SH[k])}">`
     :`<button type="button" class="avc${v(m,k)?"":" z"}${ANA_NEG.has(k)?" neg":""}" data-ac="${esc(m)}|${k}" aria-label="${esc(shortName(m))}, ${esc(ANA_SH[k])}: ${v(m,k)}">${v(m,k)||"·"}</button>`;
-  return `<table class="avt"><thead><tr><th class="avn" scope="col">${gk?"Portero":"Jugador"}</th>${A.map(([k,t])=>`<th scope="col" class="${ANA_NEG.has(k)?"neg":""}" title="${esc(t)}"><span>${esc(ANA_SH[k]||t)}</span></th>`).join("")}<th scope="col" class="avs" title="Acciones buenas">Buenas</th><th scope="col" class="avs neg" title="Pérdidas y errores">Malas</th></tr></thead>
-    <tbody>${ms.map(m=>`<tr><th scope="row" class="avn"><small>${esc(anaDem(m))}</small>${esc(shortName(m))}</th>${A.map(([k])=>`<td>${cell(m,k)}</td>`).join("")}<td class="avs">${pos(m)||""}</td><td class="avs neg">${neg(m)||""}</td></tr>`).join("")}</tbody>
-    <tfoot><tr><th scope="row" class="avn">Equipo</th>${A.map(([k])=>`<td class="avs">${ms.reduce((a,m)=>a+v(m,k),0)||""}</td>`).join("")}<td class="avs">${ms.reduce((a,m)=>a+pos(m),0)||""}</td><td class="avs neg">${ms.reduce((a,m)=>a+neg(m),0)||""}</td></tr></tfoot></table>`;}
+  return `<table class="avt"><thead><tr><th class="avn" scope="col">${gk?"Portero":"Jugador"}</th>${A.map(([k,t])=>`<th scope="col" class="${ANA_NEG.has(k)?"neg":""}" title="${esc(t)}"><span>${esc(ANA_SH[k]||t)}</span></th>`).join("")}<th scope="col" class="avs" title="Acciones buenas">Buenas</th><th scope="col" class="avs neg" title="Pérdidas y errores">Malas</th>${gk?`<th scope="col" class="avs" title="Goles encajados con él en el campo (de «Goles en contra» y el resultado)">Encaj.</th>`:""}</tr></thead>
+    <tbody>${ms.map(m=>`<tr><th scope="row" class="avn"><small>${esc(anaDem(m))}</small>${esc(shortName(m))}</th>${A.map(([k])=>`<td>${cell(m,k)}</td>`).join("")}<td class="avs">${pos(m)||""}</td><td class="avs neg">${neg(m)||""}</td>${gk?`<td class="avs">${GC[m]??""}</td>`:""}</tr>`).join("")}</tbody>
+    <tfoot><tr><th scope="row" class="avn">Equipo</th>${A.map(([k])=>`<td class="avs">${ms.reduce((a,m)=>a+v(m,k),0)||""}</td>`).join("")}<td class="avs">${ms.reduce((a,m)=>a+pos(m),0)||""}</td><td class="avs neg">${ms.reduce((a,m)=>a+neg(m),0)||""}</td>${gk?`<td class="avs"></td>`:""}</tr></tfoot></table>`;}
 function anaVidHtml(f){const p=anaPart(f.id);const M=anaMinutes(p);let ms=anaPlayers().filter(m=>M[m]>0);const todos=!ms.length;if(todos)ms=anaPlayers();ms=anaByPos(ms);
   const hasta=anaCorte();const enBase=hasta&&f.fecha<=hasta;const last=anaUndo.length?anaUndo[anaUndo.length-1]:null;
   return `<section class="card avid"><div class="adh"><div><div class="kicker">${esc(f.j)} · ${esc(anaFecha(f.fecha))} · ${f.casa?"casa":"fuera"}</div><h2>Acciones del vídeo · ${esc(f.rival)}</h2></div>
@@ -225,10 +258,12 @@ function anaJugAccHtml(T,ms){const tbl=(gk)=>{const A=gk?ANA_ACC_GK:ANA_ACC;cons
     const val=(m,k)=>{const t=T[m];const x=t&&t.acc[k]||0;return anaPer90?(t&&t.min>=90?x/t.min*90:null):x;};
     const mx={};A.forEach(([k])=>{mx[k]=Math.max(0,...L.map(m=>val(m,k)||0));});
     const f=x=>x==null?"–":x?(anaPer90?x.toFixed(1).replace(".",","):x):"";
-    return `<table class="avt ro"><thead><tr><th class="avn" scope="col">${gk?"Portero":"Jugador"}</th><th scope="col" class="avs">Min.</th>${A.map(([k,t])=>`<th scope="col" class="${ANA_NEG.has(k)?"neg":""}" title="${esc(t)}"><span>${esc(ANA_SH[k]||t)}</span></th>`).join("")}</tr></thead>
-      <tbody>${L.map(m=>`<tr><th scope="row" class="avn"><small>${esc(anaDem(m))}</small>${esc(shortName(m))}</th><td class="avs">${(T[m]&&T[m].min)||""}</td>${A.map(([k])=>{const x=val(m,k);return `<td class="${x&&x===mx[k]?(ANA_NEG.has(k)?"topn":"top"):""}">${f(x)}</td>`;}).join("")}</tr>`).join("")}</tbody></table>`;};
-  return `<div class="avg">${tbl(false)}${tbl(true)}</div><p class="muted" style="font-size:12px;margin:0">${anaPer90?"Por cada 90 minutos jugados (con 90′ o más), para comparar a los que juegan poco con los que juegan mucho.":"Totales: el acumulado de tu Excel más lo que apuntas en cada partido."} Destacado, el más alto de cada columna. Se cambian en cada partido, en «Acciones del vídeo».</p>`;}
-function anaJugHtml(){const T=anaTotals();const ms=anaPlayers();const tot=anaFixtures().filter(f=>anaRes(f)).length;
+    const gkx=m=>{const t=T[m]||{};const a=t.acc||{};const par=(a.parada||0)+(a.pdec||0),gc=t.gc||0,so=a.salOk||0,sk=a.salKo||0;
+      return `<td class="avs">${gc}${t.gcAprox?"*":""}</td><td class="avs">${gc?Math.round((t.min||0)/gc):"–"}</td><td class="avs">${t.cero||0}</td><td class="avs">${par+gc?Math.round(par/(par+gc)*100)+" %":"–"}</td><td class="avs">${so+sk?Math.round(so/(so+sk)*100)+" %":"–"}</td>`;};
+    return `<table class="avt ro"><thead><tr><th class="avn" scope="col">${gk?"Portero":"Jugador"}</th><th scope="col" class="avs">Min.</th>${gk?`<th scope="col" class="avs" title="Goles encajados con él en el campo">Encaj.</th><th scope="col" class="avs" title="Minutos por gol encajado">Min./gol</th><th scope="col" class="avs" title="Partidos con 60′ o más sin encajar">A cero</th><th scope="col" class="avs" title="Paradas ÷ (paradas + goles encajados)">% paradas</th><th scope="col" class="avs" title="Salidas con éxito ÷ salidas">% salidas</th>`:""}${A.map(([k,t])=>`<th scope="col" class="${ANA_NEG.has(k)?"neg":""}" title="${esc(t)}"><span>${esc(ANA_SH[k]||t)}</span></th>`).join("")}</tr></thead>
+      <tbody>${L.map(m=>`<tr><th scope="row" class="avn"><small>${esc(anaDem(m))}</small>${esc(shortName(m))}</th><td class="avs">${(T[m]&&T[m].min)||""}</td>${gk?gkx(m):""}${A.map(([k])=>{const x=val(m,k);return `<td class="${x&&x===mx[k]?(ANA_NEG.has(k)?"topn":"top"):""}">${f(x)}</td>`;}).join("")}</tr>`).join("")}</tbody></table>`;};
+  return `<div class="avg">${tbl(false)}${tbl(true)}</div><p class="muted" style="font-size:12px;margin:0">${anaPer90?"Por cada 90 minutos jugados (con 90′ o más), para comparar a los que juegan poco con los que juegan mucho.":"Totales: el acumulado de tu Excel más lo que apuntas en cada partido."} Destacado, el más alto de cada columna. Se cambian en cada partido, en «Acciones del vídeo».${Object.values(T).some(t=>t.gcAprox)?" * Algún gol encajado sin minuto en un partido con dos porteros: va al que más jugó.":""} El % de paradas mide mejor al portero que los goles encajados, que dependen de toda la defensa.</p>`;}
+function anaJugHtml(){const T=anaTotals();const ms=anaPlayers();const tot=anaFixtures().filter(f=>!f.amistoso&&anaRes(f)).length;
   const rows=ms.map(m=>({m,t:T[m]||{pj:0,tit:0,min:0,goles:0,asist:0,ama:0,dama:0,roja:0,acc:{}}}));
   const ord=anaByPos(ms);const key={pos:r=>ord.indexOf(r.m),min:r=>-r.t.min,goles:r=>-r.t.goles,asist:r=>-r.t.asist,pj:r=>-r.t.pj,tarj:r=>-(r.t.ama+r.t.dama*2+r.t.roja*3)}[anaSort]||(()=>0);rows.sort((a,b)=>key(a)-key(b));
   const top=[["pos","Posición"],["min","Minutos"],["goles","Goles"],["asist","Asistencias"],["pj","Partidos"],["tarj","Tarjetas"]];
@@ -284,6 +319,8 @@ function anaLigaHtml(){const tab=ligaTable();const js=Object.keys(ANA.liga.res).
     if(a==="addc"){p.cambios.push({sale:"",entra:"",min:""});rer();return;}
     if(a==="delc"){p.cambios.splice(+b.dataset.i,1);rer();return;}
     if(a==="addg"){p.goles.push({m:"",as:"",min:""});rer();return;}
+    if(a==="addgc"){(p.gcl=p.gcl||[]).push({min:"",orig:"",por:""});rer();return;}
+    if(a==="delgc"){(p.gcl||[]).splice(+b.dataset.i,1);rer();return;}
     if(a==="delg"){p.goles.splice(+b.dataset.i,1);rer();return;}
     if(a==="addt"){p.tarj.push({m:"",tipo:"A",min:""});rer();return;}
     if(a==="delt"){p.tarj.splice(+b.dataset.i,1);rer();return;}
@@ -333,6 +370,7 @@ function anaLigaHtml(){const tab=ligaTable();const js=Object.keys(ANA.liga.res).
     if(t.dataset.af){const k=t.dataset.af;if(k==="gf"||k==="gc"){const v=num(t.value);if(v==null)delete p[k];else p[k]=v;}else if(k==="casa")p.casa=t.checked;else p[k]=t.value.trim();saveAna();if(k!=="notas")renderAnalista();return;}
     const row=(attr)=>t.closest(`[data-${attr}]`);
     if(t.dataset.cf){const i=+row("ci").dataset.ci;p.cambios[i][t.dataset.cf]=t.dataset.cf==="min"?num(t.value):t.value;if(t.dataset.cf==="entra"&&t.value&&p.conv[t.value]!=="T")p.conv[t.value]="S";saveAna();renderAnalista();return;}
+    if(t.dataset.gcf){const i=+row("gci").dataset.gci;p.gcl[i][t.dataset.gcf]=t.dataset.gcf==="min"?num(t.value):t.value;saveAna();renderAnalista();return;}
     if(t.dataset.gf){const i=+row("gi").dataset.gi;p.goles[i][t.dataset.gf]=t.dataset.gf==="min"?num(t.value):t.value;saveAna();renderAnalista();return;}
     if(t.dataset.tf){const i=+row("ti").dataset.ti;p.tarj[i][t.dataset.tf]=t.dataset.tf==="min"?num(t.value):t.value;saveAna();renderAnalista();return;}});
 })();
