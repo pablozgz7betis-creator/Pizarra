@@ -6,6 +6,10 @@ const HM_ICONS={
  once:`<rect x="11" y="4" width="42" height="56" rx="4"/><path d="M11 32H53"/><circle cx="32" cy="32" r="5"/><path d="M24 60v-6h16v6M24 4v6h16V4"/><g fill="currentColor" stroke="none"><circle cx="19" cy="49" r="2.8"/><circle cx="27.5" cy="51" r="2.8"/><circle cx="36.5" cy="51" r="2.8"/><circle cx="45" cy="49" r="2.8"/><circle cx="21" cy="40" r="2.8"/><circle cx="43" cy="40" r="2.8"/><circle cx="32" cy="42" r="2.8"/><circle cx="19" cy="20" r="2.8"/><circle cx="32" cy="17" r="2.8"/><circle cx="45" cy="20" r="2.8"/></g>`,
  abp:`<path d="M6 56H58"/><path d="M16 56V7"/><path d="M16 8L45 15.5L16 23Z" fill="currentColor"/><path d="M31 56A15 15 0 0 0 16 41"/><circle cx="44" cy="47" r="6.5"/>`,
  ej:`<path d="M7 56H57"/><path d="M14 56L28 9H36L50 56Z"/><path d="M23 27H41M18.5 42H45.5"/>`,
+ plantilla:`<path d="M23 8L9 15.5L14.5 27L21 24V56H43V24L49.5 27L55 15.5L41 8C39 13 35.5 16 32 16S25 13 23 8Z"/>`,
+ psico:`<path d="M24 58V47C15.5 43 10.5 36 10.5 27C10.5 15.5 19.5 7 31 7C42 7 51 15 51 26L56 35L51 37V44C51 47.5 48.5 50 45 50H40V58"/><path d="M26.5 22.5C28 18 36 17.5 37.5 23C38.5 27 34 28.5 32 31"/><circle cx="32" cy="37.5" r="1.6" fill="currentColor"/>`,
+ fisico:`<circle cx="32" cy="37" r="19.5"/><path d="M32 37V25M25 6H39M32 6V17.5M47.5 18L52 13.5"/>`,
+ analista:`<path d="M7 56H57"/><rect x="11" y="35" width="9" height="21" rx="1.5"/><rect x="27.5" y="23" width="9" height="33" rx="1.5"/><rect x="44" y="12" width="9" height="44" rx="1.5"/>`,
  rival:`<circle cx="18" cy="44" r="11"/><circle cx="46" cy="44" r="11"/><path d="M9 38L16 13H26L29.5 33M55 38L48 13H38L34.5 33"/><path d="M29.5 31H34.5V41H29.5Z"/>`
 };
 const HM_SVG=(k,cls)=>`<svg class="${cls||""}" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${HM_ICONS[k]}</svg>`;
@@ -16,16 +20,24 @@ function hmCrest(){return HM_CREST_OK?`<img src="escudo.png" alt="Escudo del Sta
 function hmPaintCrests(){document.querySelectorAll(".crestslot").forEach(n=>{n.innerHTML=hmCrest();});}
 (()=>{try{const i=new Image();i.onload=()=>{HM_CREST_OK=true;hmPaintCrests();};i.src="escudo.png";}catch(e){}})();
 
-const HM_SEC=[
- {k:"once",tab:"once",t:"Alineación",ic:"once",d:"El once, los roles y cada fase: con balón, bloque medio y presión alta. Imagen para el grupo."},
- {k:"abp",tab:"abp",t:"ABP",ic:"abp",d:"Córners, faltas y saques de banda, a favor y en contra, con quién va a cada puesto."},
- {k:"ej",tab:"ej",t:"Entrenamientos",ic:"ej",d:"La semana del calendario, la sesión del día y la base de datos de ejercicios."},
- {k:"rival",tab:"rival",t:"Scouting",ic:"rival",d:"Guía de ojeo, ficha del rival, plan de partido y registro en directo."}
+// menú de la portada: bloques bajos y anchos, en el orden del día a día
+const HM_MENU=[
+ {k:"plantilla",t:"Plantilla",ic:"plantilla",c:"#F7F9F3",i:"#16231B",soon:true},
+ {k:"jornada",t:"Jornada",ic:"once",c:"#F2C230",i:"#2A1F05",go:"once"},
+ {k:"ej",t:"Entrenamiento",ic:"ej",c:"#D9483B",i:"#FFFFFF",go:"ej"},
+ {k:"psico",t:"Psicología",ic:"psico",c:"#6C4FA3",i:"#FFFFFF",soon:true},
+ {k:"fisico",t:"Preparador físico",ic:"fisico",c:"#B85A17",i:"#FFFFFF",soon:true},
+ {k:"analista",t:"Analista",ic:"analista",c:"#12706F",i:"#FFFFFF",soon:true},
+ {k:"rival",t:"Scouting",ic:"rival",c:"#1D3F66",i:"#FFFFFF",go:"rival"}
 ];
 const HM_TABCOL={tabHome:"var(--s-home)",tabOnce:"var(--s-once)",tabAbp:"var(--s-abp)",tabEj:"#FF8A7A",tabRival:"#8DB8F0"};
 const HM_TABIC={tabHome:"home",tabOnce:"once",tabAbp:"abp",tabEj:"ej",tabRival:"rival"};
 
 function hmStatus(k){try{
+  if(k==="plantilla"){const n=DATA&&DATA.source==="excel"&&DATA.players?DATA.players.length:0;return n?`En construcción · ${n} jugadores`:"En construcción";}
+  if(k==="psico"||k==="fisico"||k==="analista")return "En construcción";
+  if(k==="jornada"){const fx=typeof rvNextFixture==="function"?rvNextFixture():null;const nx=fx&&fx.retirado?"Esta semana descansamos":(()=>{const n=rvAutoNext();if(!n)return "";const l=rvNextLeg(rvFicha(n));return `${l?l.txt.split(" · ")[0]+" · ":""}${n}`;})();
+    return [nx,sys].filter(Boolean).join(" · ");}
   if(k==="once"){const ex=DATA&&DATA.source==="excel";const n=DATA&&DATA.players?DATA.players.length:0;const out=typeof unavailable!=="undefined"&&unavailable?unavailable.size:0;
     return ex?`${sys} · ${n} jugadores${out?` · ${out} no disponible${out>1?"s":""}`:""}`:`${sys} · datos de ejemplo: carga tu Excel de plantilla`;}
   if(k==="abp")return "Jugadas a favor y en contra con su reparto de puestos";
@@ -44,27 +56,59 @@ function hmQuick(k){
   if(k==="ej")return [["ej:#wk","Semana"],["ej:#sess","Sesión"],["ej:.ejmain","Ejercicios"]];
   if(k==="rival")return [["rv:ficha","Ficha"],["rv:plan","Plan de partido"],["rv:live","En el partido"],["rv:guia","Guía"]];
   return [];}
+let hmMonth=null;var hmAdminOpen=false;
+const HM_MES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const hmIso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+// qué hay cada día: entrenos (martes, miércoles y viernes de las semanas con competición o pretemporada) y partidos del calendario
+function hmDays(){const out={};const C=PLN&&PLN.cal;if(!C||!Array.isArray(C.weeks))return out;
+  C.weeks.forEach(w=>{if(/navidad|libre|santa|vacac/i.test(w.meso||"")||!w.lunes)return;const l=new Date(w.lunes+"T12:00:00");
+    [1,2,4].forEach(o=>{const d=new Date(l);d.setDate(d.getDate()+o);(out[hmIso(d)]=out[hmIso(d)]||{w:w.n}).ent=true;});});
+  (C.sessions||[]).forEach(se=>{const o=out[se.date]=out[se.date]||{};if(se.items&&se.items.length){o.ent=true;o.items=se.items.map(i=>i.t);}
+    if(se.match){const m=/^(J\d+)\s*·\s*(.+?)\s*\((CASA|FUERA)\)\s*$/i.exec(se.match);
+      if(m)o.match={j:m[1],r:m[2],casa:/casa/i.test(m[3]),rest:stcRetirado(m[2])};else o.match={j:"",r:se.match,casa:false,rest:false};o.ent=false;}});
+  C.weeks.forEach(w=>{const l=new Date(w.lunes+"T12:00:00");for(let i=0;i<7;i++){const d=new Date(l);d.setDate(d.getDate()+i);const k=hmIso(d);if(out[k])out[k].w=w.n;}});
+  return out;}
+function hmCal(){const t=new Date();if(!hmMonth)hmMonth=new Date(t.getFullYear(),t.getMonth(),1);
+  const y=hmMonth.getFullYear(),m=hmMonth.getMonth();const first=new Date(y,m,1);const off=(first.getDay()+6)%7;const days=new Date(y,m+1,0).getDate();
+  const D=hmDays();const today=hmIso(t);const has=Object.keys(D).length>0;
+  let cells="";for(let i=0;i<off;i++)cells+=`<div class="cd out" aria-hidden="true"></div>`;
+  for(let d=1;d<=days;d++){const k=hmIso(new Date(y,m,d));const o=D[k]||{};const mt=o.match;
+    const chip=mt?(mt.rest?`<span class="cm rest"><span class="lg">Descanso</span><span class="sh">Desc.</span></span>`:`<span class="cm match">${stcCrest(mt.r)}<span>${esc(mt.j||"Partido")}</span><small>${mt.casa?"C":"F"}</small></span>`):o.ent?`<span class="cm ent"><i></i><span>Entreno</span></span>`:"";
+    const lbl=`${d} de ${HM_MES[m]}${mt?(mt.rest?": descanso":`: ${mt.j} ${mt.r}, ${mt.casa?"en casa":"fuera"}`):o.ent?": entrenamiento":""}`;
+    const act=mt&&!mt.rest?`data-cal="rv:${esc(mt.r)}"`:o.w?`data-cal="wk:${o.w}"`:"";
+    cells+=`<${act?"button type=\"button\"":"div"} class="cd${k===today?" today":""}${mt?" hasm":o.ent?" hase":""}" ${act} aria-label="${esc(lbl)}"${o.items?` title="${esc(o.items.join(" · "))}"`:""}><span class="dn">${d}</span>${chip}</${act?"button":"div"}>`;}
+  return `<section class="hcal" aria-label="Calendario"><div class="hcal-h"><h2>${HM_MES[m][0].toUpperCase()+HM_MES[m].slice(1)} <span>${y}</span></h2>
+    <div class="hcal-nav"><button type="button" class="btn" data-mon="-1" aria-label="Mes anterior">‹</button><button type="button" class="btn" data-mon="0">Hoy</button><button type="button" class="btn" data-mon="1" aria-label="Mes siguiente">›</button></div></div>
+    <div class="hcal-g" role="grid"><div class="cw">L</div><div class="cw">M</div><div class="cw">X</div><div class="cw">J</div><div class="cw">V</div><div class="cw">S</div><div class="cw">D</div>${cells}</div>
+    <p class="hcal-l">${has?`<span class="cm ent"><i></i><span>Entreno</span></span><span class="cm match"><span>J</span></span> Partido (C en casa, F fuera) <span class="cm rest">Descanso</span> · Pulsa un día para abrir su semana o el rival.`:"Carga el calendario de la temporada para ver entrenos y partidos."}</p></section>`;}
 function renderHome(){const box=$("#viewHome");if(!box)return;
   let nx="";try{const L=RVS.live;const g=k=>L.ev.filter(e=>e.k===k).length;
-    if(L&&L.rival&&(L.running||(L.ev.length&&rvSecs()>0))){nx=`<div class="hnext live"><span class="k">Partido en curso</span><b>${esc(L.rival)} · ${g("golNos")}-${g("golEllos")}</b><span>${L.half}ª parte · minuto ${rvAbs(L.half,rvMinNow())}′${L.running?"":" · reloj parado"}</span><div class="row"><button type="button" class="btn primary" data-hq="rv:live">Volver al registro</button></div></div>`;}
+    if(L&&L.rival&&(L.running||(L.ev.length&&rvSecs()>0))){nx=`<div class="hnext live"><span class="k">Partido en curso</span><b>${esc(L.rival)} · ${g("golNos")}-${g("golEllos")}</b><span>${L.half}ª parte · minuto ${rvAbs(L.half,rvMinNow())}′${L.running?"":" · reloj parado"}</span><div class="row"><button type="button" class="btn primary" data-hq="rv:live">Abrir el directo</button></div></div>`;}
     else{const fx=rvNextFixture();
      if(fx&&fx.retirado)nx=`<div class="hnext rest"><span class="k">Esta semana</span><b>Descanso</b><span>${esc(fx.txt)} · ${esc(fx.r)} se ha retirado</span>
         <div class="row"><button type="button" class="btn" data-hq="ej:#wk">Ver la semana</button></div></div>`;
      else{const n=rvAutoNext();if(n){const f=rvFicha(n);const l=rvNextLeg(f);
       nx=`<div class="hnext"><span class="k">Próximo partido</span><b>${stcCrest(n)}${esc(n)}</b><span>${l?`${esc(l.txt)} · ${l.casa?"en casa":"fuera"}`:""}${f.sistema?` · ${esc(f.sistema)}`:""}${f.resIda&&l&&l.k==="Vuelta"?` · ida ${esc(f.resIda)}`:""}</span>
-        <div class="row"><button type="button" class="btn primary" data-hq="rv:plan">Plan de partido</button><button type="button" class="btn" data-hq="rv:ficha">Ficha</button></div></div>`;}}}}catch(e){}
+        <div class="row"><button type="button" class="btn primary" data-go="once">Preparar la jornada</button><button type="button" class="btn" data-hq="rv:plan">Plan de partido</button><button type="button" class="btn" data-hq="rv:ficha">Ficha</button></div></div>`;}}}}catch(e){}
+  const menu=HM_MENU.map(it=>`<button type="button" class="mb${it.soon?" soon":""}" style="--mc:${it.c};--mi:${it.i}" ${it.soon?`data-soon="${it.t}"`:`data-go="${it.go}"`}>
+     <span class="mbi">${HM_SVG(it.ic)}</span><span class="mbt"><b>${it.t}</b><span>${esc(hmStatus(it.k))}</span></span><span class="mbc" aria-hidden="true">›</span></button>`).join("");
   box.innerHTML=`${homeMsg?`<div class="banner"><b>Aviso.</b><span>${esc(homeMsg)}</span></div>`:""}
-   <section class="hero" aria-label="Equipo"><div class="crestslot">${hmCrest()}</div>
-    <div class="htxt"><div class="club">Stadium Casablanca</div><h2>Juvenil B</h2><p>Primera Juvenil · Temporada 26/27</p>
-     <div class="hload"><label class="btn primary" for="fileIn">${HM_UP}Cargar documentos</label><button type="button" class="btn" data-hq="export">Exportar copia</button><label class="btn" for="impIn">Importar copia</label><input type="file" id="impIn" accept=".json,application/json" hidden>${hmFiles&&!homeMsg?`<span class="hok">${esc(hmFiles)}</span>`:""}${hmExpMsg?`<span class="hok">${esc(hmExpMsg)}</span>`:""}</div></div>${nx}</section>
    ${hmImp?`<div class="banner"><b>¿Importar la copia del ${esc(hmImp.fecha)}?</b><span>Sustituye ${hmImp.n} ${hmImp.n===1?"bloque":"bloques"} de datos de este dispositivo${window.STC_CLOUD&&STC_CLOUD.eid?" y de la nube del equipo":""}.</span><button type="button" class="btn primary" data-hq="impok">Importar</button><button type="button" class="btn" data-hq="impno">Cancelar</button></div>`:""}
-   <section class="cloudbox" id="cloudBox" aria-label="Nube del cuerpo técnico" aria-live="polite"></section>
-   <div class="hgrid">${HM_SEC.map(s=>`<article class="hcard ${s.k}">
-     ${HM_SVG(s.ic,"hwm")}
-     <button type="button" class="hmain" data-go="${s.tab}">${HM_SVG(s.ic,"hico")}<h2>${s.t}</h2><p>${s.d}</p><span class="st">${esc(hmStatus(s.k))}</span></button>
-     <div class="hq">${hmQuick(s.k).map(([a,t])=>`<button type="button" data-hq="${a}">${t}</button>`).join("")}</div></article>`).join("")}</div>
-   <p class="hfoot">«Cargar documentos» admite la plantilla, el calendario, la planificación y la BBDD de ejercicios, varios a la vez. Los datos se guardan en este dispositivo y, si entras con tu cuenta, en la nube del equipo.</p>`;
+   <header class="hm-head" aria-label="Equipo"><div class="htxt"><div class="club">Stadium Casablanca</div><h2>Juvenil B</h2><p>Primera Juvenil · Temporada 26/27</p></div><div class="crestslot">${hmCrest()}</div></header>
+   <div class="hm-body">
+     <div class="hm-next">${nx||`<div class="hnext"><span class="k">Próximo partido</span><b>Sin calendario</b><span>Carga el calendario de la temporada en «Datos y sincronización».</span></div>`}</div>
+     <nav class="hm-menu" aria-label="Secciones">${menu}</nav>
+     <div class="hm-cal">${hmCal()}</div>
+   </div>
+   <details class="hadmin" id="hAdmin"${hmAdminOpen?" open":""}><summary><span aria-hidden="true">☁️</span> Datos y sincronización · <span id="cloudSum">…</span></summary>
+     <div class="hadmin-b">
+       <div class="hload"><label class="btn primary" for="fileIn">${HM_UP}Cargar documentos</label><button type="button" class="btn" data-hq="export">Exportar copia</button><label class="btn" for="impIn">Importar copia</label><input type="file" id="impIn" accept=".json,application/json" hidden>${hmFiles&&!homeMsg?`<span class="hok">${esc(hmFiles)}</span>`:""}${hmExpMsg?`<span class="hok">${esc(hmExpMsg)}</span>`:""}</div>
+       <section class="cloudbox" id="cloudBox" aria-label="Nube del cuerpo técnico" aria-live="polite"></section>
+       <p class="hfoot">«Cargar documentos» admite la plantilla, el calendario, la planificación, la BBDD de ejercicios y los escudos, varios a la vez. Los datos se guardan en este dispositivo y, si entras con tu cuenta, en la nube del equipo.</p>
+     </div></details>`;
   if(window.STC_cloudPaint)window.STC_cloudPaint();}
+$("#viewHome").addEventListener("toggle",e=>{if(e.target.id==="hAdmin")hmAdminOpen=e.target.open;},true);
+$("#viewHome").addEventListener("click",e=>{if(e.target.closest("#hAdmin > summary"))window.STC_adminTouched=true;});
 function hmGo(a){const [kind,v]=a.split(":");
   if(kind==="go"){setTab(v);}
   else if(kind==="ph"){try{phase=v;}catch(e){}setTab("once");try{render();}catch(e){}}
@@ -114,15 +158,21 @@ $("#viewHome").addEventListener("click",e=>{const b=e.target.closest("button");i
     hmExpMsg=`Copia importada: ${n} ${n===1?"bloque":"bloques"} de datos.`;
     if(window.STC_reload)window.STC_reload();else renderHome();return;}
   if(b.dataset.go){setTab(b.dataset.go);window.scrollTo({top:0});return;}
+  if(b.dataset.mon!=null){const t=new Date();hmMonth=b.dataset.mon==="0"?new Date(t.getFullYear(),t.getMonth(),1):new Date(hmMonth.getFullYear(),hmMonth.getMonth()+(+b.dataset.mon),1);renderHome();return;}
+  if(b.dataset.cal){const [k,v]=b.dataset.cal.split(/:(.*)/s);
+    if(k==="wk"){wkSel=+v;savePl();setTab("ej");setTimeout(()=>{const w=$("#wk");if(w)w.scrollIntoView({behavior:"smooth",block:"start"});},30);return;}
+    if(k==="rv"){try{const r=rvRows().find(x=>stcNorm(x.rival)&&(stcNorm(v).includes(stcNorm(x.rival))||stcNorm(x.rival).includes(stcNorm(v))));RVS.sel=r?r.rival:v;RVS.selFor=rvAutoNext();RVS.sub="ficha";saveRival();}catch(err){}setTab("rival");window.scrollTo({top:0});return;}}
+  if(b.dataset.soon){homeMsg=`${b.dataset.soon} está en construcción: llega en las próximas entregas.`;renderHome();window.scrollTo({top:0});return;}
   if(b.dataset.hq)hmGo(b.dataset.hq);});
 // ABP: un solo bloque con «A favor / En contra»
 $("#abpMode").addEventListener("click",e=>{const m=e.target.closest("button")?.dataset.m;if(m&&m!==tab)setTab(m);});
 // barra de sección (fuera de la portada): volver al inicio y nombre del bloque
-const HM_TITLES={once:["Alineación","once","var(--s-once)"],abp:["ABP","abp","var(--s-abp)"],abpd:["ABP","abp","var(--s-abp)"],ej:["Entrenamientos","ej","#FF8A7A"],rival:["Scouting","rival","#8DB8F0"]};
+const HM_TITLES={once:["Jornada","once","#F2C230"],abp:["Jornada","once","#F2C230"],abpd:["Jornada","once","#F2C230"],ej:["Entrenamientos","ej","#FF8A7A"],rival:["Scouting","rival","#8DB8F0"]};
 (()=>{const h=document.querySelector("header.top");if(!h)return;const d=document.createElement("div");d.className="secbar";d.id="secbar";h.insertBefore(d,h.firstChild);
-  d.addEventListener("click",e=>{if(e.target.closest("[data-home]")){setTab("home");window.scrollTo({top:0});}});})();
+  d.addEventListener("click",e=>{if(e.target.closest("[data-home]")){setTab("home");window.scrollTo({top:0});return;}
+    const j=e.target.closest("[data-jsub]");if(j&&j.dataset.jsub!==tab&&!(j.dataset.jsub==="abp"&&tab==="abpd"))setTab(j.dataset.jsub);});})();
 function hmSecbar(){const d=$("#secbar");if(!d)return;const T=HM_TITLES[tab];if(!T){d.innerHTML="";return;}
-  d.innerHTML=`<button type="button" class="back" data-home aria-label="Volver al inicio"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="crestslot">${hmCrest()}</span></button><h1 class="sectitle" style="--sc:${T[2]}">${HM_SVG(T[1],"sti")}${T[0]}</h1>`;}
+  d.innerHTML=`<button type="button" class="back" data-home aria-label="Volver al inicio"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="crestslot">${hmCrest()}</span></button><h1 class="sectitle" style="--sc:${T[2]}">${HM_SVG(T[1],"sti")}${T[0]}</h1>${["once","abp","abpd"].includes(tab)?`<div class="seg jsub" role="group" aria-label="Apartados de la jornada"><button type="button" data-jsub="once" aria-pressed="${tab==="once"}">Alineación</button><button type="button" data-jsub="abp" aria-pressed="${tab!=="once"}">ABP</button></div>`:""}`;}
 $("#fileIn").addEventListener("change",e=>{const fs=[...(e.target.files||[])];if(!fs.length)return;
   homeMsg="";hmFiles="Cargado: "+fs.map(f=>f.name.replace(/\.[a-z0-9]+$/i,"")).join(" · ");
   setTimeout(()=>{if(tab==="home")renderHome();},1500);});

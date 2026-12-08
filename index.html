@@ -286,6 +286,7 @@ svg.pitch.dragmode .node{touch-action:none;cursor:grab}
         </div>
       </div>
       <div class="shapebar" id="shapeBar" hidden></div>
+      <div class="shapebar" id="rivBar"></div>
       <p class="phint" id="phaseHint"></p>
       <div class="pitchbar">
         <div class="legend" aria-label="Leyenda de encaje" title="Color del círculo: nota del jugador en ese rol">
@@ -375,6 +376,9 @@ const ROLES_BASE = [
  ["LE","Lateral equilibrio / 3er central","Se queda o se cierra para formar la salida de 3 y protege la transición."],
  ["LI","Lateral invertido","En ataque se cierra junto al pivote para formar la caja; ya está dentro cuando se pierde el balón."],
  ["CAR","Carrilero","Ocupa él solo todo el carril: amplitud en ataque, línea de 5 en defensa."],
+ ["CAO","Carrilero ofensivo","Juega como un extremo más: con balón se suma a la última línea y la línea de 5 se queda en 3; sin balón vuelve a la línea de 5."],
+ ["CAD","Carrilero de equilibrio","Da amplitud a media altura y es el primero en volver: el sistema se lee como línea de 5 y nunca deja a los centrales en igualdad."],
+ ["CC","Central de cierre","El del medio de la línea de 3: manda la línea, corrige y cubre la espalda de los centrales de banda cuando saltan."],
  ["PIV","Pivote / Regista","Línea de pase segura, orienta la circulación, cambia de orientación."],
  ["MCD","Mediocentro defensivo","Recupera, cubre delante de la defensa, temporiza y juega fácil."],
  ["B2B","Box-to-box","Recorrido área-área, llegada de segunda línea y segundas jugadas."],
@@ -400,6 +404,9 @@ const W = {
  "LO":[["TT","F",2],["TT","P",1],["TT","I",1],["TT","M",1],["TT","T",1],["FI","G",1],["FI","H",1]],
  "LE":[["TT","J",2],["TT","R",1],["TT","S",1],["TT","T",1],["TT","N",1],["ME","J",2]],
  "LI":[["TT","D",2],["TT","B",1],["TT","N",1],["TT","K",1],["TT","O",1],["ME","J",1],["FI","K",1]],
+ "CAO":[["TT","F",2],["TT","P",2],["TT","I",1],["TT","M",1],["FI","H",2],["FI","G",1]],
+ "CAD":[["TT","R",2],["TT","O",2],["TT","S",1],["TT","T",1],["FI","H",2],["FI","G",1]],
+ "CC":[["TT","R",2],["TT","K",2],["TT","J",1],["TT","L",1],["TT","U",1],["TT","N",1]],
  "CAR":[["TT","F",1],["TT","P",1],["TT","I",1],["TT","T",1],["TT","O",1],["FI","H",2],["FI","G",1],["FI","M",1],["ME","H",1]],
  "PIV":[["TT","D",2],["TT","E",1],["TT","B",1],["TT","K",2],["TT","J",1],["TT","N",1],["ME","C",1]],
  "MCD":[["TT","T",2],["TT","R",1],["TT","L",1],["TT","J",1],["TT","O",1],["TT","Q",1],["FI","L",1],["ME","H",1],["ME","J",1]],
@@ -467,15 +474,94 @@ const SYS = {
    {id:"DC",lab:"DC",x:34,y:18,roles:["DC","F9"]}],
   links:[["POR","DCI"],["POR","DCD"],["DCI","DCD"],["LI","DCI"],["LD","DCD"],["PIV","DCI"],["PIV","DCD"],["LI","PIV"],
          ["PIV","INI"],["PIV","IND"],["INI","IND"],["LI","INI"],["LD","IND"],["INI","EI"],["IND","ED"],["INI","DC"],["IND","DC"],["EI","DC"],["ED","DC"]]
+ },
+ // dos delanteros
+ "1-4-4-2":{
+  pos:[
+   {id:"POR",lab:"POR",x:34,y:96.5,roles:["POR-L"]},
+   {id:"LI",lab:"LI",x:7,y:79,roles:["LE","LO","LI"],side:"L",tag:"lateral"},
+   {id:"DCI",lab:"DCI",x:24,y:87,roles:["CS","CM"]},
+   {id:"DCD",lab:"DCD",x:44,y:87,roles:["CM","CS"]},
+   {id:"LD",lab:"LD",x:61,y:79,roles:["LO","LE","LI"],side:"R",tag:"lateral"},
+   {id:"MI",lab:"MI",x:8,y:58,roles:["EXT","MPI"],side:"L"},
+   {id:"MCI",lab:"MCI",x:26,y:62,roles:["PIV","MCD","B2B"],tag:"doblepivote"},
+   {id:"MCDR",lab:"MCD",x:42,y:62,roles:["MCD","B2B","PIV"],tag:"doblepivote"},
+   {id:"MD",lab:"MD",x:60,y:58,roles:["MPI","EXT"],side:"R"},
+   {id:"DC",lab:"DC",x:28,y:24,roles:["DC","F9"]},
+   {id:"SD",lab:"SD",x:40,y:26,roles:["SP","DC","F9"]}],
+  links:[["POR","DCI"],["POR","DCD"],["DCI","DCD"],["LI","DCI"],["LD","DCD"],["MCI","MCDR"],["MCI","DCI"],["MCDR","DCD"],
+         ["LI","MI"],["LD","MD"],["MI","MCI"],["MD","MCDR"],["MCI","DC"],["MCDR","SD"],["DC","SD"],["MI","DC"],["MD","SD"]]
+ },
+ // línea de 3: el dibujo cambia con los roles (flex = sitio según el rol)
+ "1-3-4-3":{
+  pos:[
+   {id:"POR",lab:"POR",x:34,y:96.5,roles:["POR-L"]},
+   {id:"DCI",lab:"DCI",x:20,y:85,roles:["CB","CS","CM"],side:"L"},
+   {id:"DCC",lab:"DCC",x:34,y:87,roles:["CC","CM","CS"]},
+   {id:"DCD",lab:"DCD",x:48,y:85,roles:["CB","CM","CS"],side:"R"},
+   {id:"CARI",lab:"CI",x:6,y:64,roles:["CAO","CAD","CAR"],side:"L",tag:"carrilero",flex:{CAO:[5,60],CAD:[7,80],CAR:[6,64]}},
+   {id:"MCI",lab:"MCI",x:26,y:64,roles:["PIV","MCD","B2B","IO"],tag:"doblepivote"},
+   {id:"MCDR",lab:"MCD",x:42,y:64,roles:["MCD","B2B","PIV","IO"],tag:"doblepivote"},
+   {id:"CARD",lab:"CD",x:62,y:64,roles:["CAO","CAD","CAR"],side:"R",tag:"carrilero",flex:{CAO:[63,60],CAD:[61,80],CAR:[62,64]}},
+   {id:"EI",lab:"EI",x:9,y:24,roles:["EXT","MPI","SP"],side:"L",flex:{EXT:[9,24],MPI:[22,38],SP:[27,22]}},
+   {id:"DC",lab:"DC",x:34,y:18,roles:["DC","F9"],flex:{F9:[34,24]}},
+   {id:"ED",lab:"ED",x:59,y:24,roles:["EXT","MPI","SP"],side:"R",flex:{EXT:[59,24],MPI:[46,38],SP:[41,22]}}],
+  links:[["POR","DCC"],["DCI","DCC"],["DCC","DCD"],["DCI","CARI"],["DCD","CARD"],["MCI","MCDR"],["MCI","DCC"],["MCDR","DCC"],
+         ["CARI","MCI"],["CARD","MCDR"],["CARI","EI"],["CARD","ED"],["MCI","EI"],["MCDR","ED"],["EI","DC"],["ED","DC"]]
+ },
+ "1-3-5-2":{
+  pos:[
+   {id:"POR",lab:"POR",x:34,y:96.5,roles:["POR-L"]},
+   {id:"DCI",lab:"DCI",x:20,y:85,roles:["CB","CS","CM"],side:"L"},
+   {id:"DCC",lab:"DCC",x:34,y:87,roles:["CC","CM","CS"]},
+   {id:"DCD",lab:"DCD",x:48,y:85,roles:["CB","CM","CS"],side:"R"},
+   {id:"CARI",lab:"CI",x:6,y:60,roles:["CAO","CAD","CAR"],side:"L",tag:"carrilero",flex:{CAO:[5,56],CAD:[7,80],CAR:[6,60]}},
+   {id:"PIV",lab:"PIV",x:34,y:62,roles:["PIV","MCD"]},
+   {id:"INI",lab:"II",x:22,y:56,roles:["IO","INT","IL","B2B"],side:"L",tag:"interior"},
+   {id:"IND",lab:"ID",x:46,y:56,roles:["IL","INT","IO","B2B"],side:"R",tag:"interior"},
+   {id:"CARD",lab:"CD",x:62,y:60,roles:["CAO","CAD","CAR"],side:"R",tag:"carrilero",flex:{CAO:[63,56],CAD:[61,80],CAR:[62,60]}},
+   {id:"DC",lab:"DC",x:28,y:22,roles:["DC","F9","SP"]},
+   {id:"SD",lab:"SD",x:40,y:24,roles:["SP","DC","F9"]}],
+  links:[["POR","DCC"],["DCI","DCC"],["DCC","DCD"],["DCI","CARI"],["DCD","CARD"],["PIV","DCC"],["PIV","INI"],["PIV","IND"],
+         ["CARI","INI"],["CARD","IND"],["INI","DC"],["IND","SD"],["DC","SD"]]
  }
 };
 const SYS_KEYS = Object.keys(SYS);
+// grupos de rol: sitio por defecto sin balón en los sistemas que no tienen coordenadas propias
+const ROLE_GRP={"POR-L":"por",CS:"cen",CM:"cen",CB:"cen",CC:"cen",LO:"lat",LE:"lat",LI:"lat",CAR:"car",CAO:"car",CAD:"car",
+  PIV:"med",MCD:"med",B2B:"med",INT:"med",IO:"med",IL:"med",MP:"mp",SP:"sp",F9:"dc",DC:"dc",EXT:"ext",MPI:"ext"};
+function genPhase(phase_){
+  const L=lu(),S=SYS[sys],out={};const three=S.pos.some(p=>p.tag==="carrilero");
+  S.pos.forEach(ps=>{const g=ROLE_GRP[L[ps.id].role]||"med";const side=ps.side||(ps.x<30?"L":ps.x>38?"R":"C");
+    const sx=v=>side==="L"?v:side==="R"?68-v:34;const cx=k=>Math.round((34+(ps.x-34)*k)*2)/2;const spx=cx(Math.abs(ps.x-34)>15?0.45:1);
+    const v=phase_==="bloque"
+      ?{por:[34,92],cen:[cx(three?0.92:1),78],lat:[sx(9),73],car:[sx(7),76],med:[cx(0.85),62],ext:[sx(three?14:11),60],mp:[34,48],sp:[spx,46],dc:[cx(1),44]}[g]
+      :{por:[34,74],cen:[cx(three?0.92:1),52],lat:[sx(9),40],car:[sx(8),38],med:[cx(0.9),37],ext:[sx(13),18],mp:[34,25],sp:[spx,15],dc:[cx(1),11]}[g];
+    out[ps.id]=v;});
+  return out;}
+const GEN_NOTE={bloque:{por:"Corrige la línea",cen:"Línea junta",lat:"Cierra dentro",car:"Cierra la línea de 5",med:"Tapa dentro",ext:"Baja a la línea",mp:"Con el 9 · al pivote",sp:"Con el 9 · al pivote",dc:"Orienta la presión"},
+  presion:{por:"Barre la espalda",cen:"Línea alta",lat:"Al extremo rival",car:"Salta al lateral rival",med:"Al interior rival",ext:"Salta al lateral",mp:"Al pivote rival",sp:"Al pivote rival",dc:"Curva al central"}};
+// dibujo que sale de las posiciones: líneas de jugadores de campo, de atrás adelante
+function lineShape(pts,mode){const ys=SYS[sys].pos.filter(p=>p.id!=="POR").map(p=>pts[p.id].y).sort((a,b)=>b-a);
+  if(mode==="ataque"){const c=[ys.filter(y=>y>70).length,ys.filter(y=>y<=70&&y>=46).length,ys.filter(y=>y<46).length].filter(Boolean);return "1-"+c.join("-");}
+  const th=mode==="presion"?8:mode==="bloque"?7:9;const out=[];let n=1;
+  for(let i=1;i<ys.length;i++){if(ys[i-1]-ys[i]>=th){out.push(n);n=1;}else n++;}out.push(n);return "1-"+out.join("-");}
+// rival: su sistema sale de la ficha de scouting del próximo rival o se elige a mano
+const RIV_SYS=["1-4-4-2","1-4-2-3-1","1-4-3-3","1-4-1-4-1","1-4-3-1-2","1-3-4-3","1-3-5-2","1-5-3-2","1-5-4-1","1-3-4-2-1"];
+function rivSystem(){if(ph.rivSys)return {s:ph.rivSys,src:""};
+  try{const n=typeof rvAutoNext==="function"?rvAutoNext():null;if(n){const f=rvFicha(n);if(f&&f.sistema)return {s:f.sistema,src:n};}}catch(e){}return {s:"",src:""};}
+function rivPoints(str){let L=(String(str||"").match(/\d+/g)||[]).map(Number);
+  if(L.length&&L[0]===1&&L.reduce((a,b)=>a+b,0)===11)L=L.slice(1);
+  if(L.length<2||L.length>5||L.reduce((a,b)=>a+b,0)!==10)return null;
+  const out=[{x:34,y:7}];const n=L.length;
+  L.forEach((k,i)=>{const y=19+i*(40/(n-1));const span=k===1?0:k===2?18:k===3?36:k===4?52:58;for(let j=0;j<k;j++)out.push({x:k===1?34:34-span/2+j*span/(k-1),y});});
+  return out;}
 
 // ocupación en ataque: carril y altura según el rol
 const LANE_X = [6,20,34,48,62];
 const ATK = { // [tipo de carril, y]
  "POR-L":["none",100],"CS":["keep",80],"CM":["keep",82],"CB":["keep",78],"LE":["keepin",74],
- "LO":["banda",30],"CAR":["banda",30],"LI":["interior",62],"PIV":["centro",60],"MCD":["centro",64],
+ "LO":["banda",30],"CAR":["banda",30],"CAO":["banda",28],"CAD":["banda",52],"CC":["keep",80],"LI":["interior",62],"PIV":["centro",60],"MCD":["centro",64],
  "B2B":["interior",40],"INT":["interior",42],"IO":["interior",62],"IL":["interior",28],"MP":["centro",36],"SP":["centro",27],"F9":["centro",33],"DC":["centro",14],
  "EXT":["banda",17],"MPI":["interior",25]
 };
@@ -494,13 +580,16 @@ const PH_NOTE={
  bloque:{POR:"Corrige la línea",LI:"Cierra dentro",DCI:"Línea junta",DCD:"Línea junta",LD:"Cierra dentro",MCI:"Tapa dentro",MCDR:"Tapa dentro",PIV:"Tapa dentro",INI:"Cierra por dentro",IND:"Cierra por dentro",EI:"Baja a la línea",ED:"Baja a la línea",MP:"Con el 9 · al pivote",DC:"Orienta la presión"},
  presion:{POR:"Barre la espalda",LI:"Al extremo rival",DCI:"Línea alta",DCD:"Línea alta",LD:"Al extremo rival",MCI:"Al interior rival",MCDR:"Al interior rival",PIV:"Al mediapunta rival",INI:"Al interior rival",IND:"Al interior rival",EI:"Salta al lateral",ED:"Salta al lateral",MP:"Al pivote rival",DC:"Curva al central"}
 };
-const ROLE_NOTE={"POR-L":"Sale con el pie",CS:"Central · salida",CM:"Central · al corte",CB:"Central de banda",LE:"Cierra · 3er central",LO:"Lateral · amplitud",CAR:"Carrilero · amplitud",LI:"Lateral · por dentro",PIV:"Pivote · organiza",MCD:"Pivote · protege",B2B:"Llega desde atrás",INT:"Interior",IO:"Interior · organiza",IL:"Interior · llega",MP:"Mediapunta",SP:"Segundo punta",F9:"Falso 9",DC:"Punta",EXT:"Extremo · amplitud",MPI:"Por dentro"};
+const ROLE_NOTE={"POR-L":"Sale con el pie",CS:"Central · salida",CM:"Central · al corte",CB:"Central de banda",LE:"Cierra · 3er central",LO:"Lateral · amplitud",CAR:"Carrilero · amplitud",CAO:"Carrilero · ataca",CAD:"Carrilero · equilibrio",CC:"Central de cierre",LI:"Lateral · por dentro",PIV:"Pivote · organiza",MCD:"Pivote · protege",B2B:"Llega desde atrás",INT:"Interior",IO:"Interior · organiza",IL:"Interior · llega",MP:"Mediapunta",SP:"Segundo punta",F9:"Falso 9",DC:"Punta",EXT:"Extremo · amplitud",MPI:"Por dentro"};
 const DRAGPH=ph_=>ph_==="bloque"||ph_==="presion";
 
 // roles que tu Excel todavía no tiene: nota estimada a partir de otros roles hasta que añadas la columna
 const DERIVED={
  IO:{from:"Interior o Box-to-box, limitado por Pivote / Regista o Lateral equilibrio",f:g=>Math.min(Math.max(g("INT"),g("B2B")),Math.max(g("PIV"),g("LE"))),fb:["PIV","INT"]},
- IL:{from:"Interior o Box-to-box, limitado por Box-to-box, Segundo punta o Mediapunta interior",f:g=>Math.min(Math.max(g("INT"),g("B2B")),Math.max(g("B2B"),g("SP"),g("MPI"))),fb:["B2B","INT","SP"]}
+ IL:{from:"Interior o Box-to-box, limitado por Box-to-box, Segundo punta o Mediapunta interior",f:g=>Math.min(Math.max(g("INT"),g("B2B")),Math.max(g("B2B"),g("SP"),g("MPI"))),fb:["B2B","INT","SP"]},
+ CC:{from:"Central marcador; un central con salida, como mucho con instrucciones",f:g=>Math.max(g("CM"),Math.min(g("CS"),2)),fb:["CM","CS"]},
+ CAO:{from:"Carrilero con perfil de lateral ofensivo o extremo; un lateral ofensivo, con instrucciones",f:g=>Math.max(Math.min(g("CAR"),Math.max(g("LO"),g("EXT"))>=2?3:2),Math.min(g("LO"),2)),fb:["CAR","LO"]},
+ CAD:{from:"Carrilero con perfil de lateral de equilibrio; un lateral de equilibrio, con instrucciones",f:g=>Math.max(Math.min(g("CAR"),g("LE")>=2?3:2),Math.min(g("LE"),2)),fb:["CAR","LE"]}
 };
 const BUILTIN_PAIRS=[
  {a:"IO",b:"IL",why:"Uno baja a organizar y el otro llega al área: el reparto de interiores del 1-4-3-3."},
@@ -604,7 +693,7 @@ let drag=null,noClick=false;
 const LSP="pizarraFases.v1";
 let ph={pos:{},note:{},rival:""}; // pos[sys][phase][id]=[x,y] · note[sys][phase][id]=texto
 function savePh(){try{localStorage.setItem(LSP,JSON.stringify(ph))}catch(e){}}
-function loadPh(){try{const s=JSON.parse(localStorage.getItem(LSP)||"null");if(s)ph={pos:s.pos||{},note:s.note||{},rival:s.rival||"",shape433:s.shape433||"442",up433:s.up433||"auto"};}catch(e){}}
+function loadPh(){try{const s=JSON.parse(localStorage.getItem(LSP)||"null");if(s)ph={pos:s.pos||{},note:s.note||{},rival:s.rival||"",shape433:s.shape433||"442",up433:s.up433||"auto",rivSys:s.rivSys||"",showRiv:!!s.showRiv};}catch(e){}}
 loadPh();
 function save(){try{localStorage.setItem(LS,JSON.stringify({data:DATA&&DATA.source==="excel"?DATA:null,lineups,unavailable:[...unavailable],sys}))}catch(e){}}
 function load(){try{const s=JSON.parse(localStorage.getItem(LS)||"null");if(!s)return false;if(s.data){DATA=s.data;}lineups=s.lineups||{};unavailable=new Set(s.unavailable||[]);if(SYS[s.sys])sys=s.sys;return !!s.data}catch(e){return false}}
@@ -727,12 +816,12 @@ function relation(idA,idB){
   const a=L[idA],b=L[idB];
   const inc=incompatFor(a.player,b.player,pa,pb);
   if(inc)return {type:"inc",text:`${shortName(a.player)} y ${shortName(b.player)}: ${inc.motivo}`};
-  if(a.role===b.role&&a.role!=="CS")return {type:"clash",text:`Dos ${ROLE_NAME[a.role]||a.role} juntos: ${clashText(a.role)}`};
+  if(a.role===b.role&&a.role!=="CS"&&a.role!=="CB")return {type:"clash",text:`Dos ${ROLE_NAME[a.role]||a.role} juntos: ${clashText(a.role)}`};
   const pi=pairInfo(a.role,b.role);
   if(pi)return {type:"comp",text:pi.why};
   return {type:"neu",text:"Sin relación definida entre estos roles."};
 }
-function clashText(r){return ({PIV:"nadie protege la transición.",MCD:"nadie organiza.",CM:"el portero asume toda la salida y acabáis jugando en largo.",LO:"la transición queda con dos centrales.",MPI:"nadie da amplitud.",EXT:"nadie pisa el pasillo interior.",INT:"si ninguno llega, el 9 queda aislado.",IO:"los dos bajan a sacar y nadie pisa el último tercio.",IL:"los dos atacan el área y el pivote se queda solo.",B2B:"los dos suben y nadie cubre.",F9:"nadie fija a los centrales.",DC:"los dos esperan en la misma zona."}[r]||"los dos hacen lo mismo.");}
+function clashText(r){return ({DC:"ninguno baja a recibir ni ataca el espacio que deja el otro.",CAO:"en la pérdida quedan los tres centrales en igualdad.",PIV:"nadie protege la transición.",MCD:"nadie organiza.",CM:"el portero asume toda la salida y acabáis jugando en largo.",LO:"la transición queda con dos centrales.",MPI:"nadie da amplitud.",EXT:"nadie pisa el pasillo interior.",INT:"si ninguno llega, el 9 queda aislado.",IO:"los dos bajan a sacar y nadie pisa el último tercio.",IL:"los dos atacan el área y el pivote se queda solo.",B2B:"los dos suben y nadie cubre.",F9:"nadie fija a los centrales.",DC:"los dos esperan en la misma zona."}[r]||"los dos hacen lo mismo.");}
 
 function atkPoint(ps,role){
   const [kind,y]=ATK[role]||["keep",ps.y];
@@ -821,13 +910,13 @@ function warnings(){
 function phasePoints(){
   const S=SYS[sys];const out={};
   if(phase==="ataque"){const a=attackLayout();S.pos.forEach(p=>out[p.id]={x:a[p.id].x,y:a[p.id].y,inside:a[p.id].inside,lane:a[p.id].lane});return out;}
-  const ov=(ph.pos[sys]||{})[posKey()]||{};const def=is433dyn()?defaults442(phase,up433()):((PH_POS[sys]||{})[phase]||{});
-  S.pos.forEach(p=>{const v=ov[p.id]||def[p.id]||[p.x,p.y];out[p.id]={x:v[0],y:v[1]};});
+  const ov=(ph.pos[sys]||{})[posKey()]||{};const def=is433dyn()?defaults442(phase,up433()):((PH_POS[sys]||{})[phase]||(DRAGPH(phase)?genPhase(phase):{}));
+  const L=lu();S.pos.forEach(p=>{const f=phase==="dibujo"&&p.flex?p.flex[L[p.id].role]:null;const v=ov[p.id]||def[p.id]||f||[p.x,p.y];out[p.id]={x:v[0],y:v[1]};});
   return out;
 }
 function defaultNote(id,pt){
   const L=lu();const r=L[id].role;
-  if(DRAGPH(phase))return is433dyn()?notes442(phase,id):((PH_NOTE[phase]||{})[id]||"");
+  if(DRAGPH(phase))return is433dyn()?notes442(phase,id):(PH_POS[sys]?((PH_NOTE[phase]||{})[id]||""):((GEN_NOTE[phase]||{})[ROLE_GRP[r]]||""));
   if(phase==="ataque"){
     if(pt&&pt.inside)return "Lateral · por dentro";
     if((r==="MP"||r==="SP")&&pt&&(pt.lane===1||pt.lane===3))return (ROLE_NOTE[r]||"")+" · interior "+(pt.lane===1?"izq.":"der.");
@@ -885,8 +974,15 @@ function render(){
     sb.innerHTML=`<span class="lbl">Sin balón</span><div class="seg" role="group" aria-label="Forma sin balón del 1-4-3-3"><button type="button" data-shape="442" aria-pressed="${sh==="442"}">1-4-4-2</button><button type="button" data-shape="41041" aria-pressed="${sh==="41041"}">1-4-1-4-1 · sin trabajar</button></div>`+
       (sh==="442"?`<label class="lbl" for="upSel">Sube con el 9 <select id="upSel"><option value="auto"${ph.up433!=="INI"&&ph.up433!=="IND"?" selected":""}>El más ofensivo</option><option value="INI"${ph.up433==="INI"?" selected":""}>Interior izquierdo</option><option value="IND"${ph.up433==="IND"?" selected":""}>Interior derecho</option></select></label>`:"");
     if(sh==="442"){const u=up433();const s_=L[u];hint=`Sube con el 9: ${s_.player?shortName(s_.player)+" · ":""}${ROLE_NAME[s_.role]||s_.role} (${u==="INI"?"interior izquierdo":"interior derecho"}); el otro interior y el pivote forman el doble pivote. `+hint;}}
+  {const PT0=phasePoints();const lab={dibujo:"Dibujo",ataque:"Con balón",bloque:"Sin balón (bloque medio)",presion:"Presión alta"}[phase];
+   const shp=phase==="dibujo"&&!S.pos.some(p=>p.flex)?sys:lineShape(PT0,phase);hint=`${lab}: ${shp}${phase==="dibujo"&&shp!==sys?` (sistema base ${sys})`:""}. `+hint;}
   $("#phaseHint").textContent=hint;
+  {const rs=rivSystem();const rb=$("#rivBar");const opts=[`<option value=""${!ph.rivSys?" selected":""}>${rs.src&&!ph.rivSys?`Del scouting: ${esc(rs.s)}`:"Del scouting"}</option>`].concat(RIV_SYS.map(k=>`<option${ph.rivSys===k?" selected":""}>${k}</option>`)).join("");
+   rb.innerHTML=`<button type="button" class="btn${ph.showRiv?" primary":""}" id="btnRiv" aria-pressed="${!!ph.showRiv}">Ver rival</button><label class="lbl" for="rivSel">Sistema del rival <select id="rivSel">${opts}</select></label><span class="muted" style="font-size:12.5px">${rs.s?(ph.rivSys?"Elegido a mano":`Ficha de ${esc(rs.src)}`):"Sin sistema en la ficha del próximo rival: elígelo a mano"}</span>`;}
   drawPitch();
+  if(ph.showRiv){const rp=rivPoints(rivSystem().s);if(rp){const gr=el("g",{class:"rival","aria-hidden":"true"},$("#pitch"));
+    rp.forEach(q=>{el("circle",{cx:q.x,cy:q.y,r:2.3,fill:"rgba(214,64,52,.28)",stroke:"#ff7a6b","stroke-width":.6},gr);});
+    const t=el("text",{x:1.5,y:3.2,"font-size":2.2,"font-weight":700,fill:"#ffb3aa"},gr);t.textContent="Rival · "+rivSystem().s;}}
   const svg=$("#pitch");svg.classList.toggle("dragmode",DRAGPH(phase));
   const PTS=phasePoints();
   const atk=phase==="ataque"?PTS:null;
@@ -1067,6 +1163,8 @@ async function openImg(){
 $("#sysSeg").addEventListener("click",e=>{const k=e.target.closest("button")?.dataset.sys;if(!k)return;sys=k;selPos=null;const fresh=!lineups[sys];lu();if(fresh)propose();else{save();render();}});
 $("#btnAuto").addEventListener("click",()=>propose());
 $("#phaseSeg").addEventListener("click",e=>{const k=e.target.closest("button")?.dataset.ph;if(!k)return;phase=k;render();});
+$("#rivBar").addEventListener("click",e=>{if(e.target.closest("#btnRiv")){ph.showRiv=!ph.showRiv;savePh();render();}});
+$("#rivBar").addEventListener("change",e=>{if(e.target.id==="rivSel"){ph.rivSys=e.target.value;ph.showRiv=true;savePh();render();}});
 $("#btnResetPos").addEventListener("click",()=>{if(ph.pos[sys])delete ph.pos[sys][posKey()];savePh();render();});
 $("#shapeBar").addEventListener("click",e=>{const k=e.target.closest("button")?.dataset.shape;if(!k)return;ph.shape433=k;savePh();render();});
 $("#shapeBar").addEventListener("change",e=>{if(e.target.id!=="upSel")return;ph.up433=e.target.value;savePh();render();});
