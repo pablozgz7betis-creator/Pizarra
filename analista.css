@@ -71,7 +71,11 @@
 .ajug{padding:14px 16px;display:grid;gap:10px}
 .ajh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.ajh h2{margin:0}.ajh .muted{font-size:12.5px;flex:1 1 260px}
 .atbl{display:grid;gap:1px;overflow-x:auto}
-.atr{display:grid;grid-template-columns:minmax(100px,1.3fr) 40px 40px 52px 92px 48px 48px 58px 80px minmax(160px,2fr);align-items:center;gap:6px;padding:6px 6px;border-radius:8px;font-size:13px;min-width:760px}
+.atr{display:grid;grid-template-columns:minmax(100px,1.3fr) 40px 40px 52px 92px 64px 48px 48px 58px 80px minmax(160px,2fr);align-items:center;gap:6px;padding:6px 6px;border-radius:8px;font-size:13px;min-width:830px}
+.anotas{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 14px}
+.anota{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px}
+.anota small{color:var(--muted);font-weight:600}
+.anota input{width:64px;padding:5px 7px}
 .atr:not(.hdr):hover{background:var(--line)}
 .atr.hdr{font:700 11px var(--f-body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .atn{font-weight:600}

@@ -1178,7 +1178,7 @@ async function openImg(){
 
 // ---------------------------------------------------------------- eventos
 $("#sysSeg").addEventListener("click",e=>{const k=e.target.closest("button")?.dataset.sys;if(!k)return;sys=k;selPos=null;const fresh=!lineups[sys];lu();if(fresh)propose();else{save();render();}});
-$("#btnAuto").addEventListener("click",()=>propose());
+$("#btnAuto").addEventListener("click",()=>{if(typeof recShow==="function"&&DATA&&DATA.source==="excel")recShow();else propose();});
 $("#phaseSeg").addEventListener("click",e=>{const k=e.target.closest("button")?.dataset.ph;if(!k)return;phase=k;render();});
 $("#rivBar").addEventListener("click",e=>{if(e.target.closest("#btnRiv")){ph.showRiv=!ph.showRiv;savePh();render();}});
 $("#rivBar").addEventListener("change",e=>{if(e.target.id==="rivSel"){ph.rivSys=e.target.value;ph.showRiv=true;savePh();render();}});
@@ -1868,6 +1868,8 @@ window.STC_reload=function(){
 <script src="psico.js"></script>
 <link rel="stylesheet" href="fisico.css">
 <script src="fisico.js"></script>
+<link rel="stylesheet" href="recomienda.css">
+<script src="recomienda.js"></script>
 <link rel="stylesheet" href="home.css">
 <script src="home.js"></script>
 <script type="module" src="cloud.js"></script>
