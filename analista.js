@@ -65,7 +65,7 @@ function ligaTeams(){const rows=(typeof rvRows==="function"?rvRows():[]).map(r=>
   rows.forEach(r=>T.push({id:r,names:[r]}));
   (PLN.cal?PLN.cal.weeks:[]).forEach(w=>{if(!/^J\d+$/.test(w.jor||""))return;const nm=w.rival.replace(/\s*\((Casa|Fuera)\)\s*$/i,"");const id=anaRival(nm);const t=T.find(x=>x.id===id);if(t&&!t.names.includes(nm))t.names.push(nm);});
   const SUF=new Set(["c","d","f","u","a","at","cf","cd","ud","ad","sd","fc","club","futbol","deportivo","deportiva","b","efb","e","de","la","el","del","sad","-"]);
-  const words=s=>String(s).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[–—]/g,"-").replace(/-/g," - ").replace(/[^a-z0-9\- ]+/g," ").split(/\s+/).filter(Boolean);
+  const words=s=>String(s).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[–—−‐‑]/g,"-").replace(/-/g," - ").replace(/[^a-z0-9\- ]+/g," ").split(/\s+/).filter(Boolean);
   T.forEach(t=>{t.tok={};t.names.forEach(n=>words(n).forEach(w=>{t.tok[w]=Math.max(t.tok[w]||0,words(n).filter(x=>x===w).length);}));});
   const cnt={};T.forEach(t=>Object.keys(t.tok).forEach(w=>{cnt[w]=(cnt[w]||0)+1;}));
   T.forEach(t=>{t.dist=new Set(Object.keys(t.tok).filter(w=>cnt[w]===1&&w.length>=4&&!SUF.has(w)&&!/^\d+$/.test(w)));});
@@ -80,11 +80,21 @@ function ligaEvents(text){const {T,SUF,words}=ligaTeams();const W=words(text);co
     i++;}
   return {W,ev};}
 // lee el texto de una jornada copiada de la federación: «EQUIPO 2 - 1 EQUIPO»
-function ligaParseText(text){const {ev}=ligaEvents(text);const jm=/jornada\s+(\d+)/i.exec(text);
-  const res=[];
+function ligaParseText(text){const {W,ev}=ligaEvents(text);const jm=/jornada\s+(\d+)/i.exec(text);
+  const res=[],usados=new Set();
   for(let x=0;x+4<ev.length;x++){const [A,n1,d,n2,B]=ev.slice(x,x+5);
-    if(A.t==="team"&&n1.t==="num"&&d.t==="dash"&&n2.t==="num"&&B.t==="team"&&A.id!==B.id&&n1.a===A.b+1&&d.a===n1.a+1&&n2.a===d.a+1&&B.a===n2.a+1)res.push({h:A.id,a:B.id,gh:n1.v,ga:n2.v});}
-  return {j:jm?+jm[1]:null,res,clas:ligaParseClas(text)};}
+    if(A.t==="team"&&n1.t==="num"&&d.t==="dash"&&n2.t==="num"&&B.t==="team"&&A.id!==B.id&&n1.a===A.b+1&&d.a===n1.a+1&&n2.a===d.a+1&&B.a===n2.a+1){res.push({h:A.id,a:B.id,gh:n1.v,ga:n2.v});usados.add(n1.a);}}
+  // marcadores que no he sabido emparejar con dos equipos: se enseñan para que se vea qué falla
+  const raros=[];for(let x=0;x+2<ev.length;x++){const [n1,d,n2]=ev.slice(x,x+3);if(n1.t==="num"&&d.t==="dash"&&n2.t==="num"&&d.a===n1.a+1&&n2.a===d.a+1&&!usados.has(n1.a))raros.push(W.slice(Math.max(0,n1.a-5),n2.a+6).join(" "));}
+  // partidos sin marcador (suspendido, aplazado)
+  const sus=[];W.forEach((w,i)=>{if(!/^(suspendido|aplazado|suspendida|aplazada)$/.test(w))return;const A=[...ev].reverse().find(e=>e.t==="team"&&e.b<i),B=ev.find(e=>e.t==="team"&&e.a>i);if(A&&B)sus.push({h:A.id,a:B.id,t:w});});
+  // si no viene «Jornada N», se saca de nuestro partido (rival y campo: la ida y la vuelta cambian de campo)
+  let j=jm?+jm[1]:null,jPor="";const fx=anaFixtures().filter(f=>!f.amistoso);
+  const ours=res.find(r=>r.h===ANA_US||r.a===ANA_US)||sus.find(r=>r.h===ANA_US||r.a===ANA_US);
+  if(ours){const casa=ours.h===ANA_US,riv=casa?ours.a:ours.h;const f=fx.find(f=>f.rival===riv&&!!f.casa===casa);
+    if(f){const n=+f.j.slice(1);if(!j){j=n;jPor=`por nuestro partido contra ${riv} (${casa?"en casa":"fuera"})`;}else if(j!==n)jPor=`ojo: el texto dice jornada ${j}, pero nuestro partido contra ${riv} es la ${f.j}`;
+      const r=anaRes(f);if(r&&"gh" in ours){const gf=casa?ours.gh:ours.ga,gc=casa?ours.ga:ours.gh;if(r.gf!==gf||r.gc!==gc)jPor+=`${jPor?" · ":""}en Partidos tienes ${r.gf}-${r.gc} y la federación da ${gf}-${gc}`;}}}
+  return {j,jPor,res,sus,raros,clas:ligaParseClas(text)};}
 // lee la clasificación pegada: «1 EQUIPO 31 13 9 4 0 29 10 G G E G G 0» (puntos, J, G, E, P, F, C, últimos, sanción)
 // o con los puntos al final. El orden de las columnas se deduce: J = G + E + P y puntos = 3G + E (menos la sanción).
 function ligaParseClas(text){const {W,ev}=ligaEvents(text);const jm=/jornada\s+(\d+)/i.exec(text);const rows=[];
@@ -240,6 +250,9 @@ function anaLigaHtml(){const tab=ligaTable();const js=Object.keys(ANA.liga.res).
       <textarea class="txtin" id="ligaTxt" rows="5" placeholder="Jornada 15 (20-12-2026)&#10;CUARTE-C.D.  2 - 1  OLIVER-C.D.&#10;…"></textarea>
       <div class="arow"><button type="button" class="btn primary" data-aact="parse">Leer</button></div>
       ${anaParse?`<div class="aprev"><div class="arow"><label class="f">Jornada<select id="ligaJ">${Array.from({length:34},(_,i)=>i+1).map(n=>`<option${n===anaParse.j?" selected":""}>${n}</option>`).join("")}</select></label><span class="muted">${anaParse.res.length} resultado${anaParse.res.length===1?"":"s"} reconocido${anaParse.res.length===1?"":"s"}</span></div>
+        ${anaParse.jPor?`<p class="${/^ojo|Partidos/.test(anaParse.jPor)?"plwarn":"muted"}" style="margin:0;font-size:13px">${/^ojo/.test(anaParse.jPor)?"":"Jornada sacada "}${esc(anaParse.jPor)}.</p>`:anaParse.jGuess?`<p class="plwarn" style="margin:0;font-size:13px">El texto no dice la jornada y no estamos en ella: elígela arriba antes de guardar.</p>`:""}
+        ${anaParse.sus&&anaParse.sus.length?`<p class="muted" style="margin:0;font-size:13px">Sin resultado: ${anaParse.sus.map(x=>`${esc(x.h)} - ${esc(x.a)} (${esc(x.t)})`).join(" · ")}.</p>`:""}
+        ${anaParse.raros&&anaParse.raros.length?`<p class="plwarn" style="margin:0;font-size:13px">No he sabido de quién son estos marcadores: ${anaParse.raros.map(t=>`«…${esc(t)}…»`).join(" · ")}. Añádelos a mano o mándame el texto.</p>`:""}
         ${anaParse.res.length?`<ul class="lres">${anaParse.res.map((r,i)=>`<li><label class="chk"><input type="checkbox" data-pi="${i}" checked> ${esc(r.h)} <b>${r.gh}-${r.ga}</b> ${esc(r.a)}</label></li>`).join("")}</ul>`:""}
         ${anaParse.clas?`<p class="muted" style="margin:0"><b>Clasificación reconocida:</b> ${anaParse.clas.rows.length} equipos${anaParse.clas.j?`, jornada ${anaParse.clas.j}`:""}. ${anaParse.clas.rows.slice(0,3).map((r,i)=>`${i+1}º ${esc(r.id)} ${r.pts}`).join(" · ")}…</p>`:""}
         ${anaParse.res.length||anaParse.clas?`<button type="button" class="btn primary" data-aact="savepar">Guardar${anaParse.res.length&&anaParse.clas?" resultados y clasificación":anaParse.clas?" la clasificación":" la jornada"}</button>`:`<p class="plwarn">No he reconocido ni resultados ni clasificación. Comprueba que el texto tiene los nombres de los equipos y los números, o añade los resultados a mano.</p>`}</div>`:""}
@@ -287,7 +300,7 @@ function anaLigaHtml(){const tab=ligaTable();const js=Object.keys(ANA.liga.res).
     if(a==="vidon"){anaVid=true;anaUndo=[];renderAnalista();window.scrollTo({top:0});return;}
     if(a==="vidoff"){anaVid=false;renderAnalista();return;}
     if(a==="undo"){const u=anaUndo.pop();if(u){const p=anaPart(u.id);const o=p.acc[u.m]=p.acc[u.m]||{};if(u.prev)o[u.k]=u.prev;else delete o[u.k];if(!Object.keys(o).length)delete p.acc[u.m];saveAna();}vidRe();return;}
-    if(a==="parse"){const t=$("#ligaTxt");anaParse=ligaParseText(t?t.value:"");if(!anaParse.j){const js=Object.keys(ANA.liga.res).map(Number);anaParse.j=js.length?Math.max(...js)+1:1;}renderAnalista();return;}
+    if(a==="parse"){const t=$("#ligaTxt");anaParse=ligaParseText(t?t.value:"");if(!anaParse.j){const js=Object.keys(ANA.liga.res).map(Number);anaParse.j=js.length?Math.max(...js)+1:1;anaParse.jGuess=true;}renderAnalista();return;}
     if(a==="savepar"&&anaParse){const j=+$("#ligaJ").value;const keep=anaParse.res.filter((r,i)=>{const c=box.querySelector(`[data-pi="${i}"]`);return !c||c.checked;});
       const msg=[];if(keep.length){const L=(ANA.liga.res[j]||[]).filter(x=>!keep.some(k=>k.h===x.h&&k.a===x.a));ANA.liga.res[j]=L.concat(keep);msg.push(`jornada ${j}: ${keep.length} resultados guardados`);}
       if(anaParse.clas){ANA.liga.clas={j:anaParse.clas.j||j,fecha:entIso(new Date()),rows:anaParse.clas.rows};msg.push(`clasificación de la jornada ${ANA.liga.clas.j} guardada`);}
