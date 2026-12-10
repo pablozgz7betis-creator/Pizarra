@@ -12,6 +12,8 @@ No subas aquí Excels ni copias `.json`: el `.gitignore` ya los bloquea.
 
 - `index.html`, `home.js`, `rival.js`: la pizarra. Guarda todo en el almacenamiento del navegador (`pizarra…`).
 - Un archivo `.js` y su `.css` por bloque: `plantilla`, `entreno`, `analista`, `ojeador`, `psico` y `fisico`.
+- `plan.js` + `plan.css`: modelo de juego (catálogo de principios), temporada editable (`pizarraMacro.v1`) y recomendador de ejercicios por día.
+- `ia.js`: propuestas de ejercicios con Claude. Los ejercicios guardados van a `pizarraEjApp.v1` (se comparten); la clave de la API se guarda en `stcIA.v1`, solo en ese dispositivo (no empieza por `pizarra`: ni se sube a la nube ni va en las copias).
 - `store.js`: avisa de cada cambio en esas claves.
 - `cloud.js`: inicio de sesión con Google y sincronización con Firestore
   (`equipos/{equipo}/datos/{clave}`). Si no hay conexión, la app sigue funcionando y sube los cambios al volver.
@@ -38,3 +40,8 @@ No subas aquí Excels ni copias `.json`: el `.gitignore` ya los bloquea.
 ## Copias de seguridad
 
 **Exportar copia** en la portada descarga un `.json` con todos los datos del equipo. Guárdalo fuera del repositorio.
+
+## IA (opcional)
+
+En Entrenamiento › Sesión › «Pedir uno nuevo a Claude». Sin clave: «Copiar la petición», pegarla en Claude y pegar la respuesta.
+Con clave de la API de Anthropic (console.anthropic.com › API keys, con límite de gasto): se pega en «Configurar la conexión con Claude» y la app llama directamente a la API desde el navegador.

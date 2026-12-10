@@ -180,23 +180,10 @@ document.addEventListener("keydown",e=>{if(!DE)return;if(e.key==="Escape"){dibCl
   if((e.key==="Delete"||e.key==="Backspace")&&DE.sel>=0&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();dibPush();DE.d.it.splice(DE.sel,1);DE.sel=-1;dibPaint();}
   if((e.ctrlKey||e.metaKey)&&e.key==="z"){e.preventDefault();const h=DE.hist.pop();if(h){DE.d=JSON.parse(h);DE.sel=-1;dibPaint();}}});
 
-// ---------------------------------------------------------------- temporada (macrociclo, mesociclos y microciclos)
-function renderTemporada(){const box=$("#temporada");if(!box)return;const C=PLN.cal;
-  if(!C){box.innerHTML=`<p class="note">Carga el calendario de la temporada para ver la planificación.</p>`;return;}
-  const cur=todayWeek();const groups=[];C.weeks.forEach(w=>{const g=groups[groups.length-1];if(g&&g.k===w.meso)g.w.push(w);else groups.push({k:w.meso,w:[w]});});
-  const res=n=>PLN.plan&&PLN.plan.sem[n]&&PLN.plan.sem[n].res;
-  box.innerHTML=`<div class="wkhead"><div><h2>Temporada 2026/27</h2><div class="muted" style="font-size:12.5px">${C.weeks.length} semanas · pulsa una semana para abrirla</div></div></div>
-    <div class="tmacro" aria-label="Macrociclo">${groups.map(g=>`<div class="tm m-${esc(stcNorm(g.k))}" style="flex:${g.w.length}" title="${esc(MESO_N[g.k]||g.k)}: ${g.w.length} semanas"><span>${esc(MESO_N[g.k]||g.k)}</span></div>`).join("")}</div>
-    ${groups.map(g=>{const meso=mesoOf(g.k);return `<section class="tmeso"><header><h3>${esc(MESO_N[g.k]||g.k)}</h3>${meso?`<p>${esc(meso.obj)}${meso.carga?` · <b>carga ${esc(meso.carga)}</b>`:""}${meso.fechas?` · <span class="muted">${esc(meso.fechas)}</span>`:""}</p>`:""}</header>
-      <div class="tweeks">${g.w.map(w=>{const days=trainDays(w);const L=days.map(d=>SEM.ses[d]?loadOf(SEM.ses[d].items).ua:0);const tot=L.reduce((a,b)=>a+b,0);
-        const aus=days.reduce((a,d)=>a+Object.keys(AUS.reg[d]||{}).length,0);const rest=/^J\d+$/.test(w.jor||"")&&stcRetirado(w.rival);
-        const fxw=typeof anaFixtures==="function"?anaFixtures().find(f=>f.n===w.n):null;const rr=fxw?anaRes(fxw):null;const r=rr?`${anaOut(rr)} ${rr.gf}-${rr.gc}`:res(w.n);
-        return `<button type="button" class="tw${w.n===cur?" cur":""}" data-tw="${w.n}"><span class="twn">S${w.n} <small>${esc(w.rango)}</small></span>
-          <span class="twr">${rest?`Descanso`:/^J\d+$/.test(w.jor||"")?`${stcCrest(w.rival)}${esc(w.jor)} · ${esc(w.rival.replace(/-.*$|\s*\((Casa|Fuera)\)\s*$/i,""))}`:esc(w.rival||MESO_N[w.meso]||"")}${(A=>A.length?` <small>· amistoso: ${A.map(a=>esc(a.rival)).join(", ")}</small>`:"")(wkAmistosos(w.n))}</span>
-          ${w.pri?`<span class="twp">${esc(w.pri)}</span>`:""}
-          <span class="twl">${days.length?`<span class="twbars">${L.map(v=>`<i style="height:${Math.min(100,v/6)}%" class="${v?"":"z"}"></i>`).join("")}</span>${tot?`${tot} UA`:"sin sesiones guardadas"}`:"sin entrenos"}${aus?` · ${aus} ausencias`:""}${r?` · ${esc(r)}`:""}</span></button>`;}).join("")}</div></section>`;}).join("")}`;}
-function ejApplySub(){const t=ejSub==="temporada";["#wk","#aus","#sess"].forEach(s=>{const e=$(s);if(e)e.hidden=t;});const em=document.querySelector("#viewEj .ejmain");if(em)em.hidden=t;
-  const tp=$("#temporada");if(tp){tp.hidden=!t;if(t)renderTemporada();}}
+// ---------------------------------------------------------------- temporada y modelo (se pintan en plan.js)
+function ejApplySub(){const t=ejSub==="temporada",m=ejSub==="modelo";["#wk","#aus","#sess"].forEach(s=>{const e=$(s);if(e)e.hidden=t||m;});const em=document.querySelector("#viewEj .ejmain");if(em)em.hidden=t||m;
+  const tp=$("#temporada");if(tp){tp.hidden=!t;if(t&&typeof renderTemporada==="function")renderTemporada();}
+  const mo=$("#modelo");if(mo){mo.hidden=!m;if(m&&typeof renderModelo==="function")renderModelo();}}
 
 // ---------------------------------------------------------------- eventos de la semana
 (()=>{const wk=$("#wk");if(wk){wk.addEventListener("change",e=>{const t=e.target;const n=wkSel??todayWeek();
@@ -210,7 +197,6 @@ function ejApplySub(){const t=ejSub==="temporada";["#wk","#aus","#sess"].forEach
       const nb=document.querySelector(`[data-au="${CSS.escape(b.dataset.au)}"]`);if(nb)nb.focus();return;}
     const o=e.target.closest("[data-au-out]");if(o){o.dataset.auOut.split("|").forEach(m=>unavailable.add(m));save();const n=wkSel??todayWeek();renderAus(n,PLN.cal.weeks.find(w=>w.n===n));}});
     au.addEventListener("change",e=>{if(e.target.id==="wkNotas"){const n=wkSel??todayWeek();(SEM.w[n]=SEM.w[n]||{}).notas=e.target.value.trim();saveSem();}});}
-  const tp=$("#temporada");if(tp)tp.addEventListener("click",e=>{const b=e.target.closest("[data-tw]");if(!b)return;wkSel=+b.dataset.tw;savePl();ejSub="semana";if(typeof hmSecbar==="function")hmSecbar();renderEj();window.scrollTo({top:0});});
   const ss=$("#sess");if(ss){ss.addEventListener("click",e=>{const b=e.target.closest("[data-ses-save]");if(!b)return;const sel=$("#sesDate");if(!sel||!sel.value)return;const [d,md]=sel.value.split("|");
     saveSesTo(d,md);renderEj();const t=$("#sToast");if(t){t.textContent=`Guardada en el ${entFmt(d)}`;setTimeout(()=>{t.textContent="";},2200);}});}
 })();
