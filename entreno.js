@@ -38,9 +38,9 @@ function loadTag(L,md){const o=LOAD_OBJ[md];if(!o||!L.n)return "";const c=L.ua<o
 const sesOf=d=>SEM.ses[d]||null;
 function sesDayHtml(d,ap,md){const xs=ap.items.map(id=>EJ&&EJ.items?EJ.items.find(x=>x.id===id):null).filter(Boolean);const L=loadOf(ap.items);
   return `<ol class="wkses">${xs.map(x=>`<li>${dibThumb(x.id)}<span><b>${esc(x.id)}</b> ${esc(x.nombre)}${x.total?` · ${x.total}'`:""}</span></li>`).join("")}</ol>
-    <div class="wkload">${L.min}' · ${loadTag(L,md)||`${L.ua} UA`}</div>
+    <div class="wkload">${L.min}' · ${loadTag(L,md)||`${L.ua} UA`}</div>${ap.notas?`<details class="wknotas"><summary>Equipos y notas</summary><p>${esc(ap.notas)}</p></details>`:""}
     <button type="button" class="btn" data-ses-open="${d}">Abrir en «Sesión»</button>`;}
-function saveSesTo(d,md){SEM.ses[d]={items:sess.items.slice(),md,t:Date.now()};saveSem();}
+function saveSesTo(d,md){const old=SEM.ses[d];SEM.ses[d]={items:sess.items.slice(),md,t:Date.now()};if(old&&old.notas)SEM.ses[d].notas=old.notas;saveSem();}
 
 // ---------------------------------------------------------------- ausencias
 const AU_COD=[["","Presente"],["F","Falta sin avisar"],["J","Justificada (avisó)"],["L","Lesión o enfermedad"],["A","Sin clasificar"]];

@@ -1850,7 +1850,7 @@ window.STC_reload=function(){
   const keepTab=tab,keepPhase=phase,keepSel=selPos;
   try{
     DATA=null;const had2=load();if(!DATA)DATA=EJEMPLO;ensureDerived(DATA);if(typeof jugReload==="function")jugReload();if(typeof entReload==="function")entReload();if(typeof anaReload==="function")anaReload();if(typeof psiReload==="function")psiReload();if(typeof fisReload==="function")fisReload();
-    loadPh();loadPl();loadEj();if(!EJ)EJ=EJ_EJEMPLO;if(typeof planReload==="function")planReload();if(typeof ejxReload==="function")ejxReload();loadPriv();loadAbp();
+    loadPh();loadPl();loadEj();if(!EJ)EJ=EJ_EJEMPLO;if(typeof planReload==="function")planReload();if(typeof finReload==="function")finReload();if(typeof ejxReload==="function")ejxReload();loadPriv();loadAbp();
     if(typeof loadRival==="function")loadRival();
     tab=keepTab;phase=keepPhase;selPos=keepSel;
     if(had2&&lineups[sys])render();else{lineups=lineups||{};if(lineups[sys])render();else propose();}
@@ -1866,6 +1866,8 @@ window.STC_reload=function(){
 <script src="entreno.js"></script>
 <link rel="stylesheet" href="analista.css">
 <script src="analista.js"></script>
+<link rel="stylesheet" href="finaliza.css">
+<script src="finaliza.js"></script>
 <link rel="stylesheet" href="ojeador.css">
 <script src="ojeador.js"></script>
 <link rel="stylesheet" href="psico.css">

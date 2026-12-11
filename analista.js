@@ -180,7 +180,7 @@ const ANA_NEG=new Set(["pmg","pps","pcp","salKo","errGol"]);
 function renderAnalista(){const box=$("#viewAnalista");if(!box)return;
   const head=anaMsg?`<div class="banner"><b>Aviso.</b><span>${esc(anaMsg)}</span></div>`:"";anaMsg="";
   if(!PLN.cal){box.innerHTML=head+`<div class="banner"><b>Falta el calendario.</b><span>Carga el Excel del calendario de la temporada para ver los partidos.</span></div>`;return;}
-  box.innerHTML=head+(anaSub==="liga"?anaLigaHtml():anaSub==="jugadores"?anaJugHtml():anaPartidosHtml());}
+  box.innerHTML=head+(anaSub==="final"&&typeof finHtml==="function"?finHtml():anaSub==="liga"?anaLigaHtml():anaSub==="jugadores"?anaJugHtml():anaPartidosHtml());}
 function anaPartidosHtml(){const fx=anaFixtures();const hoy=entIso(new Date());
   if(anaVid){const f=anaSel&&fx.find(x=>x.id===anaSel);if(f)return anaVidHtml(f);anaVid=false;}const jug=fx.filter(f=>anaRes(f));const R=jug.map(f=>anaRes(f));
   const g=R.filter(r=>r.gf>r.gc).length,e=R.filter(r=>r.gf===r.gc).length,p=R.filter(r=>r.gf<r.gc).length;const liga=jug.filter(f=>!f.amistoso).map(anaRes);
