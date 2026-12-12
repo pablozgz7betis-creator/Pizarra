@@ -1,8 +1,9 @@
 // ================================================================ PLANTILLA
-// Ficha de cada jugador: datos, atributos por bloques, roles, plan de desarrollo individual (PDI) y comparador.
+// Lista con las medias; al pulsar un jugador, su ventana (desglose, comparación, roles, incompatibilidades y datos).
+// Pestaña Desarrollo: los planes de desarrollo individual (PDI) de todos y el de cada uno.
 // Los datos viven en «pizarraJug.v1» (se sincroniza con el equipo). Solo motes y edad: ni nombres ni fechas de nacimiento.
 const LSJ="pizarraJug.v1";
-let JUG=null,plPending=null,plMsg="",plSel=null,plCmp="",plLine="all",plSort="orden",plEdit=false,plQ="";
+let JUG=null,plPending=null,plMsg="",plSel=null,plCmp="",plLine="all",plSort="orden",plEdit=false,plQ="",plView="lista",plTab="jug";
 
 // ---------------------------------------------------------------- esquema de atributos (si el Excel trae otros nombres, mandan los del Excel)
 const PL_LAB={
@@ -114,11 +115,6 @@ function plSetField(m,k,v){JUG.players[m][k]=v;plTouch();}
 function plSetRating(m,code,v){const p=DATA.players.find(x=>x.name===m);if(!p)return;p.ratings=p.ratings||{};if(v>0)p.ratings[code]=v;else delete p.ratings[code];
   if(DATA.derived)DATA.derived=DATA.derived.filter(c=>c!==code||!p.ratings[code]);save();JUG.edited=Date.now();saveJug();}
 
-// ---------------------------------------------------------------- tests físicos: los lleva el Preparador físico (tres tomas); aquí, la última
-function plTestsHtml(m,E){
-  if(typeof FIS_T==="undefined"||!FIS)return `<div class="plcard"><h3>Tests físicos <span class="muted">· última toma</span></h3><ul class="platt">${PL_TESTS.map(l=>{const v=plVal(m,"fi",l);return `<li><span>${esc(plLab("fi",l))}</span>${E?`<input type="number" class="plin" step="0.01" inputmode="decimal" value="${v??""}" data-at="fi:${l}" data-raw="1" aria-label="${esc(plLab("fi",l))}">`:`<b class="plv">${v==null?"–":String(v).replace(".",",")}</b>`}</li>`;}).join("")}</ul>`;
-  const li=FIS_T.map(T=>{const L=fisLast(m,T.k);if(!L)return "";return `<li><span>${esc(T.n)} <small class="muted">${esc(T.u)}</small></span><b class="plv">${fisF(L.v,T.dec)}${L.t!=="ini"?` <small class="muted">${FIS_TN[L.t]}</small>`:""}${L.t!=="ini"?fisChip(fisDelta(m,T.k,L.t),T):""}</b></li>`;}).join("");
-  return `<div class="plcard"><h3>Tests físicos <span class="muted">· última toma</span></h3><ul class="platt">${li||`<li><span class="muted">Sin tests todavía.</span></li>`}</ul><div class="arow"><button type="button" class="btn sm" data-gofis="${esc(m)}">${E?"Se apuntan en Preparador físico":"Ver las tres tomas"}</button></div>`;}
 // ---------------------------------------------------------------- exportar a Excel (copia para consultar o imprimir)
 function plExportXlsx(){
   if(!JUG)return;const wb=XLSX.utils.book_new();const ms=JUG.order.filter(m=>JUG.players[m]);
@@ -165,42 +161,58 @@ function plRow(m){const j=JUG.players[m];const p=DATA.players.find(x=>x.name===m
     <span class="plr-r">${nat.slice(0,4).map(c=>`<span class="rc${isDerived(c)?" est":""}" title="${esc(ROLE_NAME[c]||c)}${isDerived(c)?" · nota estimada":""}">${esc(c)}</span>`).join("")}${act?`<span class="pdib" title="Objetivos del PDI en marcha">PDI ${act}</span>`:""}${typeof psAvisos==="function"&&psAvisos(m).length?`<span class="psib" title="${esc(psAvisos(m).map(x=>x.t).join(" · "))}">💬 ${psAvisos(m).length}</span>`:""}</span></button>`;}
 function plNumIn(m,s,l){const v=plVal(m,s,l);return `<input type="number" class="plin" min="1" max="10" step="0.5" inputmode="decimal" value="${v??""}" data-at="${s}:${l}" aria-label="${esc(plLab(s,l))}">`;}
 function plBar(v){return `<span class="plbar"><span style="width:${v==null?0:v*10}%" class="${plTone(v)}"></span></span><b class="plv">${v==null?"–":plFmt(v)}</b>`;}
-function plFicha(m){const j=JUG.players[m];const p=DATA.players.find(x=>x.name===m);const gk=plIsGK(m);const M=plMeans(m);const E=plEdit;
-  const same=JUG.order.filter(x=>x!==m&&JUG.players[x]&&plIsGK(x)===gk);
+// ---------------------------------------------------------------- ventana del jugador: medias en pequeño, desglose, comparación, roles e incompatibilidades
+const PL_CHEV=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
+const plCmpOk=m=>plCmp&&plCmp!==m&&JUG.players[plCmp]&&plIsGK(plCmp)===plIsGK(m)?plCmp:"";
+const plActivos=m=>((JUG.players[m].pdi&&JUG.players[m].pdi.obj)||[]).filter(o=>o.estado==="Sin empezar"||o.estado==="En curso");
+function plMini(M,gk,who){return `<div class="plmini${who?" "+who:""}" role="list" aria-label="Medias">${(gk?[["POR",M.gk,"Portero"]]:[["T-T",M.tt,"Técnico-táctica"]]).concat([["FÍS",M.fi,"Física"],["MEN",M.me,"Mental"],["GLOB",M.glob,"Global"]]).map(([k,v,t])=>`<span role="listitem" class="${plTone(v)}${k==="GLOB"?" g":""}" title="${t}: ${plFmt(v)}"><b>${plFmt(v)}</b><em>${k}</em></span>`).join("")}</div>`;}
+function plWinBar(m,back,extra){const j=JUG.players[m];
+  return `<div class="plwinbar"><button type="button" class="plback" data-plact="back" aria-label="Volver a ${back}">${PL_CHEV}<span>${back}</span></button>
+    <div class="plwint"><h2>${esc(shortName(m))}</h2><p class="muted">${esc([j.pos,j.dem,j.dem2&&"también "+j.dem2].filter(Boolean).join(" · "))}</p></div>${extra||""}
+    <button type="button" class="btn${plEdit?" primary":""}" data-plact="edit" aria-pressed="${plEdit}">${plEdit?"Hecho":"Editar"}</button></div>`;}
+function plJugHtml(m){const j=JUG.players[m];const p=DATA.players.find(x=>x.name===m);const gk=plIsGK(m);const M=plMeans(m);const E=plEdit;
+  const same=JUG.order.filter(x=>x!==m&&JUG.players[x]&&plIsGK(x)===gk);const c=plCmpOk(m);const act=plActivos(m).length;
   const fld=(k,lab,type)=>E?`<label class="plf"><span>${lab}</span><input class="txtin" data-fd="${k}" type="${type||"text"}" value="${esc(j[k]??"")}"${type==="number"?' inputmode="decimal"':""}></label>`
     :`<div class="plf"><span>${lab}</span><b>${esc(j[k]??"")||"–"}</b></div>`;
-  let h=`<div class="plhead"><div><h2>${esc(shortName(m))}</h2><p class="muted">${esc([j.pos,j.dem,j.dem2&&"también "+j.dem2].filter(Boolean).join(" · "))}</p></div>
-    <button type="button" class="btn${E?" primary":""}" data-plact="edit" aria-pressed="${E}">${E?"Hecho":"Editar"}</button></div>
-    <div class="plmeans">${(gk?[["Portero",M.gk]]:[["Técnico-táctica",M.tt]]).concat([["Física",M.fi],["Mental",M.me],["Global",M.glob]]).map(([k,v])=>`<div class="stat ${plTone(v)}"><div class="v">${plFmt(v)}</div><div class="k">${k}</div></div>`).join("")}</div>
-    <div class="plgrid2"><div class="plcard"><h3>Datos</h3><div class="plfs">${fld("edad","Edad","number")}${fld("alt","Altura (cm)","number")}${fld("peso","Peso (kg)","number")}${fld("pie","Pierna")}${fld("dem","Demarcación")}${fld("dem2","2ª demarcación")}${fld("pos","Posición específica")}${fld("club","Años en el club","number")}${fld("niv","Nivel anterior")}</div>
-      ${E?`<label class="plf wide"><span>Observaciones</span><textarea class="txtin" data-fd="obs" rows="2">${esc(j.obs||"")}</textarea></label>`:j.obs?`<p class="plobs">${esc(j.obs)}</p>`:""}</div>
-    <div class="plcard"><h3>Diamante <span class="muted">· escala 1-10</span></h3>
-      <label class="plcmp">Comparar con <select data-plact="cmp"><option value="">Nadie</option>${same.map(x=>`<option value="${esc(x)}"${plCmp===x?" selected":""}>${esc(shortName(x))}</option>`).join("")}</select></label>
-      ${plRadar(m,plCmp&&same.includes(plCmp)?plCmp:"")}
-      ${plCmp&&same.includes(plCmp)?`<div class="pllegend"><span class="a">${esc(shortName(m))}</span><span class="b">${esc(shortName(plCmp))}</span></div><table class="pldiff"><tbody>${plAreas(m,gk).map(([n,v],i)=>{const w=plAreas(plCmp,gk)[i][1];const d=v!=null&&w!=null?Math.round((v-w)*10)/10:null;
-        return `<tr><th>${esc(n)}</th><td>${plFmt(v)}</td><td>${plFmt(w)}</td><td class="${d>0?"up":d<0?"dn":""}">${d==null?"":(d>0?"+":"")+plFmt(d)}</td></tr>`;}).join("")}</tbody></table>`:""}</div></div>`;
-  // bloques de atributos
-  h+=`<div class="plblocks">${PL_BLOCKS.filter(b=>!b.gk||gk).map(b=>{const vs=b.c.map(l=>plVal(m,b.s,l));
-    return `<div class="plcard"><h3>${b.t} <span class="muted">· media ${plFmt(plAvg(vs))}</span></h3><ul class="platt">${b.c.map(l=>`<li><span>${esc(plLab(b.s,l))}</span>${E?plNumIn(m,b.s,l):plBar(plVal(m,b.s,l))}</li>`).join("")}</ul></div>`;}).join("")}
-    ${plTestsHtml(m,E)}
-      ${j.rend?`<p class="plobs"><b>Partido vs entreno:</b> ${esc(j.rend)}</p>`:""}</div></div>`;
+  let h=plWinBar(m,"Plantilla",plMini(M,gk));
+  // comparación: arriba, porque cambia el gráfico y cada atributo
+  h+=`<div class="plcmpbar"><label class="plcmp">Comparar con <select data-plact="cmp"><option value="">Nadie</option>${same.map(x=>`<option value="${esc(x)}"${c===x?" selected":""}>${esc(shortName(x))}</option>`).join("")}</select></label>
+    ${c?`<div class="pllegend"><span class="a">${esc(shortName(m))}</span><span class="b">${esc(shortName(c))}</span></div>${plMini(plMeans(c),gk,"b")}`:""}</div>`;
+  const att=(b,l)=>{const va=plVal(m,b.s,l);const lab=esc(plLab(b.s,l));
+    if(E)return `<li${c?` class="cmped"`:""}><span>${lab}</span>${plNumIn(m,b.s,l)}${c?`<b class="plv b">${plFmt(plVal(c,b.s,l))}</b>`:""}</li>`;
+    if(!c)return `<li><span>${lab}</span>${plBar(va)}</li>`;
+    const vb=plVal(c,b.s,l);const d=va!=null&&vb!=null?Math.round((va-vb)*10)/10:null;
+    return `<li class="cmp"><span>${lab}</span><span class="plbar2" aria-hidden="true"><span class="a" style="width:${va==null?0:va*10}%"></span><span class="b" style="width:${vb==null?0:vb*10}%"></span></span><b class="plv">${plFmt(va)}</b><b class="plv b">${plFmt(vb)}</b><em class="pld ${d>0?"up":d<0?"dn":""}">${d==null||d===0?"=":(d>0?"+":"−")+plFmt(Math.abs(d))}</em></li>`;};
+  h+=`<div class="plwgrid"><div class="plcard plradarc"><h3>Diamante <span class="muted">· escala 1-10</span></h3>${plRadar(m,c)}
+      ${c?`<table class="pldiff"><tbody>${plAreas(m,gk).map(([n,v],i)=>{const w=plAreas(c,gk)[i][1];const d=v!=null&&w!=null?Math.round((v-w)*10)/10:null;
+        return `<tr><th>${esc(n)}</th><td>${plFmt(v)}</td><td class="b">${plFmt(w)}</td><td class="${d>0?"up":d<0?"dn":""}">${d==null?"":(d>0?"+":"")+plFmt(d)}</td></tr>`;}).join("")}</tbody></table>`:""}</div>
+    ${PL_BLOCKS.filter(b=>!b.gk||gk).map(b=>{const ma=plAvg(b.c.map(l=>plVal(m,b.s,l))),mb=c?plAvg(b.c.map(l=>plVal(c,b.s,l))):null;
+      return `<div class="plcard"><h3>${b.t} <span class="muted">· media ${plFmt(ma)}${c?` <span class="vb">· ${plFmt(mb)}</span>`:""}</span></h3><ul class="platt">${b.c.map(l=>att(b,l)).join("")}</ul></div>`;}).join("")}</div>`;
   // roles
-  if(p){const codes=ROLES_BASE.map(r=>r[0]).filter(c=>(c==="POR-L")===gk);
-    h+=`<div class="plcard"><h3>Roles <span class="muted">· nota 1-3 y encaje 1-10 calculado con los atributos</span></h3><div class="plroles">${codes.map(c=>{const r=rating(p,c),ix=idx(p,c);
-      return `<div class="plrole ${rCls(r)}"><span class="rn" title="${esc(DEF[c]||"")}">${esc(ROLE_NAME[c]||c)}${isDerived(c)?" <small>(estimada)</small>":""}</span>${E?`<select data-rl="${c}" aria-label="Nota en ${esc(ROLE_NAME[c]||c)}"><option value="0"${!r?" selected":""}>–</option>${[1,2,3].map(v=>`<option value="${v}"${r===v?" selected":""}>${v}</option>`).join("")}</select>`:`<b>${r||"–"}</b>`}<span class="ri">${ix!=null?plFmt(ix):""}</span></div>`;}).join("")}</div>
+  if(p){const codes=ROLES_BASE.map(r=>r[0]).filter(cd=>(cd==="POR-L")===gk);
+    h+=`<div class="plcard"><h3>Roles <span class="muted">· nota 1-3 y encaje 1-10 calculado con los atributos</span></h3><div class="plroles">${codes.map(cd=>{const r=rating(p,cd),ix=idx(p,cd);
+      return `<div class="plrole ${rCls(r)}"><span class="rn" title="${esc(DEF[cd]||"")}">${esc(ROLE_NAME[cd]||cd)}${isDerived(cd)?" <small>(estimada)</small>":""}</span>${E?`<select data-rl="${cd}" aria-label="Nota en ${esc(ROLE_NAME[cd]||cd)}"><option value="0"${!r?" selected":""}>–</option>${[1,2,3].map(v=>`<option value="${v}"${r===v?" selected":""}>${v}</option>`).join("")}</select>`:`<b>${r||"–"}</b>`}<span class="ri">${ix!=null?plFmt(ix):""}</span></div>`;}).join("")}</div>
       ${p.note?`<p class="plobs"><b>Notas:</b> ${esc(p.note)}</p>`:""}</div>`;}
-  // incompatibilidades con otros jugadores (las usa la Jornada)
+  // incompatibilidades (las usa la Jornada)
   if(p){const inc=(DATA.incompat||[]).map((x,i)=>({...x,i})).filter(x=>x.a===m||x.b===m);const others=JUG.order.filter(x=>x!==m&&DATA.players.some(q=>q.name===x));
     h+=`<div class="plcard"><h3>Incompatibilidades <span class="muted">· parejas que no funcionan juntas</span></h3>
       ${inc.length?`<ul class="plinc">${inc.map(x=>`<li><b>${esc(shortName(x.a===m?x.b:x.a))}</b> <span class="tag">${esc(x.ctx)}</span> <span>${esc(x.motivo)}</span>${E?`<button type="button" class="btn" data-plact="delinc" data-ii="${x.i}">Quitar</button>`:""}</li>`).join("")}</ul>`:`<p class="muted">Ninguna.</p>`}
       ${E?`<div class="plfs plincadd"><label class="plf"><span>Con</span><select data-ni="b">${others.map(x=>`<option value="${esc(x)}">${esc(shortName(x))}</option>`).join("")}</select></label>
-        <label class="plf"><span>Cuándo</span><select data-ni="ctx">${PL_CTX.map(c=>`<option>${c}</option>`).join("")}</select></label>
+        <label class="plf"><span>Cuándo</span><select data-ni="ctx">${PL_CTX.map(cx=>`<option>${cx}</option>`).join("")}</select></label>
         <label class="plf wide"><span>Motivo</span><input class="txtin" data-ni="motivo" placeholder="Por qué no funcionan juntos"></label>
         <button type="button" class="btn" data-plact="addinc">Añadir incompatibilidad</button></div>`:""}</div>`;}
-  // plan de desarrollo individual
-  const d=j.pdi||{deb:{},obj:[]};const act=d.obj.filter(o=>o.estado==="Sin empezar"||o.estado==="En curso").length;
-  h+=`<div class="plcard pdi"><h3>Plan de desarrollo individual</h3>
-    <div class="pldeb">${[["tec","Técnica"],["tac","Táctica"],["fis","Física"],["men","Mental"]].map(([k,t])=>E?`<label class="plf wide"><span>Debilidad ${t.toLowerCase()}</span><textarea class="txtin" rows="2" data-deb="${k}">${esc(d.deb[k]||"")}</textarea></label>`:d.deb[k]?`<div class="plf wide"><span>Debilidad ${t.toLowerCase()}</span><p>${esc(d.deb[k])}</p></div>`:"").join("")||`<p class="muted">Sin debilidades apuntadas.</p>`}</div>
+  // datos personales y enlace a su plan de desarrollo
+  h+=`<div class="plcard"><h3>Datos</h3><div class="plfs">${fld("edad","Edad","number")}${fld("alt","Altura (cm)","number")}${fld("peso","Peso (kg)","number")}${fld("pie","Pierna")}${fld("dem","Demarcación")}${fld("dem2","2ª demarcación")}${fld("pos","Posición específica")}${fld("club","Años en el club","number")}${fld("niv","Nivel anterior")}</div>
+    ${E?`<label class="plf wide"><span>Observaciones</span><textarea class="txtin" data-fd="obs" rows="2">${esc(j.obs||"")}</textarea></label>`:j.obs?`<p class="plobs">${esc(j.obs)}</p>`:""}
+    ${j.rend?`<p class="plobs"><b>Partido vs entreno:</b> ${esc(j.rend)}</p>`:""}
+    <div><button type="button" class="btn" data-plact="gopdi">Plan de desarrollo${act?` · ${act} en marcha`:""} ›</button></div></div>`;
+  return h;}
+
+// ---------------------------------------------------------------- plan de desarrollo individual (pestaña Desarrollo)
+function plPdiBlock(m){const j=JUG.players[m];const E=plEdit;const d=j.pdi||{deb:{},obj:[]};const act=d.obj.filter(o=>o.estado==="Sin empezar"||o.estado==="En curso").length;
+  return `<div class="plcard pdi"><h3>Debilidades</h3>
+    <div class="pldeb">${[["tec","Técnica"],["tac","Táctica"],["fis","Física"],["men","Mental"]].map(([k,t])=>E?`<label class="plf wide"><span>Debilidad ${t.toLowerCase()}</span><textarea class="txtin" rows="2" data-deb="${k}">${esc(d.deb[k]||"")}</textarea></label>`:d.deb[k]?`<div class="plf wide"><span>Debilidad ${t.toLowerCase()}</span><p>${esc(d.deb[k])}</p></div>`:"").join("")||`<p class="muted">Sin debilidades apuntadas.</p>`}</div></div>
+  <div class="plcard pdi"><h3>Objetivos</h3>
     ${act>2?`<p class="plwarn">Tiene ${act} objetivos en marcha. Con más de 2 por mesociclo no mejora ninguno: aparca los menos importantes.</p>`:""}
     <div class="plobjs">${d.obj.map((o,i)=>E?`<div class="plobj ed" data-oi="${i}">
         <div class="plfs"><label class="plf"><span>Área</span><select data-ob="area"><option value=""></option>${PL_AREA_PDI.map(a=>`<option${o.area===a?" selected":""}>${a}</option>`).join("")}</select></label>
@@ -212,34 +224,57 @@ function plFicha(m){const j=JUG.players[m];const p=DATA.players.find(x=>x.name==
         <button type="button" class="btn" data-plact="delobj" data-oi="${i}">Quitar objetivo</button></div>`
       :`<div class="plobj"><div class="plobj-h"><span class="tag">${esc(o.area||"Objetivo")}</span><span class="est e${PL_ESTADOS.indexOf(o.estado)}">${esc(o.estado)}</span>${o.rev?`<span class="muted">revisión ${esc(new Date(o.rev+"T12:00:00").toLocaleDateString("es-ES",{day:"numeric",month:"short"}))}</span>`:""}${o.resp?`<span class="muted">· ${esc(o.resp)}</span>`:""}</div>
         <p>${esc(o.plan||"")}</p>${o.ind?`<p class="muted"><b>Indicador:</b> ${esc(o.ind)}</p>`:""}</div>`).join("")||`<p class="muted">Sin objetivos.</p>`}</div>
-    ${E?`<button type="button" class="btn" data-plact="addobj">Añadir objetivo</button>`:""}</div>`;
-  return h;}
+    ${E?`<button type="button" class="btn" data-plact="addobj">Añadir objetivo</button>`:`<p class="muted" style="margin:0;font-size:12.5px">Para añadir o cambiar objetivos, pulsa Editar.</p>`}</div>`;}
+function plPdiWin(m){return plWinBar(m,"Desarrollo",`<button type="button" class="btn" data-plact="goattr">Ver atributos</button>`)+plPdiBlock(m);}
+function plPdiOverview(){const ms=JUG.order.filter(m=>JUG.players[m]&&DATA.players.some(p=>p.name===m));const hoy=entIso(new Date());
+  const objs=[];ms.forEach(m=>((JUG.players[m].pdi&&JUG.players[m].pdi.obj)||[]).forEach(o=>{if(o.estado==="Sin empezar"||o.estado==="En curso")objs.push({m,o});}));
+  objs.sort((a,b)=>(a.o.rev||"9999")<(b.o.rev||"9999")?-1:(a.o.rev||"9999")>(b.o.rev||"9999")?1:0);
+  const venc=objs.filter(x=>x.o.rev&&x.o.rev<hoy).length;const sinPlan=ms.filter(m=>{const d=JUG.players[m].pdi;return !d||(!Object.values(d.deb||{}).some(Boolean)&&!(d.obj||[]).length);}).length;
+  const fd=d=>new Date(d+"T12:00:00").toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"});
+  return `<div class="adh pdih"><div><h2>Planes de desarrollo</h2><p class="muted">${objs.length} objetivo${objs.length===1?"":"s"} en marcha${venc?` · <b class="plvenc">${venc} con la revisión pasada</b>`:""}${sinPlan?` · ${sinPlan} jugador${sinPlan===1?"":"es"} sin plan`:""}</p></div></div>
+    <h3 class="pdisub">Próximas revisiones</h3>
+    ${objs.length?`<div class="avg"><table class="avt pdirev"><thead><tr><th scope="col">Revisión</th><th scope="col" class="avn">Jugador</th><th scope="col">Área</th><th scope="col">Objetivo</th><th scope="col">Quién</th><th scope="col">Estado</th></tr></thead><tbody>
+      ${objs.map(({m,o})=>`<tr><td class="${o.rev&&o.rev<hoy?"plvenc":""}">${o.rev?esc(fd(o.rev))+(o.rev<hoy?" · pasada":""):`<span class="muted">sin fecha</span>`}</td><th scope="row" class="avn"><button type="button" class="linkbtn" data-pdipl="${esc(m)}">${esc(shortName(m))}</button></th><td>${o.area?`<span class="tag">${esc(o.area)}</span>`:""}</td><td class="pdiplan">${esc(o.plan||"")}</td><td>${esc(o.resp||"")}</td><td><span class="est e${PL_ESTADOS.indexOf(o.estado)}">${esc(o.estado)}</span></td></tr>`).join("")}</tbody></table></div>`:`<p class="muted">Ningún objetivo en marcha.</p>`}
+    <h3 class="pdisub">Jugadores</h3>
+    <div class="pdigrid">${ms.map(m=>{const j=JUG.players[m];const d=j.pdi||{deb:{},obj:[]};const a=plActivos(m).length;const debs=[["tec","Téc"],["tac","Tác"],["fis","Fís"],["men","Men"]].filter(([k])=>d.deb&&d.deb[k]);
+      return `<button type="button" class="pdip" data-pdipl="${esc(m)}"><span class="pdip-n"><b>${esc(shortName(m))}</b><small>${esc(j.pos||j.dem||"")}</small></span>
+        <span class="pdip-s">${a?`<span class="pdib">${a} en marcha</span>`:`<span class="muted">sin objetivos</span>`}${a>2?`<span class="plvenc">demasiados</span>`:""}</span>
+        <span class="pdip-d">${debs.length?debs.map(([,t])=>`<span class="rc">${t}</span>`).join(""):`<span class="muted">sin debilidades</span>`}</span></button>`;}).join("")}</div>`;}
+
 function renderPlantilla(){const box=$("#viewPlantilla");if(!box)return;
   if(!JUG||!DATA||DATA.source!=="excel"){box.innerHTML=`<div class="banner"><b>Todavía no hay plantilla.</b><span>Carga el Excel de plantilla (Jugadores_Plantilla) para importar a los jugadores con sus atributos, roles y debilidades. A partir de ahí se edita aquí.</span><label class="btn primary" for="fileIn">Cargar el Excel de plantilla</label></div>`;return;}
+  const top=`${plPending?`<div class="banner"><b>Has cargado un Excel de plantilla.</b><span>La plantilla ya se edita en la app: si sigues, los atributos, roles y debilidades de la app se sustituyen por los del Excel y se borran las alineaciones guardadas.</span><button type="button" class="btn primary" data-plact="pendok">Sustituir con el Excel</button><button type="button" class="btn" data-plact="pendno">Dejar la app como está</button></div>`:""}
+    ${plMsg?`<div class="banner"><b>Aviso.</b><span>${esc(plMsg)}</span></div>`:""}`;
+  if(plSel&&!JUG.players[plSel]){plSel=null;plView="lista";}
+  if(plView==="jugador"&&plSel){box.innerHTML=top+`<section class="card plficha plwin" id="plFicha">${plTab==="pdi"?plPdiWin(plSel):plJugHtml(plSel)}</section>`;return;}
+  if(plTab==="pdi"){box.innerHTML=top+`<section class="card pdiov">${plPdiOverview()}</section>`;return;}
   let ms=JUG.order.filter(m=>JUG.players[m]&&DATA.players.some(p=>p.name===m));
   const M={};ms.forEach(m=>M[m]=plMeans(m));
   if(plLine!=="all")ms=ms.filter(m=>PL_LINE(JUG.players[m].dem)===plLine);
   if(plQ){const q=stcNorm(plQ);ms=ms.filter(m=>stcNorm(m).includes(q));}
   const by={orden:null,glob:m=>-(M[m].glob??0),tt:m=>-(M[m].gk??M[m].tt??0),fi:m=>-(M[m].fi??0),me:m=>-(M[m].me??0),edad:m=>JUG.players[m].edad??99,alt:m=>-(JUG.players[m].alt??0)}[plSort];
   if(by)ms=[...ms].sort((a,b)=>by(a)-by(b));
-  if(!plSel||!JUG.players[plSel])plSel=ms[0]||JUG.order[0];
   const nOut=typeof unavailable!=="undefined"?JUG.order.filter(m=>unavailable.has(m)).length:0;
-  box.innerHTML=`${plPending?`<div class="banner"><b>Has cargado un Excel de plantilla.</b><span>La plantilla ya se edita en la app: si sigues, los atributos, roles y debilidades de la app se sustituyen por los del Excel y se borran las alineaciones guardadas.</span><button type="button" class="btn primary" data-plact="pendok">Sustituir con el Excel</button><button type="button" class="btn" data-plact="pendno">Dejar la app como está</button></div>`:""}
-    ${plMsg?`<div class="banner"><b>Aviso.</b><span>${esc(plMsg)}</span></div>`:""}
-    <div class="pltool card"><div class="seg" role="group" aria-label="Línea">${PL_LINES.map(([k,t])=>`<button type="button" data-pline="${k}" aria-pressed="${plLine===k}">${t}</button>`).join("")}</div>
+  box.innerHTML=top+`<div class="pltool card"><div class="seg" role="group" aria-label="Línea">${PL_LINES.map(([k,t])=>`<button type="button" data-pline="${k}" aria-pressed="${plLine===k}">${t}</button>`).join("")}</div>
       <input class="txtin plq" type="search" placeholder="Buscar jugador" value="${esc(plQ)}" aria-label="Buscar jugador" data-plact="q">
       <label class="lbl">Ordenar <select data-plact="sort">${[["orden","Como en el Excel"],["glob","Media global"],["tt","Técnico-táctica"],["fi","Física"],["me","Mental"],["edad","Edad"],["alt","Altura"]].map(([k,t])=>`<option value="${k}"${plSort===k?" selected":""}>${t}</option>`).join("")}</select></label>
       <span class="muted plcount">${JUG.order.length} jugadores${nOut?` · ${nOut} no disponible${nOut>1?"s":""}`:""}</span>
       <button type="button" class="btn" data-plact="xlsx">Exportar a Excel</button></div>
-    <div class="plmain"><section class="card pllist" aria-label="Jugadores"><div class="plr hdr" aria-hidden="true"><span class="plr-n">Jugador</span><span class="plr-dem">Dem.</span><span class="plr-m"><i>T-T</i><i>FÍS</i><i>MEN</i><i>GLOB</i></span><span class="plr-r">Roles naturales</span></div>${ms.map(plRow).join("")||`<p class="muted" style="padding:12px">Nadie con ese filtro.</p>`}</section>
-      <section class="card plficha" id="plFicha" aria-live="polite">${plSel?plFicha(plSel):""}</section></div>`;
+    <section class="card pllist" aria-label="Jugadores"><div class="plr hdr" aria-hidden="true"><span class="plr-n">Jugador</span><span class="plr-dem">Dem.</span><span class="plr-m"><i>T-T</i><i>FÍS</i><i>MEN</i><i>GLOB</i></span><span class="plr-r">Roles naturales</span></div>${ms.map(plRow).join("")||`<p class="muted" style="padding:12px">Nadie con ese filtro.</p>`}</section>`;
 }
+function plGo(view,tabk,m){if(m)plSel=m;plView=view;if(tabk)plTab=tabk;if(typeof hmSecbar==="function")hmSecbar();renderPlantilla();
+  if(view==="lista"&&plSel){const r=document.querySelector(`#viewPlantilla [data-pl="${CSS.escape(plSel)}"]`);if(r){r.scrollIntoView({block:"center"});r.focus({preventScroll:true});return;}}
+  window.scrollTo({top:0});}
 // ---------------------------------------------------------------- eventos
 (()=>{const box=$("#viewPlantilla");if(!box)return;
   box.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
-    if(b.dataset.pl){plSel=b.dataset.pl;if(plCmp===plSel)plCmp="";renderPlantilla();if(window.matchMedia("(max-width:980px)").matches){const f=$("#plFicha");if(f)f.scrollIntoView({behavior:"smooth",block:"start"});}return;}
+    if(b.dataset.pl){if(plCmp===b.dataset.pl)plCmp="";plGo("jugador","jug",b.dataset.pl);return;}
+    if(b.dataset.pdipl){plGo("jugador",null,b.dataset.pdipl);return;}
     if(b.dataset.pline){plLine=b.dataset.pline;renderPlantilla();return;}
     const a=b.dataset.plact;if(!a)return;
+    if(a==="back"){plEdit=false;plGo("lista");return;}
+    if(a==="gopdi"){plGo("jugador","pdi");return;}
+    if(a==="goattr"){plGo("jugador","jug");return;}
     if(a==="edit"){plEdit=!plEdit;renderPlantilla();return;}
     if(a==="addobj"){const d=JUG.players[plSel].pdi=JUG.players[plSel].pdi||{deb:{},obj:[]};d.obj.push({id:"o"+Date.now().toString(36),area:"",plan:"",ind:"",resp:"",rev:"",estado:"Sin empezar"});plTouch();renderPlantilla();return;}
     if(a==="delinc"){DATA.incompat.splice(+b.dataset.ii,1);save();JUG.edited=Date.now();saveJug();renderPlantilla();return;}

@@ -1562,7 +1562,7 @@ function renderWeek(){
 }
 
 const TABS=[["home","#tabHome","#viewHome"],["plantilla","#tabPlantilla","#viewPlantilla"],["analista","#tabAnalista","#viewAnalista"],["psico","#tabPsico","#viewPsico"],["fisico","#tabFisico","#viewFisico"],["once","#tabOnce","#viewOnce"],["abp","#tabAbp","#viewAbp"],["abpd","#tabAbp","#viewAbp"],["ej","#tabEj","#viewEj"],["rival","#tabRival","#viewRival"]];
-function setTab(t){tab=TABS.some(x=>x[0]===t)?t:"once";const cur=TABS.find(x=>x[0]===tab);
+function setTab(t){const prevTab=tab;tab=TABS.some(x=>x[0]===t)?t:"once";const cur=TABS.find(x=>x[0]===tab);if(tab==="plantilla"&&prevTab!=="plantilla"&&typeof plView!=="undefined"){plView="lista";plEdit=false;}
   [...new Set(TABS.map(x=>x[1]))].forEach(b=>$(b).setAttribute("aria-selected",TABS.some(([k,bb])=>bb===b&&k===tab)));
   ["#viewHome","#viewPlantilla","#viewAnalista","#viewPsico","#viewFisico","#viewOnce","#viewEj","#viewAbp","#viewRival"].forEach(v=>{$(v).hidden=v!==cur[2];});
   if(tab==="abp"||tab==="abpd"){const m=tab==="abpd"?"def":"of";if(abp.mode!==m){abp.mode=m;abp.sel=null;}}
