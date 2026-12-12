@@ -182,12 +182,12 @@ function plJugHtml(m){const j=JUG.players[m];const p=DATA.players.find(x=>x.name
     if(E)return `<li${c?` class="cmped"`:""}><span>${lab}</span>${plNumIn(m,b.s,l)}${c?`<b class="plv b">${plFmt(plVal(c,b.s,l))}</b>`:""}</li>`;
     if(!c)return `<li><span>${lab}</span>${plBar(va)}</li>`;
     const vb=plVal(c,b.s,l);const d=va!=null&&vb!=null?Math.round((va-vb)*10)/10:null;
-    return `<li class="cmp"><span>${lab}</span><span class="plbar2" aria-hidden="true"><span class="a" style="width:${va==null?0:va*10}%"></span><span class="b" style="width:${vb==null?0:vb*10}%"></span></span><b class="plv">${plFmt(va)}</b><b class="plv b">${plFmt(vb)}</b><em class="pld ${d>0?"up":d<0?"dn":""}">${d==null||d===0?"=":(d>0?"+":"−")+plFmt(Math.abs(d))}</em></li>`;};
+    return `<li class="cmp"><span>${lab}</span><span class="plbar2" aria-hidden="true"><span class="a" style="width:${va==null?0:va*10}%"></span><span class="b" style="width:${vb==null?0:vb*10}%"></span></span><b class="plv a">${plFmt(va)}</b><b class="plv b">${plFmt(vb)}</b><em class="pld ${d>0?"up":d<0?"dn":""}">${d==null||d===0?"=":(d>0?"+":"−")+plFmt(Math.abs(d))}</em></li>`;};
   h+=`<div class="plwgrid"><div class="plcard plradarc"><h3>Diamante <span class="muted">· escala 1-10</span></h3>${plRadar(m,c)}
       ${c?`<table class="pldiff"><tbody>${plAreas(m,gk).map(([n,v],i)=>{const w=plAreas(c,gk)[i][1];const d=v!=null&&w!=null?Math.round((v-w)*10)/10:null;
-        return `<tr><th>${esc(n)}</th><td>${plFmt(v)}</td><td class="b">${plFmt(w)}</td><td class="${d>0?"up":d<0?"dn":""}">${d==null?"":(d>0?"+":"")+plFmt(d)}</td></tr>`;}).join("")}</tbody></table>`:""}</div>
+        return `<tr><th>${esc(n)}</th><td class="a">${plFmt(v)}</td><td class="b">${plFmt(w)}</td><td class="${d>0?"up":d<0?"dn":""}">${d==null?"":(d>0?"+":"")+plFmt(d)}</td></tr>`;}).join("")}</tbody></table>`:""}</div>
     ${PL_BLOCKS.filter(b=>!b.gk||gk).map(b=>{const ma=plAvg(b.c.map(l=>plVal(m,b.s,l))),mb=c?plAvg(b.c.map(l=>plVal(c,b.s,l))):null;
-      return `<div class="plcard"><h3>${b.t} <span class="muted">· media ${plFmt(ma)}${c?` <span class="vb">· ${plFmt(mb)}</span>`:""}</span></h3><ul class="platt">${b.c.map(l=>att(b,l)).join("")}</ul></div>`;}).join("")}</div>`;
+      return `<div class="plcard"><h3>${b.t} <span class="muted">· media ${c?`<span class="va">${plFmt(ma)}</span> <span class="vb">· ${plFmt(mb)}</span>`:plFmt(ma)}</span></h3><ul class="platt">${b.c.map(l=>att(b,l)).join("")}</ul></div>`;}).join("")}</div>`;
   // roles
   if(p){const codes=ROLES_BASE.map(r=>r[0]).filter(cd=>(cd==="POR-L")===gk);
     h+=`<div class="plcard"><h3>Roles <span class="muted">· nota 1-3 y encaje 1-10 calculado con los atributos</span></h3><div class="plroles">${codes.map(cd=>{const r=rating(p,cd),ix=idx(p,cd);
