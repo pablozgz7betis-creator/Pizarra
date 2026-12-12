@@ -120,7 +120,7 @@ function iaPaint(){let m=$("#iaModal");if(!m){m=document.createElement("div");m.
     <p class="muted iasum">${esc(iaSummary())}</p>
     <div class="dibacts">${hasKey?`<button type="button" class="btn primary" data-ia="ask"${S.busy?" disabled":""}>${S.busy?"Pensando… (puede tardar un minuto)":"Proponer con Claude"}</button>`:""}<button type="button" class="btn${hasKey?"":" primary"}" data-ia="copy">Copiar la petición</button><span class="toast" id="iaToast"></span></div>
     ${hasKey?"":`<p class="muted iahelp">Sin clave de la API: copia la petición, pégala en Claude (en el proyecto del equipo) y pega aquí abajo lo que te conteste. Con la clave (abajo, en «Configurar») lo hace la app sola.</p>`}
-    <details class="iapaste"${!hasKey||S.raw?" open":""}><summary>Pegar la respuesta de Claude</summary><textarea class="txtin" data-iaf="raw" rows="4" placeholder="Pega aquí el bloque que empieza por [">${esc(S.raw)}</textarea><div><button type="button" class="btn" data-ia="read">Leer la propuesta</button></div></details>
+    <details class="iapaste"${!hasKey||S.raw?" open":""}><summary>Pegar la respuesta de Claude</summary><textarea class="txtin tapaste" data-iaf="raw" rows="4" placeholder="Pega aquí el bloque que empieza por [">${esc(S.raw)}</textarea><div><button type="button" class="btn" data-ia="read">Leer la propuesta</button></div></details>
     ${S.err?`<div class="banner"><b>No ha salido.</b><span>${esc(S.err)}</span></div>`:""}
     ${S.out.length?`<div class="iaout">${S.out.map((x,i)=>iaCard(x,i)).join("")}</div>`:""}
     <details class="iacfg"${hasKey?"":""}><summary>Configurar la conexión con Claude${hasKey?" · conectada":""}</summary>

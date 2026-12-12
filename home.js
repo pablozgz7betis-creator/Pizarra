@@ -232,6 +232,18 @@ $("#fileIn").addEventListener("change",e=>{const fs=[...(e.target.files||[])];if
 function afterTab(){document.body.dataset.tab=tab;if(tab!=="home"){homeMsg="";hmFiles="";hmExpMsg="";}const mm=$("#abpMode");if(mm)[...mm.children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===tab));hmSecbar();}
 // iconos y color de cada pestaña
 Object.entries(HM_TABIC).forEach(([id,ic])=>{const b=document.getElementById(id);if(!b)return;b.insertAdjacentHTML("afterbegin",HM_SVG(ic,"ti"));b.style.setProperty("--sc",HM_TABCOL[id]);});
+// cuadros de texto que crecen solos donde el navegador no sabe hacerlo con CSS (field-sizing)
+(function(){if(window.CSS&&CSS.supports&&CSS.supports("field-sizing","content"))return;
+  const fit=t=>{if(!t.isConnected||!t.getClientRects().length)return;t.style.height="auto";const cs=getComputedStyle(t);
+    let h=t.scrollHeight+parseFloat(cs.borderTopWidth)+parseFloat(cs.borderBottomWidth);const mx=parseFloat(cs.maxHeight);
+    if(mx&&h>mx){h=mx;t.style.overflowY="auto";}else t.style.overflowY="";t.style.height=h+"px";};
+  let q=0;const all=()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;document.querySelectorAll("textarea").forEach(fit);});};
+  document.addEventListener("input",e=>{if(e.target.tagName==="TEXTAREA")fit(e.target);},true);
+  document.addEventListener("focusin",e=>{if(e.target.tagName==="TEXTAREA")fit(e.target);},true);
+  document.addEventListener("toggle",all,true);
+  new MutationObserver(all).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","open"]});
+  let w=innerWidth;addEventListener("resize",()=>{if(innerWidth!==w){w=innerWidth;document.querySelectorAll("textarea").forEach(t=>t.style.height="");all();}});
+  all();})();
 hmPaintCrests();
 afterTab();
 if(tab==="home")renderHome();

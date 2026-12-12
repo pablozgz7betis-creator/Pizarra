@@ -162,6 +162,9 @@ ul.alts li:last-child{border-bottom:0}
 .filters .wide{grid-column:1/-1}
 input.txtin{font:500 14px var(--f-body);padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%;min-width:0;box-sizing:border-box}
 input.txtin:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* cuadros de texto: siempre el ancho de su hueco y la altura que pida el texto (mínimo 2 líneas) */
+textarea{box-sizing:border-box;width:100%;max-width:100%;min-width:0;resize:none;overflow-y:hidden;field-sizing:content;min-height:calc(2lh + 6px)}
+textarea.tapaste{max-height:45vh;overflow-y:auto}
 .chk{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--ink)}
 ul.exs{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:72vh;overflow:auto;overscroll-behavior:contain}
 .ex{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;cursor:pointer;text-align:left;width:100%;color:var(--ink);font:inherit}

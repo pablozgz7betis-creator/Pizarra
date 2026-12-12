@@ -129,7 +129,8 @@
 .pdiov{padding:16px;display:grid;gap:10px}
 .pdih h2{margin:0;font:700 26px/1.1 var(--f-display)}.pdih p{margin:4px 0 0;font-size:13px}
 .pdisub{margin:6px 0 0;font:700 18px/1.1 var(--f-display)}
-.pdirev td{font-size:13px;padding:6px 8px;vertical-align:top}
+.pdirev td{font-size:13px;padding:6px 8px}
+.pdirev td,.pdirev th{vertical-align:middle}
 .pdirev .pdiplan{min-width:220px;max-width:420px}
 .plvenc{color:#b3261e;font-weight:700}
 .pdigrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
@@ -147,4 +148,6 @@
 @media (max-width:720px){.plwgrid{columns:1}}
 .pdirev{width:100%}
 .pdirev td.pdiplan{text-align:left}
-.pdirev td:first-child{white-space:nowrap;text-align:left}
+.pdirev td:first-child{white-space:nowrap;text-align:center}
+.pdirev td:last-child{white-space:nowrap;text-align:center}
+.pdirev .linkbtn{color:var(--ink);text-decoration:none}

@@ -289,7 +289,7 @@ function anaLigaHtml(){const tab=ligaTable();const js=Object.keys(ANA.liga.res).
       <p class="muted" style="font-size:12px;margin:6px 0 0">${tab.fuente==="oficial"?"Orden de la federación.":"Desempate por diferencia de goles y goles a favor (la federación aplica antes el enfrentamiento directo)."}${ret.length?` ${esc(ret.join(", "))}: retirado, sus partidos no cuentan.`:""}${tab.fuente==="oficial"?"":" Nuestros partidos salen de «Partidos»."}</p></section>
     <section class="card apaste"><h2>Pegar de la federación</h2>
       <p class="note">Copia la página de la jornada de la federación, con los resultados («EQUIPO 2 - 1 EQUIPO») y la clasificación si viene debajo, y pégala aquí. Vale también solo la clasificación.</p>
-      <textarea class="txtin" id="ligaTxt" rows="5" placeholder="Jornada 15 (20-12-2026)&#10;CUARTE-C.D.  2 - 1  OLIVER-C.D.&#10;…"></textarea>
+      <textarea class="txtin tapaste" id="ligaTxt" rows="5" placeholder="Jornada 15 (20-12-2026)&#10;CUARTE-C.D.  2 - 1  OLIVER-C.D.&#10;…"></textarea>
       <div class="arow"><button type="button" class="btn primary" data-aact="parse">Leer y guardar</button></div>
       ${anaLigaOk?`<div class="aok"><span>✓ ${esc(anaLigaOk)}</span>${anaLigaUndo?`<button type="button" class="btn sm" data-aact="ligaundo">Deshacer</button>`:""}</div>`:""}
       ${anaParse?`<div class="aprev"><div class="arow"><label class="f">Jornada<select id="ligaJ">${Array.from({length:34},(_,i)=>i+1).map(n=>`<option${n===anaParse.j?" selected":""}>${n}</option>`).join("")}</select></label><span class="muted">${anaParse.res.length} resultado${anaParse.res.length===1?"":"s"} reconocido${anaParse.res.length===1?"":"s"}</span></div>
