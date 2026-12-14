@@ -220,3 +220,26 @@ button.cd:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 @media (max-width:900px) and (prefers-reduced-motion:reduce){html.hm-snap{scroll-behavior:auto}}
 .hbbdd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:13px}
 @media (max-width:900px){.hm-p3 .cd{min-height:62px}}
+/* ===== Ajustes: engranaje pequeño arriba a la derecha del menú ===== */
+.hmgear{position:relative;flex:none;align-self:flex-start;width:42px;height:42px;display:grid;place-items:center;border-radius:12px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;cursor:pointer;padding:0}
+.hmgear svg{width:24px;height:24px}
+.hmgear:hover{background:rgba(255,255,255,.16)}
+.hmgear:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.hmgear-dot{display:none;position:absolute;top:-3px;right:-3px;width:12px;height:12px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 2px var(--page)}
+.hmgear.warn .hmgear-dot{display:block}
+.hm-head-big .hmgear{margin-left:4px}
+@media (max-width:900px){
+  .hm-head-sm{flex-direction:row;justify-content:flex-start;align-items:center}
+  .hm-head-sm .crestslot{order:0}.hm-head-sm .htxt{order:1;min-width:0}.hm-head-sm .hmgear{order:2;margin-left:auto;align-self:center}
+}
+/* pantalla de Ajustes */
+.ajs{padding:14px 16px;display:grid;gap:10px}
+.ajs h2{margin:0;font:700 22px/1.1 var(--f-display);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.ajs h2 small{font:500 13px var(--f-body);color:var(--muted)}
+.ajn{font-size:12.5px;color:var(--muted);margin:0;line-height:1.45}
+.ajs .cloudbox{box-shadow:none;padding:0;background:none}
+.ajs .hbbdd{background:none;padding:10px 0 0;border-top:1px solid var(--line);border-radius:0}
+.ajs .hok{color:var(--ink);background:var(--line)}
+.ajs .iacfg>summary{cursor:pointer;font-weight:600;font-size:13.5px;padding:4px 0}
+.ajs .iacfg{display:grid;gap:8px}
+#viewHome{grid-template-columns:minmax(0,1fr)}#viewHome>.hm-pages,.hm-p1,.hm-hz{min-width:0}

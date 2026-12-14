@@ -118,7 +118,7 @@ function iaPaint(){let m=$("#iaModal");if(!m){m=document.createElement("div");m.
       <label class="f wide">Lo que quieres (opcional)<textarea class="txtin" data-iaf="extra" rows="2" placeholder="Por ejemplo: que acabe en portería grande, con transición tras robo, con sus saques de banda…">${esc(S.extra)}</textarea></label>
     </div>
     <p class="muted iasum">${esc(iaSummary())}</p>
-    <div class="dibacts">${hasKey?`<button type="button" class="btn primary" data-ia="ask"${S.busy?" disabled":""}>${S.busy?"Pensando… (puede tardar un minuto)":"Proponer con Claude"}</button>`:""}<button type="button" class="btn${hasKey?"":" primary"}" data-ia="copy">Copiar la petición</button><span class="toast" id="iaToast"></span></div>
+    <div class="dibacts">${hasKey?`<button type="button" class="btn primary" data-ia="ask"${S.busy?" disabled":""}>${S.busy?"Pensando… (puede tardar un minuto)":"Proponer con Claude"}</button>`:""}<button type="button" class="btn${hasKey?"":" primary"}" data-ia="copy">Copiar la petición</button>${hasKey?"":`<a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Abrir Claude</a>`}<span class="toast" id="iaToast"></span></div>
     ${hasKey?"":`<p class="muted iahelp">Sin clave de la API: copia la petición, pégala en Claude (en el proyecto del equipo) y pega aquí abajo lo que te conteste. Con la clave (abajo, en «Configurar») lo hace la app sola.</p>`}
     <details class="iapaste"${!hasKey||S.raw?" open":""}><summary>Pegar la respuesta de Claude</summary><textarea class="txtin tapaste" data-iaf="raw" rows="4" placeholder="Pega aquí el bloque que empieza por [">${esc(S.raw)}</textarea><div><button type="button" class="btn" data-ia="read">Leer la propuesta</button></div></details>
     ${S.err?`<div class="banner"><b>No ha salido.</b><span>${esc(S.err)}</span></div>`:""}
@@ -128,6 +128,17 @@ function iaPaint(){let m=$("#iaModal");if(!m){m=document.createElement("div");m.
       <div class="iactx"><label class="f wide">Clave de la API<input class="txtin" type="password" autocomplete="off" spellcheck="false" data-iaf="key" value="${esc(IAS.key)}" placeholder="sk-ant-…"></label>
       <label class="f wide">Modelo<select data-iaf="model">${IA_MODELS.map(([k,t])=>`<option value="${k}"${k===IAS.model?" selected":""}>${esc(t)}</option>`).join("")}</select></label></div>
       ${hasKey?`<button type="button" class="btn" data-ia="forget">Olvidar la clave en este dispositivo</button>`:""}</details></div>`;}
+// en Ajustes: cómo se usa con la suscripción y, plegada, la clave de la API (pago por uso)
+function iaCfgHtml(){const hasKey=!!IAS.key;
+  return `<p class="ajn" style="margin:0">Con tu suscripción, sin gastar créditos: en Entrenamiento › sesión de un día › «Pedir uno nuevo a Claude», pulsa «Copiar la petición», pégala en Claude (mejor en el proyecto del equipo) y pega aquí la respuesta con «Pegar la respuesta de Claude». La app la convierte en fichas.</p>
+    <details class="iacfg"${hasKey?" open":""}><summary>Clave de la API (de pago por uso, opcional)${hasKey?" · puesta":""}</summary>
+      <p class="muted">Solo si quieres que la app pida los ejercicios sola. Se cobra aparte de la suscripción, por uso. La clave se guarda solo en este dispositivo: no se sube a la nube ni va en las copias.</p>
+      <div class="iactx"><label class="f wide">Clave de la API<input class="txtin" type="password" autocomplete="off" spellcheck="false" data-iaset="key" value="${esc(IAS.key)}" placeholder="sk-ant-…"></label>
+      <label class="f wide">Modelo<select data-iaset="model">${IA_MODELS.map(([k,t])=>`<option value="${k}"${k===IAS.model?" selected":""}>${esc(t)}</option>`).join("")}</select></label></div>
+      ${hasKey?`<button type="button" class="btn" data-iaset-forget="1">Olvidar la clave en este dispositivo</button>`:""}</details>`;}
+(()=>{const v=$("#viewAjustes");if(!v)return;
+  v.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.iaset;if(!k)return;if(k==="key")IAS.key=e.target.value.trim();else if(k==="model")IAS.model=e.target.value;saveIa();if(typeof renderAjustes==="function")renderAjustes();});
+  v.addEventListener("click",e=>{if(e.target.closest("[data-iaset-forget]")){IAS.key="";saveIa();if(typeof renderAjustes==="function")renderAjustes();}});})();
 function iaClose(){const m=$("#iaModal");if(m)m.hidden=true;document.body.classList.remove("noscroll");}
 const iaShown=()=>{const m=$("#iaModal");return !!(IA&&m&&!m.hidden);};
 function iaRefocus(sel){setTimeout(()=>{const e=document.querySelector("#iaModal "+sel);if(e)e.focus();},0);}

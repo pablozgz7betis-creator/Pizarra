@@ -211,11 +211,13 @@ function copyCode(btn){const t=eid||"";const ok=()=>{btn.textContent="Copiado";s
 
 // ---------------------------------------------------------------- pintar en la portada
 function hhmm(d){return d?d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}):"";}
-function paintSum(){const el=document.getElementById("cloudSum");if(!el)return;
+function paintSum(){const el=document.getElementById("cloudSum");
+  // el engranaje de la portada lleva un punto si la nube pide atención (sin cuenta, sin equipo o error)
+  const need=!!err||status==="signedout"||status==="noteam";document.querySelectorAll(".hmgear").forEach(g=>{g.classList.toggle("warn",need);g.title=need?"Ajustes · la nube pide atención":"Ajustes";});
+  if(!el)return;
   el.textContent=err?"revisa el aviso":status==="connected"?(pending.size?"subiendo cambios…":`sincronizado${lastSync?" a las "+hhmm(lastSync):""}`):status==="connecting"?"sincronizando…":
     status==="signedout"?"sin cuenta: los datos solo están en este dispositivo":status==="noteam"?"falta crear o unirse al equipo":status==="nosdk"?"sin conexión con la nube":"conectando…";
-  const det=document.getElementById("hAdmin");const need=!!err||status==="signedout"||status==="noteam";
-  if(det){det.classList.toggle("warn",need);if(need&&!det.open&&!window.STC_adminTouched){det.open=true;window.hmAdminOpen=true;}}}
+}
 function paint(){
   paintSum();
   const box=document.getElementById("cloudBox");if(!box)return;

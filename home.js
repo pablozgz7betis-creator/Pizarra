@@ -10,6 +10,7 @@ const HM_ICONS={
  psico:`<path d="M24 58V47C15.5 43 10.5 36 10.5 27C10.5 15.5 19.5 7 31 7C42 7 51 15 51 26L56 35L51 37V44C51 47.5 48.5 50 45 50H40V58"/><path d="M26.5 22.5C28 18 36 17.5 37.5 23C38.5 27 34 28.5 32 31"/><circle cx="32" cy="37.5" r="1.6" fill="currentColor"/>`,
  fisico:`<circle cx="32" cy="37" r="19.5"/><path d="M32 37V25M25 6H39M32 6V17.5M47.5 18L52 13.5"/>`,
  analista:`<path d="M7 56H57"/><rect x="11" y="35" width="9" height="21" rx="1.5"/><rect x="27.5" y="23" width="9" height="33" rx="1.5"/><rect x="44" y="12" width="9" height="44" rx="1.5"/>`,
+ ajustes:`<path d="M51.9 27.2L58.7 28.2L58.7 35.8L51.9 36.8L49.5 42.7L53.6 48.2L48.2 53.6L42.7 49.5L36.8 51.9L35.8 58.7L28.2 58.7L27.2 51.9L21.3 49.5L15.8 53.6L10.4 48.2L14.5 42.7L12.1 36.8L5.3 35.8L5.3 28.2L12.1 27.2L14.5 21.3L10.4 15.8L15.8 10.4L21.3 14.5L27.2 12.1L28.2 5.3L35.8 5.3L36.8 12.1L42.7 14.5L48.2 10.4L53.6 15.8L49.5 21.3Z"/><circle cx="32" cy="32" r="8.5"/>`,
  rival:`<circle cx="18" cy="44" r="11"/><circle cx="46" cy="44" r="11"/><path d="M9 38L16 13H26L29.5 33M55 38L48 13H38L34.5 33"/><path d="M29.5 31H34.5V41H29.5Z"/>`
 };
 const HM_SVG=(k,cls)=>`<svg class="${cls||""}" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${HM_ICONS[k]}</svg>`;
@@ -129,7 +130,7 @@ function hmNextHtml(){
       // día y hora reales si se han puesto en la semana (Entrenamiento)
       let lt=l?l.txt:"";try{if(l&&PLN.cal&&typeof wkMatch==="function"){const wm=wkMatch(weekOfDate(hmIso(l.d)));if(wm)lt=`${l.txt.split(" · ")[0]} · ${entFmt(wm.date)}${wm.hora?` · ${wm.hora}`:""}`;}}catch(e){}
       nx=hmNextBig(n,f,l,lt);}}}}catch(e){}
-  return nx||`<div class="hnext"><span class="k">Próximo partido</span><b>Sin calendario</b><span>Carga el calendario de la temporada en «Datos y sincronización».</span></div>`;}
+  return nx||`<div class="hnext"><span class="k">Próximo partido</span><b>Sin calendario</b><span>Carga el calendario de la temporada en Ajustes (el engranaje de arriba).</span></div>`;}
 // ---------------------------------------------------------------- portada: en el móvil, ventanas enteras (menú ↔ liga, próximo partido, calendario)
 let hmHzPos=0;
 const HM_BACK=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
@@ -139,7 +140,8 @@ function renderHome(){const box=$("#viewHome");if(!box)return;
   const nx=hmNextHtml();
   const menu=HM_MENU.map(it=>`<button type="button" class="mb${it.soon?" soon":""}" style="--mc:${it.c};--mi:${it.i}" ${it.soon?`data-soon="${it.t}"`:`data-go="${it.go}"`}>
      <span class="mbi">${HM_SVG(it.ic)}</span><span class="mbt"><b>${it.t}</b><span>${esc(hmStatus(it.k))}</span></span><span class="mbc" aria-hidden="true">›</span></button>`).join("");
-  const head=cls=>`<header class="hm-head ${cls}" aria-label="Equipo"><div class="htxt"><div class="club">Stadium Casablanca</div><h2>Juvenil B</h2><p>Primera Juvenil · Temporada 26/27</p></div><div class="crestslot">${hmCrest()}</div></header>`;
+  const gear=`<button type="button" class="hmgear" data-go="ajustes" aria-label="Ajustes: documentos, copias, nube e IA" title="Ajustes">${HM_SVG("ajustes")}<i class="hmgear-dot" aria-hidden="true"></i></button>`;
+  const head=cls=>`<header class="hm-head ${cls}" aria-label="Equipo"><div class="htxt"><div class="club">Stadium Casablanca</div><h2>Juvenil B</h2><p>Primera Juvenil · Temporada 26/27</p></div><div class="crestslot">${hmCrest()}</div>${gear}</header>`;
   box.innerHTML=`${head("hm-head-big")}
    <div class="hm-pages" id="hmPages">
      <section class="hm-pg hm-p1" data-pg="0" aria-label="Menú y liga">
@@ -152,20 +154,24 @@ function renderHome(){const box=$("#viewHome");if(!box)return;
      <section class="hm-pg hm-p2 hm-next" data-pg="1" aria-label="Próximo partido">${nx}</section>
      <section class="hm-pg hm-p3" data-pg="2" aria-label="Calendario">
        <div class="hm-cal">${hmCal()}</div>
-       ${homeMsg?`<div class="banner"><b>Aviso.</b><span>${esc(homeMsg)}</span></div>`:""}
-   ${hmImp&&hmImp.pack?`<div class="banner"><b>¿Añadir «${esc(hmImp.pack.titulo||"paquete de datos")}»?</b><span>Añade ${esc(hmImp.desc)}. No borra nada más${window.STC_CLOUD&&STC_CLOUD.eid?" y se sube a la nube del equipo":""}.</span><button type="button" class="btn primary" data-hq="impok">Añadir</button><button type="button" class="btn" data-hq="impno">Cancelar</button></div>`:hmImp?`<div class="banner"><b>¿Importar la copia del ${esc(hmImp.fecha)}?</b><span>Sustituye ${hmImp.n} ${hmImp.n===1?"bloque":"bloques"} de datos de este dispositivo${window.STC_CLOUD&&STC_CLOUD.eid?" y de la nube del equipo":""}.</span><button type="button" class="btn primary" data-hq="impok">Importar</button><button type="button" class="btn" data-hq="impno">Cancelar</button></div>`:""}
-   <details class="hadmin" id="hAdmin"${hmAdminOpen?" open":""}><summary><span aria-hidden="true">☁️</span> Datos y sincronización · <span id="cloudSum">…</span></summary>
-     <div class="hadmin-b">
-       <div class="hload"><label class="btn primary" for="fileIn">${HM_UP}Cargar documentos</label><button type="button" class="btn" data-hq="export">Exportar copia</button><label class="btn" for="impIn">Importar copia</label><input type="file" id="impIn" accept=".json,application/json" hidden>${hmFiles&&!homeMsg?`<span class="hok">${esc(hmFiles)}</span>`:""}${hmExpMsg?`<span class="hok">${esc(hmExpMsg)}</span>`:""}</div>
-       <section class="cloudbox" id="cloudBox" aria-label="Nube del cuerpo técnico" aria-live="polite"></section>
-       ${typeof ejBbddHtml==="function"?ejBbddHtml():""}
-       <p class="hfoot">«Cargar documentos» admite la plantilla, el calendario, la planificación, la BBDD de ejercicios y los escudos, varios a la vez. Los datos se guardan en este dispositivo y, si entras con tu cuenta, en la nube del equipo.</p>
-     </div></details>
      </section>
    </div>
    <nav class="hm-vdots" aria-label="Ventanas de la portada">${["Menú","Próximo partido","Calendario"].map((t,i)=>`<button type="button" data-pgo="${i}" aria-label="${t}"${i?"":` aria-current="true"`}></button>`).join("")}</nav>`;
   const hz=$("#hmHz");if(hz){hz.scrollLeft=hzL;hmHzDots();}const lg=$("#hmLiga");if(lg)lg.scrollTop=lgT;
   hmPgWatch();
+  if(window.STC_cloudPaint)window.STC_cloudPaint();}
+// ---------------------------------------------------------------- Ajustes (engranaje arriba a la derecha del menú): documentos, copias, nube, datos cargados e IA
+function hmRe(){if(typeof tab!=="undefined"&&tab==="ajustes")renderAjustes();else renderHome();}
+function renderAjustes(){const box=$("#viewAjustes");if(!box)return;
+  box.innerHTML=`${homeMsg?`<div class="banner"><b>Aviso.</b><span>${esc(homeMsg)}</span></div>`:""}
+   ${hmImp&&hmImp.pack?`<div class="banner"><b>¿Añadir «${esc(hmImp.pack.titulo||"paquete de datos")}»?</b><span>Añade ${esc(hmImp.desc)}. No borra nada más${window.STC_CLOUD&&STC_CLOUD.eid?" y se sube a la nube del equipo":""}.</span><button type="button" class="btn primary" data-hq="impok">Añadir</button><button type="button" class="btn" data-hq="impno">Cancelar</button></div>`:hmImp?`<div class="banner"><b>¿Importar la copia del ${esc(hmImp.fecha)}?</b><span>Sustituye ${hmImp.n} ${hmImp.n===1?"bloque":"bloques"} de datos de este dispositivo${window.STC_CLOUD&&STC_CLOUD.eid?" y de la nube del equipo":""}.</span><button type="button" class="btn primary" data-hq="impok">Importar</button><button type="button" class="btn" data-hq="impno">Cancelar</button></div>`:""}
+   <section class="card ajs" aria-labelledby="ajDoc"><h2 id="ajDoc">Documentos y copias</h2>
+     <div class="hload"><label class="btn primary" for="fileIn">${HM_UP}Cargar documentos</label><button type="button" class="btn" data-hq="export">Exportar copia</button><label class="btn" for="impIn">Importar copia</label><input type="file" id="impIn" accept=".json,application/json" hidden>${hmFiles&&!homeMsg?`<span class="hok">${esc(hmFiles)}</span>`:""}${hmExpMsg?`<span class="hok">${esc(hmExpMsg)}</span>`:""}</div>
+     <p class="muted ajn">«Cargar documentos» admite la plantilla, el calendario, la planificación, la BBDD de ejercicios y los escudos, varios a la vez. «Exportar copia» guarda todo lo de la app en un archivo; «Importar copia» lo recupera en otro dispositivo o carga un paquete preparado por Claude.</p></section>
+   <section class="card ajs" aria-labelledby="ajNube"><h2 id="ajNube">Nube del cuerpo técnico <small id="cloudSum">…</small></h2>
+     <section class="cloudbox" id="cloudBox" aria-label="Nube del cuerpo técnico" aria-live="polite"></section></section>
+   <section class="card ajs" aria-labelledby="ajDat"><h2 id="ajDat">Datos cargados</h2>${typeof onceDataHtml==="function"?onceDataHtml():""}${typeof ejBbddHtml==="function"?ejBbddHtml():""}</section>
+   <section class="card ajs" aria-labelledby="ajIa"><h2 id="ajIa">IA · Claude</h2>${typeof iaCfgHtml==="function"?iaCfgHtml():""}</section>`;
   if(window.STC_cloudPaint)window.STC_cloudPaint();}
 // puntos: horizontal (menú/liga) y vertical (ventanas)
 function hmHzDots(){const hz=$("#hmHz");if(!hz)return;const i=Math.round(hz.scrollLeft/Math.max(1,hz.clientWidth));hmHzPos=i;
@@ -188,7 +194,7 @@ function hmGo(a){const [kind,v]=a.split(":");
 async function hmExport(b){
   const claves={};let n=0,bytes=0;
   try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^pizarra/i.test(k)){const v=localStorage.getItem(k);claves[k]=v;n++;bytes+=v?v.length:0;}}}catch(e){}
-  if(!n){hmExpMsg="En este dispositivo no hay datos guardados de la pizarra. Exporta desde el móvil u ordenador donde la usas.";renderHome();return;}
+  if(!n){hmExpMsg="En este dispositivo no hay datos guardados de la pizarra. Exporta desde el móvil u ordenador donde la usas.";hmRe();return;}
   const d=new Date();const hoy=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
   const txt=JSON.stringify({app:"pizarra-stc",formato:1,exportado:d.toISOString(),claves});
   const fn=`pizarra-stc-copia-${hoy}.json`;const kb=Math.max(1,Math.round(txt.length/1024));
@@ -200,20 +206,20 @@ async function hmExport(b){
   else if(code==="declined")hmExpMsg="Descarga cancelada.";
   else{try{await navigator.clipboard.writeText(txt);hmExpMsg=`Aquí no se puede descargar: he copiado la copia (${n} bloques · ${kb} KB) al portapapeles. Pégala ya en un correo o una nota para guardarla.`;}
     catch(e){hmExpMsg="Aquí no se puede descargar ni copiar. Prueba desde el ordenador.";}}
-  renderHome();
+  hmRe();
 }
 // importar una copia (la del artefacto de claude.ai o la de otro dispositivo)
 function hmReadCopy(file){
   const r=new FileReader();
   r.onload=()=>{try{const d=JSON.parse(String(r.result||""));
-      if(d&&d.app==="pizarra-stc"&&d.paquete){const desc=hmPackDesc(d);if(!desc)throw new Error("El paquete está vacío.");hmImp={pack:d,desc};homeMsg="";renderHome();return;}
+      if(d&&d.app==="pizarra-stc"&&d.paquete){const desc=hmPackDesc(d);if(!desc)throw new Error("El paquete está vacío.");hmImp={pack:d,desc};homeMsg="";hmRe();return;}
       if(!d||d.app!=="pizarra-stc"||!d.claves||typeof d.claves!=="object")throw new Error("Este archivo no es una copia de la pizarra.");
       const claves={};Object.keys(d.claves).forEach(k=>{if(/^pizarra/.test(k)&&typeof d.claves[k]==="string")claves[k]=d.claves[k];});
       const n=Object.keys(claves).length;if(!n)throw new Error("La copia está vacía.");
       hmImp={claves,n,fecha:d.exportado?new Date(d.exportado).toLocaleDateString("es-ES"):"archivo"};homeMsg="";}
     catch(e){hmImp=null;homeMsg=e.message||String(e);}
-    renderHome();};
-  r.onerror=()=>{homeMsg="No se ha podido leer el archivo.";renderHome();};
+    hmRe();};
+  r.onerror=()=>{homeMsg="No se ha podido leer el archivo.";hmRe();};
   r.readAsText(file);
 }
 // paquete: datos sueltos que se AÑADEN (ejercicios, sesiones, test de finalización) sin sustituir el resto
@@ -237,37 +243,40 @@ function hmPackApply(d){const out=[];const P=(DATA&&DATA.players||[]).map(p=>p.n
     if(Array.isArray(F.orden)&&!(FIN.orden&&FIN.orden.length))FIN.orden=F.orden.map(nm);
     if(n||F.orden){saveFin();}if(n)out.push(`${n} ${n===1?"sesión":"sesiones"} del test de finalización`);}
   return out;}
-$("#viewHome").addEventListener("change",e=>{if(e.target.id!=="impIn")return;const f=e.target.files&&e.target.files[0];e.target.value="";if(f)hmReadCopy(f);});
-$("#viewHome").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+const hmImpChange=e=>{if(e.target.id!=="impIn")return;const f=e.target.files&&e.target.files[0];e.target.value="";if(f)hmReadCopy(f);};
+$("#viewHome").addEventListener("change",hmImpChange);$("#viewAjustes").addEventListener("change",hmImpChange);
+function hmClick(e){const b=e.target.closest("button");if(!b)return;
   if(b.dataset.hz!=null){const hz=$("#hmHz");if(hz)hz.scrollTo({left:+b.dataset.hz*hz.clientWidth,behavior:"smooth"});return;}
   if(b.dataset.pgo!=null){const pg=document.querySelector(`.hm-pg[data-pg="${b.dataset.pgo}"]`);if(pg)pg.scrollIntoView({behavior:"smooth",block:"start"});return;}
-  if(b.dataset.aact&&typeof ligaAct==="function"&&ligaAct(b.dataset.aact,b,$("#hmLiga")||document)){renderHome();return;}
+  if(b.dataset.aact&&typeof ligaAct==="function"&&ligaAct(b.dataset.aact,b,$("#hmLiga")||document)){hmRe();return;}
   if(b.dataset.hq==="export"){hmExport(b);return;}
-  if(b.dataset.hq==="impno"){hmImp=null;renderHome();return;}
-  if(b.dataset.hq==="impok"&&hmImp&&hmImp.pack){const d=hmImp.pack,desc=hmImp.desc;hmImp=null;let r=null;try{r=hmPackApply(d);}catch(err){homeMsg="No se ha podido añadir el paquete: "+(err.message||err);renderHome();return;}
-    hmExpMsg=`Añadido: ${r.join(", ")||"nada nuevo (ya estaba todo)"}.`;if(window.STC_reload)window.STC_reload();else renderHome();return;}
+  if(b.dataset.hq==="impno"){hmImp=null;hmRe();return;}
+  if(b.dataset.hq==="impok"&&hmImp&&hmImp.pack){const d=hmImp.pack,desc=hmImp.desc;hmImp=null;let r=null;try{r=hmPackApply(d);}catch(err){homeMsg="No se ha podido añadir el paquete: "+(err.message||err);hmRe();return;}
+    hmExpMsg=`Añadido: ${r.join(", ")||"nada nuevo (ya estaba todo)"}.`;if(window.STC_reload)window.STC_reload();else hmRe();return;}
   if(b.dataset.hq==="impok"&&hmImp){const c=hmImp.claves,n=hmImp.n;hmImp=null;
     // una copia sin las jugadas de ABP no borra las que ya hay
     if(c["pizarraPriv.v1"]){try{const inc=JSON.parse(c["pizarraPriv.v1"]),cur=JSON.parse(localStorage.getItem("pizarraPriv.v1")||"null");
       if(inc&&cur){["plays","dplays"].forEach(k=>{if(!Array.isArray(inc[k])&&Array.isArray(cur[k]))inc[k]=cur[k];});c["pizarraPriv.v1"]=JSON.stringify(inc);}}catch(err){}}
     Object.keys(c).forEach(k=>{try{localStorage.setItem(k,c[k]);}catch(err){}});
     hmExpMsg=`Copia importada: ${n} ${n===1?"bloque":"bloques"} de datos.`;
-    if(window.STC_reload)window.STC_reload();else renderHome();return;}
+    if(window.STC_reload)window.STC_reload();else hmRe();return;}
   if(b.dataset.go){setTab(b.dataset.go);window.scrollTo({top:0});return;}
   if(b.dataset.temp){if(typeof ejSub!=="undefined"){ejSub="temporada";ejWin=null;}setTab("ej");window.scrollTo({top:0});return;}
-  if(b.dataset.mon!=null){const t=new Date();hmMonth=b.dataset.mon==="0"?new Date(t.getFullYear(),t.getMonth(),1):new Date(hmMonth.getFullYear(),hmMonth.getMonth()+(+b.dataset.mon),1);renderHome();return;}
+  if(b.dataset.mon!=null){const t=new Date();hmMonth=b.dataset.mon==="0"?new Date(t.getFullYear(),t.getMonth(),1):new Date(hmMonth.getFullYear(),hmMonth.getMonth()+(+b.dataset.mon),1);hmRe();return;}
   if(b.dataset.cal){const [k,v]=b.dataset.cal.split(/:(.*)/s);
     if(k==="am"){try{anaSub="partidos";anaSel=v;anaVid=false;}catch(err){}setTab("analista");window.scrollTo({top:0});return;}
     if(k==="dia"){if(typeof ejOpenDay==="function")ejOpenDay(v);return;}
     if(k==="wk"){wkSel=+v;savePl();if(typeof ejSub!=="undefined"){ejSub="semana";ejWin=null;}setTab("ej");setTimeout(()=>{const w=$("#wk");if(w)w.scrollIntoView({behavior:"smooth",block:"start"});},30);return;}
     if(k==="rv"){try{const r=rvRows().find(x=>stcNorm(x.rival)&&(stcNorm(v).includes(stcNorm(x.rival))||stcNorm(x.rival).includes(stcNorm(v))));RVS.sel=r?r.rival:v;RVS.selFor=rvAutoNext();RVS.sub="ficha";saveRival();}catch(err){}setTab("rival");window.scrollTo({top:0});return;}}
-  if(b.dataset.soon){homeMsg=`${b.dataset.soon} está en construcción: llega en las próximas entregas.`;renderHome();window.scrollTo({top:0});return;}
-  if(b.dataset.hq==="ejforget"){if(typeof ejForget==="function")ejForget();renderHome();return;}
-  if(b.dataset.hq)hmGo(b.dataset.hq);});
+  if(b.dataset.soon){homeMsg=`${b.dataset.soon} está en construcción: llega en las próximas entregas.`;hmRe();window.scrollTo({top:0});return;}
+  if(b.dataset.hq==="onceforget"){if(typeof onceForget==="function")onceForget();hmRe();return;}
+  if(b.dataset.hq==="ejforget"){if(typeof ejForget==="function")ejForget();hmRe();return;}
+  if(b.dataset.hq)hmGo(b.dataset.hq);}
+$("#viewHome").addEventListener("click",hmClick);$("#viewAjustes").addEventListener("click",hmClick);
 // ABP: un solo bloque con «A favor / En contra»
 $("#abpMode").addEventListener("click",e=>{const m=e.target.closest("button")?.dataset.m;if(m&&m!==tab)setTab(m);});
 // barra de sección (fuera de la portada): volver al inicio y nombre del bloque
-const HM_TITLES={psico:["Psicología","psico","#C9B6F0"],fisico:["Preparador físico","fisico","#F3A36A"],plantilla:["Plantilla","plantilla","#F7F9F3"],analista:["Analista","analista","#7FD3CF"],once:["Jornada","once","#F2C230"],abp:["Jornada","once","#F2C230"],abpd:["Jornada","once","#F2C230"],ej:["Entrenamiento","ej","#FF8A7A"],rival:["Scouting","rival","#8DB8F0"]};
+const HM_TITLES={ajustes:["Ajustes","ajustes","#F7F9F3"],psico:["Psicología","psico","#C9B6F0"],fisico:["Preparador físico","fisico","#F3A36A"],plantilla:["Plantilla","plantilla","#F7F9F3"],analista:["Analista","analista","#7FD3CF"],once:["Jornada","once","#F2C230"],abp:["Jornada","once","#F2C230"],abpd:["Jornada","once","#F2C230"],ej:["Entrenamiento","ej","#FF8A7A"],rival:["Scouting","rival","#8DB8F0"]};
 (()=>{const h=document.querySelector("header.top");if(!h)return;const d=document.createElement("div");d.className="secbar";d.id="secbar";h.insertBefore(d,h.firstChild);
   d.addEventListener("click",e=>{if(e.target.closest("[data-home]")){setTab("home");window.scrollTo({top:0});return;}
     const pls=e.target.closest("[data-plsub]");if(pls){plTab=pls.dataset.plsub;plView="lista";plEdit=false;hmSecbar();renderPlantilla();window.scrollTo({top:0});return;}
@@ -279,8 +288,8 @@ function hmSecbar(){const d=$("#secbar");if(!d)return;const T=HM_TITLES[tab];if(
   d.innerHTML=`<button type="button" class="back" data-home aria-label="Volver al inicio"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="crestslot">${hmCrest()}</span></button><h1 class="sectitle" style="--sc:${T[2]}">${HM_SVG(T[1],"sti")}${T[0]}</h1>${tab==="plantilla"&&typeof plTab!=="undefined"?`<div class="seg jsub" role="group" aria-label="Apartados de la plantilla">${[["jug","Jugadores"],["pdi","Desarrollo"]].map(([k,t])=>`<button type="button" data-plsub="${k}" aria-pressed="${plTab===k}">${t}</button>`).join("")}</div>`:""}${tab==="analista"&&typeof anaSub!=="undefined"?`<div class="seg jsub" role="group" aria-label="Apartados del analista">${[["partidos","Partidos"],["jugadores","Jugadores"],["final","Finalización"]].map(([k,t])=>`<button type="button" data-asub="${k}" aria-pressed="${anaSub===k}">${t}</button>`).join("")}</div>`:""}${tab==="fisico"&&typeof fisSub!=="undefined"?`<div class="seg jsub" role="group" aria-label="Apartados del preparador físico">${[["tests","Tests"],["carga","Carga"]].map(([k,t])=>`<button type="button" data-fsub="${k}" aria-pressed="${fisSub===k}">${t}</button>`).join("")}</div>`:""}${tab==="ej"&&typeof ejSub!=="undefined"?`<div class="seg jsub ejtabs" role="group" aria-label="Apartados de entrenamiento">${EJ_SUBS.map(([k,t])=>`<button type="button" data-esub="${k}" aria-pressed="${ejSub===k}">${t}</button>`).join("")}</div>`:""}${["once","abp","abpd"].includes(tab)?`<div class="seg jsub" role="group" aria-label="Apartados de la jornada"><button type="button" data-jsub="once" aria-pressed="${tab==="once"}">Alineación</button><button type="button" data-jsub="abp" aria-pressed="${tab!=="once"}">ABP</button></div>`:""}`;}
 $("#fileIn").addEventListener("change",e=>{const fs=[...(e.target.files||[])];if(!fs.length)return;
   homeMsg="";hmFiles="Cargado: "+fs.map(f=>f.name.replace(/\.[a-z0-9]+$/i,"")).join(" · ");
-  setTimeout(()=>{if(tab==="home")renderHome();},1500);});
-function afterTab(){document.body.dataset.tab=tab;hmSnap();if(tab!=="home"){homeMsg="";hmFiles="";hmExpMsg="";}const mm=$("#abpMode");if(mm)[...mm.children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===tab));hmSecbar();}
+  setTimeout(()=>{if(tab==="home"||tab==="ajustes")hmRe();},1500);});
+function afterTab(){document.body.dataset.tab=tab;hmSnap();if(tab!=="home"&&tab!=="ajustes"){homeMsg="";hmFiles="";hmExpMsg="";}const mm=$("#abpMode");if(mm)[...mm.children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===tab));hmSecbar();}
 // iconos y color de cada pestaña
 Object.entries(HM_TABIC).forEach(([id,ic])=>{const b=document.getElementById(id);if(!b)return;b.insertAdjacentHTML("afterbegin",HM_SVG(ic,"ti"));b.style.setProperty("--sc",HM_TABCOL[id]);});
 // cuadros de texto que crecen solos donde el navegador no sabe hacerlo con CSS (field-sizing)

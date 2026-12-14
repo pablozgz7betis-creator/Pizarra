@@ -57,6 +57,11 @@ input[type=file]{display:none}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);min-width:0}
 .pitchcard{padding:12px;display:grid;gap:10px}
 .pitchbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.pleg>summary{cursor:pointer;font-size:12.5px;color:var(--muted);padding:2px 0;width:max-content}
+.pleg[open]>summary{margin-bottom:6px}
+.syssel{display:inline-flex;align-items:center;gap:8px;font:600 13px var(--f-body);color:var(--onpage2,#fff)}
+@media (max-width:520px){.syssel>span{display:none}#onceCtl{display:flex;gap:8px;width:100%;align-items:center}#onceCtl .btn{white-space:nowrap}}
+.syssel select{font:700 16px var(--f-display);letter-spacing:.03em;padding:6px 10px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin-right:4px}
 .legend em{display:inline-block;width:16px;height:0;border-top:3px solid;vertical-align:3px;margin-right:4px}
@@ -249,7 +254,7 @@ svg.pitch.dragmode .node{touch-action:none;cursor:grab}
 .modal .box{background:var(--surface);color:var(--ink);border-radius:12px;padding:12px;max-width:440px;width:100%;max-height:94vh;display:grid;gap:10px;grid-template-rows:minmax(0,1fr) auto auto}
 .modal img{width:100%;height:100%;object-fit:contain;min-height:0;border-radius:8px;background:#1d3a26}
 .modal .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-@media (max-width:520px){.phasebar .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%}.phasebar .seg button{font-size:13.5px;padding:7px 4px;line-height:1.15}.phasebar .acts{width:100%}.phasebar .acts .btn{flex:1;justify-content:center}}
+@media (max-width:520px){.phasebar .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%}.phasebar .seg button{font-size:13.5px;padding:7px 4px;line-height:1.15}.phasebar .acts{width:100%;justify-content:flex-end}}
 @media (max-width:520px){.abpbar .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%}.abpbar .seg button{font-size:13.5px;padding:7px 5px;line-height:1.15}.tabs button{font-size:14.5px;padding:6px 6px 8px;white-space:nowrap}}
 </style>
 <div class="wrap">
@@ -260,7 +265,7 @@ svg.pitch.dragmode .node{touch-action:none;cursor:grab}
       <span>Juvenil B · Stadium Casablanca · temporada 2026/27</span></div>
     </div>
     <div class="ctl" id="onceCtl">
-      <div class="seg" role="group" aria-label="Sistema" id="sysSeg"></div>
+      <label class="syssel" for="sysSel"><span>Sistema</span><select id="sysSel"></select></label>
       <button class="btn" id="btnAuto" type="button" title="Coloca el mejor once disponible para los roles elegidos">Proponer once</button>
     </div>
     <label class="btn primary" for="fileIn" id="fileLbl">Cargar Excel de plantilla</label>
@@ -273,6 +278,7 @@ svg.pitch.dragmode .node{touch-action:none;cursor:grab}
     <button type="button" role="tab" id="tabAnalista" aria-controls="viewAnalista" aria-selected="false" hidden>Analista</button>
     <button type="button" role="tab" id="tabPsico" aria-controls="viewPsico" aria-selected="false" hidden>Psicología</button>
     <button type="button" role="tab" id="tabFisico" aria-controls="viewFisico" aria-selected="false" hidden>Preparador físico</button>
+    <button type="button" role="tab" id="tabAjustes" aria-controls="viewAjustes" aria-selected="false" hidden>Ajustes</button>
     <button type="button" role="tab" id="tabOnce" aria-controls="viewOnce" aria-selected="false">Alineación</button>
     <button type="button" role="tab" id="tabAbp" aria-controls="viewAbp" aria-selected="false">ABP</button>
     <button type="button" role="tab" id="tabEj" aria-controls="viewEj" aria-selected="false">Entrenamientos</button>
@@ -284,6 +290,7 @@ svg.pitch.dragmode .node{touch-action:none;cursor:grab}
   <div id="viewAnalista" role="tabpanel" aria-labelledby="tabAnalista" hidden style="display:grid;gap:16px"></div>
   <div id="viewPsico" role="tabpanel" aria-labelledby="tabPsico" hidden style="display:grid;gap:16px"></div>
   <div id="viewFisico" role="tabpanel" aria-labelledby="tabFisico" hidden style="display:grid;gap:16px"></div>
+  <div id="viewAjustes" role="tabpanel" aria-labelledby="tabAjustes" hidden style="display:grid;gap:16px"></div>
 
   <div id="viewOnce" role="tabpanel" aria-labelledby="tabOnce" style="display:grid;gap:16px">
   <div class="banner" id="banner"></div>
@@ -294,12 +301,15 @@ svg.pitch.dragmode .node{touch-action:none;cursor:grab}
         <div class="seg" role="group" aria-label="Momento del juego" id="phaseSeg"></div>
         <div class="acts">
           <button class="btn" id="btnResetPos" type="button" hidden>Recolocar</button>
-          <button class="btn primary" id="btnImg" type="button" title="Imagen sin colores para mandar a los jugadores">Descargar imagen</button>
+          <button class="btn" id="btnImg" type="button" title="Imagen sin colores para mandar a los jugadores">Descargar imagen</button>
         </div>
       </div>
       <div class="shapebar" id="shapeBar" hidden></div>
       <div class="shapebar" id="rivBar"></div>
       <p class="phint" id="phaseHint"></p>
+      <svg class="pitch" id="pitch" viewBox="-2 -2 72 109" role="img" aria-label="Campo de fútbol con el once"></svg>
+      <div class="lanes" id="lanes" aria-label="Carriles ocupados en ataque"></div>
+      <details class="pleg"><summary>Leyenda</summary>
       <div class="pitchbar">
         <div class="legend" aria-label="Leyenda de encaje" title="Color del círculo: nota del jugador en ese rol">
           <span><i style="background:var(--nat)"></i>Natural (3)</span>
@@ -313,8 +323,7 @@ svg.pitch.dragmode .node{touch-action:none;cursor:grab}
           <span><em style="border-color:var(--clash);border-top-style:dashed"></em>Incompatibles</span>
         </div>
       </div>
-      <svg class="pitch" id="pitch" viewBox="-2 -2 72 109" role="img" aria-label="Campo de fútbol con el once"></svg>
-      <div class="lanes" id="lanes" aria-label="Carriles ocupados en ataque"></div>
+      </details>
     </section>
 
     <section class="card panel" id="panel" aria-live="polite"></section>
@@ -543,6 +552,7 @@ const SYS = {
  }
 };
 const SYS_KEYS = Object.keys(SYS);
+const SYS_MAIN = "1-4-2-3-1"; // el del modelo de juego
 // grupos de rol: sitio por defecto sin balón en los sistemas que no tienen coordenadas propias
 const ROLE_GRP={"POR-L":"por",CS:"cen",CM:"cen",CB:"cen",CC:"cen",LO:"lat",LE:"lat",LI:"lat",CAR:"car",CAO:"car",CAD:"car",
   PIV:"med",MCD:"med",B2B:"med",INT:"med",IO:"med",IL:"med",MP:"mp",SP:"sp",F9:"dc",DC:"dc",EXT:"ext",MPI:"ext"};
@@ -988,7 +998,7 @@ function render(){
   if(!DATA)return;
   const S=SYS[sys];const L=lu();
   // botones de sistema
-  $("#sysSeg").innerHTML=SYS_KEYS.map(k=>`<button type="button" data-sys="${k}" aria-pressed="${k===sys}">${k}</button>`).join("");
+  $("#sysSel").innerHTML=SYS_KEYS.map(k=>`<option value="${k}"${k===sys?" selected":""}>${k}${k===SYS_MAIN?" · principal":""}</option>`).join("");
   $("#phaseSeg").innerHTML=PHASES.map(([k,n])=>`<button type="button" data-ph="${k}" aria-pressed="${k===phase}">${n}</button>`).join("");
   $("#btnResetPos").hidden=!DRAGPH(phase);
   let hint=DRAGPH(phase)?"Arrastra a un jugador para ajustar su sitio. Púlsalo para cambiar su consigna en la imagen.":phase==="ataque"?"Ocupación de los 5 carriles cuando tenemos el balón.":"Dibujo base del sistema.";
@@ -1000,8 +1010,8 @@ function render(){
   {const PT0=phasePoints();const lab={dibujo:"Dibujo",ataque:"Con balón",bloque:"Sin balón (bloque medio)",presion:"Presión alta"}[phase];
    const shp=phase==="dibujo"&&!S.pos.some(p=>p.flex)?sys:lineShape(PT0,phase);hint=`${lab}: ${shp}${phase==="dibujo"&&shp!==sys?` (sistema base ${sys})`:""}. `+hint;}
   $("#phaseHint").textContent=hint;
-  {const rs=rivSystem();const rb=$("#rivBar");const opts=[`<option value=""${!ph.rivSys?" selected":""}>${rs.src&&!ph.rivSys?`Del scouting: ${esc(rs.s)}`:"Del scouting"}</option>`].concat(RIV_SYS.map(k=>`<option${ph.rivSys===k?" selected":""}>${k}</option>`)).join("");
-   rb.innerHTML=`<button type="button" class="btn${ph.showRiv?" primary":""}" id="btnRiv" aria-pressed="${!!ph.showRiv}">Ver rival</button><label class="lbl" for="rivSel">Sistema del rival <select id="rivSel">${opts}</select></label><span class="muted" style="font-size:12.5px">${rs.s?(ph.rivSys?"Elegido a mano":`Ficha de ${esc(rs.src)}`):"Sin sistema en la ficha del próximo rival: elígelo a mano"}</span>`;}
+  {const rs=rivSystem();const rb=$("#rivBar");const opts=[`<option value=""${!ph.rivSys?" selected":""}>${rs.s?`Ficha: ${esc(rs.s)}`:"Ficha: sin sistema"}</option>`].concat(RIV_SYS.map(k=>`<option${ph.rivSys===k?" selected":""}>${k}</option>`)).join("");
+   rb.innerHTML=`<button type="button" class="btn${ph.showRiv?" primary":""}" id="btnRiv" aria-pressed="${!!ph.showRiv}">Ver rival</button><label class="lbl" for="rivSel">Su sistema <select id="rivSel" title="${rs.s?(ph.rivSys?"Elegido a mano":`De la ficha de ${esc(rs.src)}`):"Sin sistema en la ficha del próximo rival: elígelo a mano"}">${opts}</select></label>`;}
   drawPitch();
   if(ph.showRiv){const rp=rivPoints(rivSystem().s);if(rp){const gr=el("g",{class:"rival","aria-hidden":"true"},$("#pitch"));
     rp.forEach(q=>{el("circle",{cx:q.x,cy:q.y,r:2.3,fill:"rgba(214,64,52,.28)",stroke:"#ff7a6b","stroke-width":.6},gr);});
@@ -1107,13 +1117,16 @@ function renderSquad(){
     return `<button type="button" class="chip${inXI.has(p.name)?" in":""}${out?" out":""}" data-p="${esc(p.name)}" aria-pressed="${out}" title="${out?"No disponible: pulsa para volver a contar con él":"Pulsa para marcarlo como no disponible"}"><span class="b" style="background:${best?rColor(best[1]):"var(--off)"}"></span>${esc(shortName(p.name))} <small>${best?esc(best[0]):"sin rol aquí"}</small></button>`;}).join("");
 }
 function renderBanner(){
-  const b=$("#banner");
-  if(DATA.source==="ejemplo"){b.className="banner";b.innerHTML=`<b>Plantilla de ejemplo con jugadores inventados.</b><span>Carga tu Excel de plantilla para ver a tu equipo. El Excel se lee aquí y no se sube a ningún sitio; lo que se extrae se guarda en los datos del equipo.</span>`;}
-  else{const d=new Date(DATA.loaded);const miss=[];if(DATA.missing&&DATA.missing.incompat)miss.push("INCOMPATIBILIDADES");if(DATA.missing&&DATA.missing.pairs)miss.push("ROLES-PAREJAS");
-    b.className="banner ok";b.innerHTML=`<b>Tu plantilla: ${DATA.players.length} jugadores.</b><span>Leído del Excel el ${d.toLocaleDateString("es-ES")} a las ${d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}. Se guarda en este dispositivo y, si has entrado con tu cuenta, en la nube del equipo.</span>${miss.length?`<span class="err">No encuentro la hoja ${miss.join(" ni ")}.</span>`:""}<button class="btn" id="btnForget" type="button">Olvidar datos</button>`;
-    $("#btnForget").addEventListener("click",()=>{DATA=EJEMPLO;lineups={};unavailable=new Set();selPos=null;try{localStorage.removeItem(LS)}catch(e){}propose();});}
+  const b=$("#banner");b.hidden=false;
+  if(DATA.source==="ejemplo"){b.className="banner";b.innerHTML=`<b>Plantilla de ejemplo con jugadores inventados.</b><span>Carga tu Excel de plantilla en Ajustes (el engranaje de la portada). El Excel se lee aquí y no se sube a ningún sitio; lo que se extrae se guarda en los datos del equipo.</span>`;}
+  else{const miss=[];if(DATA.missing&&DATA.missing.incompat)miss.push("INCOMPATIBILIDADES");if(DATA.missing&&DATA.missing.pairs)miss.push("ROLES-PAREJAS");
+    b.className="banner";b.innerHTML=miss.length?`<span class="err">No encuentro la hoja ${miss.join(" ni ")} en el Excel de plantilla.</span>`:"";b.hidden=!miss.length&&!msg;}
   if(msg){b.insertAdjacentHTML("beforeend",`<span class="err">${esc(msg)}</span>`);msg="";}
 }
+// plantilla cargada: se ve y se olvida en Ajustes
+function onceDataHtml(){if(!DATA||DATA.source!=="excel")return `<div class="hbbdd"><span><b>Plantilla de ejemplo.</b> Carga el Excel de plantilla con «Cargar documentos».</span></div>`;const d=new Date(DATA.loaded);
+  return `<div class="hbbdd"><span><b>Plantilla: ${DATA.players.length} jugadores.</b> Leída del Excel el ${d.toLocaleDateString("es-ES")} a las ${d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}.</span><button type="button" class="btn" data-hq="onceforget">Olvidar datos</button></div>`;}
+function onceForget(){DATA=EJEMPLO;lineups={};unavailable=new Set();selPos=null;try{localStorage.removeItem(LS)}catch(e){}propose();}
 
 // ---------------------------------------------------------------- imagen para WhatsApp (sin colores)
 // fuera de claude.ai: en el móvil abre el menú de compartir (WhatsApp, Drive…); en el ordenador, descarga normal
@@ -1183,7 +1196,7 @@ async function openImg(){
 }
 
 // ---------------------------------------------------------------- eventos
-$("#sysSeg").addEventListener("click",e=>{const k=e.target.closest("button")?.dataset.sys;if(!k)return;sys=k;selPos=null;const fresh=!lineups[sys];lu();if(fresh)propose();else{save();render();}});
+$("#sysSel").addEventListener("change",e=>{const k=e.target.value;if(!k||!SYS[k])return;sys=k;selPos=null;const fresh=!lineups[sys];lu();if(fresh)propose();else{save();render();}});
 $("#btnAuto").addEventListener("click",()=>{if(typeof recShow==="function"&&DATA&&DATA.source==="excel")recShow();else propose();});
 $("#phaseSeg").addEventListener("click",e=>{const k=e.target.closest("button")?.dataset.ph;if(!k)return;phase=k;render();});
 $("#rivBar").addEventListener("click",e=>{if(e.target.closest("#btnRiv")){ph.showRiv=!ph.showRiv;savePh();render();}});
@@ -1222,17 +1235,17 @@ $("#fileIn").addEventListener("change",async e=>{
       sess.items=sess.items.filter(id=>EJ.items.some(x=>x.id===id));
       saveEj();toEj=true;continue;
     }{
-      if(loadPlantillaWb(wb)){if(files.length===1){setTab(tab.startsWith("abp")||tab==="home"||tab==="plantilla"?tab:"once");}renderEj();if(tab.startsWith("abp"))renderAbp();if(tab==="plantilla")renderPlantilla();}
+      if(loadPlantillaWb(wb)){if(files.length===1){setTab(tab.startsWith("abp")||tab==="home"||tab==="ajustes"||tab==="plantilla"?tab:"once");}renderEj();if(tab.startsWith("abp"))renderAbp();if(tab==="plantilla")renderPlantilla();}
       else setTab("plantilla");
     }
    }
-   if(toEj)setTab(tab==="rival"||tab==="home"?tab:"ej");
+   if(toEj)setTab(tab==="rival"||tab==="home"||tab==="ajustes"?tab:"ej");
    if(imgs.length){const rivals=typeof rvRows==="function"?rvRows().map(r=>r.rival):[];const add={},miss=[];
      for(const f of imgs){const r=stcRivalForFile(f.name,rivals);if(!r){miss.push(f.name);continue;}add[stcNorm(r)]=await stcCrestData(f);}
      if(Object.keys(add).length)stcSaveCrests(add);
      if(miss.length)throw new Error(`Escudos: ${Object.keys(add).length} colocados. No sé de qué equipo son: ${miss.join(", ")}. Ponles el nombre del equipo al archivo o cárgalos desde la ficha de ese rival en Scouting.`);
      if(tab==="home"&&typeof renderHome==="function")renderHome();else if(tab==="rival"&&typeof renderRival==="function")renderRival();else if(tab==="ej")renderEj();}
-  }catch(err){if(tab==="home"&&typeof renderHome==="function"){homeMsg=err.message||String(err);renderHome();}else if(tab==="rival"&&typeof renderRival==="function"){rvMsg=err.message||String(err);renderRival();}else if(tab==="ej"){ejMsg=err.message||String(err);renderEj();}else if(tab.startsWith("abp")){abpMsg=err.message||String(err);renderAbp();}else{msg=err.message||String(err);renderBanner();}}
+  }catch(err){if((tab==="home"||tab==="ajustes")&&typeof renderHome==="function"){homeMsg=err.message||String(err);hmRe();}else if(tab==="rival"&&typeof renderRival==="function"){rvMsg=err.message||String(err);renderRival();}else if(tab==="ej"){ejMsg=err.message||String(err);renderEj();}else if(tab.startsWith("abp")){abpMsg=err.message||String(err);renderAbp();}else{msg=err.message||String(err);renderBanner();}}
   e.target.value="";
 });
 
@@ -1463,10 +1476,10 @@ function copyText(t,toastSel,ok){
   const fallback=()=>{const ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done();}catch(e){}ta.remove();};
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fallback);else fallback();
 }
-// el aviso de la BBDD cargada vive en Inicio › Datos y sincronización; aquí solo los ejemplos y los errores
+// el aviso de la BBDD cargada vive en Ajustes; aquí solo los ejemplos y los errores
 function renderEjBanner(){
   const b=$("#ejBanner");b.hidden=false;
-  if(EJ.source==="ejemplo"){b.className="banner";b.innerHTML=`<b>Ejercicios de ejemplo, inventados.</b><span>Carga BBDD_Ejercicios_Stadium_Casablanca.xlsx desde Inicio › «Datos y sincronización». El Excel se lee aquí y no se sube a ningún sitio; lo que se extrae se guarda en los datos del equipo.</span>`;}
+  if(EJ.source==="ejemplo"){b.className="banner";b.innerHTML=`<b>Ejercicios de ejemplo, inventados.</b><span>Carga BBDD_Ejercicios_Stadium_Casablanca.xlsx desde Ajustes (el engranaje de la portada). El Excel se lee aquí y no se sube a ningún sitio; lo que se extrae se guarda en los datos del equipo.</span>`;}
   else{b.className="banner";b.innerHTML="";b.hidden=!ejMsg;}
   if(ejMsg){b.insertAdjacentHTML("beforeend",`<span class="err">${esc(ejMsg)}</span>`);ejMsg="";}
 }
@@ -1558,7 +1571,7 @@ function calLine(x){const ps=calPrins(x);return `${calTipo(x)} / ${ps.length?ps.
 let wkOpen=new Set();
 function renderWeek(){
   const box=$("#wk");if(!box)return;const C=PLN.cal;
-  if(!C){box.innerHTML=`<div class="wkhead"><h2>Semana</h2></div><p class="note" style="margin:0">Carga el Excel del <b>calendario de temporada</b> (y, si quieres, el de <b>planificación anual</b>) desde Inicio › «Datos y sincronización» › «Cargar documentos»: aquí verás cada día de entreno con su sesión, el rival y el estado de cada principio. Puedes elegir varios archivos a la vez.</p>`;return;}
+  if(!C){box.innerHTML=`<div class="wkhead"><h2>Semana</h2></div><p class="note" style="margin:0">Carga el Excel del <b>calendario de temporada</b> (y, si quieres, el de <b>planificación anual</b>) desde Ajustes (el engranaje de la portada) › «Cargar documentos»: aquí verás cada día de entreno con su sesión, el rival y el estado de cada principio. Puedes elegir varios archivos a la vez.</p>`;return;}
   const cur=todayWeek();const n=wkSel??cur;const W=C.weeks.find(w=>w.n===n)||C.weeks[0];
   const l=Date.parse(W.lunes);const ss=C.sessions.filter(s=>{const t=Date.parse(s.date);return t>=l&&t<l+7*864e5;});
   const hasJ=/^J\d+$/.test(W.jor||"");const jrx=hasJ?new RegExp("^"+W.jor+"(?!\\d)"):null;
@@ -1605,14 +1618,14 @@ function renderWeek(){
 }
 $("#wk").addEventListener("toggle",e=>{const k=e.target.dataset&&e.target.dataset.wk;if(k){if(e.target.open)wkOpen.add(k);else wkOpen.delete(k);}},true);
 
-const TABS=[["home","#tabHome","#viewHome"],["plantilla","#tabPlantilla","#viewPlantilla"],["analista","#tabAnalista","#viewAnalista"],["psico","#tabPsico","#viewPsico"],["fisico","#tabFisico","#viewFisico"],["once","#tabOnce","#viewOnce"],["abp","#tabAbp","#viewAbp"],["abpd","#tabAbp","#viewAbp"],["ej","#tabEj","#viewEj"],["rival","#tabRival","#viewRival"]];
+const TABS=[["home","#tabHome","#viewHome"],["plantilla","#tabPlantilla","#viewPlantilla"],["analista","#tabAnalista","#viewAnalista"],["psico","#tabPsico","#viewPsico"],["fisico","#tabFisico","#viewFisico"],["ajustes","#tabAjustes","#viewAjustes"],["once","#tabOnce","#viewOnce"],["abp","#tabAbp","#viewAbp"],["abpd","#tabAbp","#viewAbp"],["ej","#tabEj","#viewEj"],["rival","#tabRival","#viewRival"]];
 function setTab(t){const prevTab=tab;tab=TABS.some(x=>x[0]===t)?t:"once";const cur=TABS.find(x=>x[0]===tab);if(tab==="plantilla"&&prevTab!=="plantilla"&&typeof plView!=="undefined"){plView="lista";plEdit=false;}
   [...new Set(TABS.map(x=>x[1]))].forEach(b=>$(b).setAttribute("aria-selected",TABS.some(([k,bb])=>bb===b&&k===tab)));
-  ["#viewHome","#viewPlantilla","#viewAnalista","#viewPsico","#viewFisico","#viewOnce","#viewEj","#viewAbp","#viewRival"].forEach(v=>{$(v).hidden=v!==cur[2];});
+  ["#viewHome","#viewPlantilla","#viewAnalista","#viewPsico","#viewFisico","#viewAjustes","#viewOnce","#viewEj","#viewAbp","#viewRival"].forEach(v=>{$(v).hidden=v!==cur[2];});
   if(tab==="abp"||tab==="abpd"){const m=tab==="abpd"?"def":"of";if(abp.mode!==m){abp.mode=m;abp.sel=null;}}
   $("#onceCtl").hidden=tab!=="once";
   $("#fileLbl").textContent=tab==="home"?"Cargar Excel":tab==="rival"?"Cargar Excel (calendario con scouting, BBDD)":tab==="ej"?"Cargar Excel (BBDD, calendario, planificación)":"Cargar Excel de plantilla";
-  saveEj();if(tab==="ej")renderEj();if(tab==="abp"||tab==="abpd"){saveAbp();renderAbp();}if(tab==="rival"&&typeof renderRival==="function")renderRival();if(tab==="home"&&typeof renderHome==="function")renderHome();if(tab==="plantilla"&&typeof renderPlantilla==="function")renderPlantilla();if(tab==="analista"&&typeof renderAnalista==="function")renderAnalista();if(tab==="psico"&&typeof renderPsico==="function")renderPsico();if(tab==="fisico"&&typeof renderFisico==="function")renderFisico();if(typeof afterTab==="function")afterTab();}
+  saveEj();if(tab==="ej")renderEj();if(tab==="abp"||tab==="abpd"){saveAbp();renderAbp();}if(tab==="rival"&&typeof renderRival==="function")renderRival();if(tab==="home"&&typeof renderHome==="function")renderHome();if(tab==="plantilla"&&typeof renderPlantilla==="function")renderPlantilla();if(tab==="analista"&&typeof renderAnalista==="function")renderAnalista();if(tab==="psico"&&typeof renderPsico==="function")renderPsico();if(tab==="fisico"&&typeof renderFisico==="function")renderFisico();if(tab==="ajustes"&&typeof renderAjustes==="function")renderAjustes();if(typeof afterTab==="function")afterTab();}
 $("#tabOnce").addEventListener("click",()=>setTab("once"));
 $("#tabEj").addEventListener("click",()=>setTab("ej"));
 $("#tabAbp").addEventListener("click",()=>setTab("abp"));
