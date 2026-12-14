@@ -70,8 +70,8 @@ function hmAmSemana(){try{if(typeof anaAmistosos!=="function"||!PLN.cal)return n
 const hmIso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 // qué hay cada día: entrenos (martes, miércoles y viernes de las semanas con competición o pretemporada) y partidos del calendario
 function hmDays(){const out={};const C=PLN&&PLN.cal;if(!C||!Array.isArray(C.weeks))return out;
-  C.weeks.forEach(w=>{if(/navidad|libre|santa|vacac/i.test(w.meso||"")||!w.lunes)return;const l=new Date(w.lunes+"T12:00:00");
-    [1,2,4].forEach(o=>{const d=new Date(l);d.setDate(d.getDate()+o);(out[hmIso(d)]=out[hmIso(d)]||{w:w.n}).ent=true;});});
+  // días de entreno de cada semana: martes, miércoles y viernes salvo que se hayan cambiado (Entrenamiento), más los que tengan sesión guardada
+  C.weeks.forEach(w=>{if(!w.lunes)return;(typeof trainDays==="function"?trainDays(w):[]).forEach(d=>{(out[d]=out[d]||{w:w.n}).ent=true;});});
   (C.sessions||[]).forEach(se=>{const o=out[se.date]=out[se.date]||{};if(se.items&&se.items.length){o.ent=true;o.items=se.items.map(i=>i.t);}
     if(se.match){const m=/^(J\d+)\s*·\s*(.+?)\s*\((CASA|FUERA)\)\s*$/i.exec(se.match);
       if(m)o.match={j:m[1],r:m[2],casa:/casa/i.test(m[3]),rest:stcRetirado(m[2])};else o.match={j:"",r:se.match,casa:false,rest:false};o.ent=false;}});
@@ -90,13 +90,30 @@ function hmCal(){const t=new Date();if(!hmMonth)hmMonth=new Date(t.getFullYear()
   for(let d=1;d<=days;d++){const k=hmIso(new Date(y,m,d));const o=D[k]||{};const mt=o.match;
     const chip=mt?(mt.rest?`<span class="cm rest"><span class="lg">Descanso</span><span class="sh">Desc.</span></span>`:mt.am?`<span class="cm match am">${stcCrest(mt.r)}<span class="lg">Amistoso</span><span class="sh">Am.</span><small>${mt.casa?"C":"F"}${o.hora?" "+esc(o.hora):""}</small></span>`:`<span class="cm match">${stcCrest(mt.r)}<span>${esc(mt.j||"Partido")}</span><small>${mt.casa?"C":"F"}${o.hora?" "+esc(o.hora):""}</small></span>`):o.ent?`<span class="cm ent${o.saved?" saved":""}"><i></i><span>${o.saved?"Sesión":"Entreno"}</span></span>`:"";
     const lbl=`${d} de ${HM_MES[m]}${mt?(mt.rest?": descanso":`: ${mt.j} ${mt.r}, ${mt.casa?"en casa":"fuera"}${o.hora?`, a las ${o.hora}`:""}`):o.ent?": entrenamiento":""}`;
-    const act=mt&&mt.am?`data-cal="am:${esc(mt.am)}"`:mt&&!mt.rest?`data-cal="rv:${esc(mt.r)}"`:o.w?`data-cal="wk:${o.w}"`:"";
+    let wk=o.w;if(wk==null)try{wk=weekOfDate(k);}catch(e){wk=null;}
+    const act=mt&&mt.am?`data-cal="am:${esc(mt.am)}"`:mt&&!mt.rest?`data-cal="rv:${esc(mt.r)}"`:wk!=null?`data-cal="dia:${k}"`:"";
     cells+=`<${act?"button type=\"button\"":"div"} class="cd${k===today?" today":""}${mt?" hasm":o.ent?" hase":""}" ${act} aria-label="${esc(lbl)}"${o.items?` title="${esc(o.items.join(" · "))}"`:""}><span class="dn">${d}</span>${chip}</${act?"button":"div"}>`;}
   return `<section class="hcal" aria-label="Calendario"><div class="hcal-h"><h2>${HM_MES[m][0].toUpperCase()+HM_MES[m].slice(1)} <span>${y}</span></h2><button type="button" class="btn" data-temp="1">Ver la temporada</button>
     <div class="hcal-nav"><button type="button" class="btn" data-mon="-1" aria-label="Mes anterior">‹</button><button type="button" class="btn" data-mon="0">Hoy</button><button type="button" class="btn" data-mon="1" aria-label="Mes siguiente">›</button></div></div>
     <div class="hcal-g" role="grid"><div class="cw">L</div><div class="cw">M</div><div class="cw">X</div><div class="cw">J</div><div class="cw">V</div><div class="cw">S</div><div class="cw">D</div>${cells}</div>
-    <p class="hcal-l">${has?`<span class="cm ent"><i></i><span>Entreno</span></span><span class="cm match"><span>J</span></span> Partido (C en casa, F fuera) <span class="cm match am"><span>Amistoso</span></span> <span class="cm rest">Descanso</span> · Pulsa un día para abrir su semana o el rival.`:"Carga el calendario de la temporada para ver entrenos y partidos."}</p></section>`;}
-function renderHome(){const box=$("#viewHome");if(!box)return;
+    <p class="hcal-l">${has?`<span class="cm ent"><i></i><span>Entreno</span></span><span class="cm match"><span>J</span></span> Partido (C en casa, F fuera) <span class="cm match am"><span>Amistoso</span></span> <span class="cm rest">Descanso</span> · Pulsa un partido para ver al rival, o cualquier otro día para preparar su sesión.`:"Carga el calendario de la temporada para ver entrenos y partidos."}</p></section>`;}
+// ---------------------------------------------------------------- próximo partido (ventana 2 en el móvil)
+const hmFirst=s=>String(s||"").split(/[.\n;]/).map(x=>x.trim()).filter(Boolean)[0]||"";
+function hmTblPos(name){try{if(typeof ligaTable!=="function")return null;const t=ligaTable();if(!t.length||!t.completa)return null;const k=stcNorm(name);if(!k)return null;
+  const i=t.findIndex(r=>{const n=stcNorm(r.id);return n===k||n.includes(k)||k.includes(n);});return i>=0?{pos:i+1,r:t[i]}:null;}catch(e){return null;}}
+const hmForm=a=>a&&a.length?`<span class="racha">${a.slice(-5).map(x=>`<i class="${x}">${x}</i>`).join("")}</span>`:"";
+function hmNextBig(n,f,l,lt){const th=hmTblPos(n),us=hmTblPos(ANA_US);const dano=hmFirst(f.dano),duele=hmFirst(f.duele);
+  const st=[th?[`${th.pos}º`,`${n} · ${th.r.pts} pts`]:null,us?[`${us.pos}º`,`Nosotros · ${us.r.pts} pts`]:null,f.resIda&&l&&l.k==="Vuelta"?[f.resIda,"Resultado de la ida"]:null,f.sistema?[f.sistema,"Su sistema"]:null].filter(Boolean);
+  const fm=[th&&th.r.last.length?`<span><b>${esc(n)}</b>${hmForm(th.r.last)}</span>`:"",us&&us.r.last.length?`<span><b>Nosotros</b>${hmForm(us.r.last)}</span>`:""].filter(Boolean);
+  const [j,...w]=(lt||"").split(" · ");
+  return `<div class="hnext big"><span class="k">Próximo partido${j?` · ${esc(j)}`:""}</span>
+    <div class="hnx-t">${stcCrest(n,"hnxc")}<b>${esc(n)}</b></div>
+    <span class="hnx-w">${esc(w.join(" · "))}${l?` · ${l.casa?"en casa":"fuera"}`:""}</span>
+    ${st.length?`<div class="hnx-s">${st.map(([v,k])=>`<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("")}</div>`:""}
+    ${fm.length?`<div class="hnx-f"><span class="k">Últimos 5</span>${fm.join("")}</div>`:""}
+    ${dano||duele?`<dl class="hnx-k">${dano?`<div><dt>Les hacemos daño</dt><dd>${esc(dano)}</dd></div>`:""}${duele?`<div><dt>Nos puede doler</dt><dd>${esc(duele)}</dd></div>`:""}</dl>`:""}
+    <div class="row"><button type="button" class="btn primary" data-go="once">Preparar la jornada</button><button type="button" class="btn" data-hq="rv:plan">Plan de partido</button><button type="button" class="btn" data-hq="rv:ficha">Ficha del rival</button></div></div>`;}
+function hmNextHtml(){
   let nx="";try{const L=RVS.live;
     const amH=(a,liga)=>`<div class="hnext"><span class="k">Próximo partido · amistoso</span><b>${stcCrest(a.rival)}${esc(a.rival)}</b><span>${esc(entFmt(a.fecha))}${a.hora?` · ${esc(a.hora)}`:""} · ${a.casa?"en casa":"fuera"}${liga?` · después, ${esc(liga)}`:""}</span>
         <div class="row"><button type="button" class="btn primary" data-go="once">Preparar el partido</button><button type="button" class="btn" data-cal="am:${esc(a.id)}">Abrir en Analista</button></div></div>`;
@@ -111,31 +128,60 @@ function renderHome(){const box=$("#viewHome");if(!box)return;
      else{const n=rvAutoNext();if(n){const f=rvFicha(n);const l=rvNextLeg(f);
       // día y hora reales si se han puesto en la semana (Entrenamiento)
       let lt=l?l.txt:"";try{if(l&&PLN.cal&&typeof wkMatch==="function"){const wm=wkMatch(weekOfDate(hmIso(l.d)));if(wm)lt=`${l.txt.split(" · ")[0]} · ${entFmt(wm.date)}${wm.hora?` · ${wm.hora}`:""}`;}}catch(e){}
-      nx=`<div class="hnext"><span class="k">Próximo partido</span><b>${stcCrest(n)}${esc(n)}</b><span>${l?`${esc(lt)} · ${l.casa?"en casa":"fuera"}`:""}${f.sistema?` · ${esc(f.sistema)}`:""}${f.resIda&&l&&l.k==="Vuelta"?` · ida ${esc(f.resIda)}`:""}</span>
-        <div class="row"><button type="button" class="btn primary" data-go="once">Preparar la jornada</button><button type="button" class="btn" data-hq="rv:plan">Plan de partido</button><button type="button" class="btn" data-hq="rv:ficha">Ficha</button></div></div>`;}}}}catch(e){}
+      nx=hmNextBig(n,f,l,lt);}}}}catch(e){}
+  return nx||`<div class="hnext"><span class="k">Próximo partido</span><b>Sin calendario</b><span>Carga el calendario de la temporada en «Datos y sincronización».</span></div>`;}
+// ---------------------------------------------------------------- portada: en el móvil, ventanas enteras (menú ↔ liga, próximo partido, calendario)
+let hmHzPos=0;
+const HM_BACK=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
+function hmLigaPaint(){const L=$("#hmLiga");if(!L||typeof ligaHtml!=="function")return;const st=L.scrollTop;L.innerHTML=ligaHtml();L.scrollTop=st;}
+function renderHome(){const box=$("#viewHome");if(!box)return;
+  const hz0=$("#hmHz"),lg0=$("#hmLiga");const hzL=hz0?hz0.scrollLeft:0,lgT=lg0?lg0.scrollTop:0;
+  const nx=hmNextHtml();
   const menu=HM_MENU.map(it=>`<button type="button" class="mb${it.soon?" soon":""}" style="--mc:${it.c};--mi:${it.i}" ${it.soon?`data-soon="${it.t}"`:`data-go="${it.go}"`}>
      <span class="mbi">${HM_SVG(it.ic)}</span><span class="mbt"><b>${it.t}</b><span>${esc(hmStatus(it.k))}</span></span><span class="mbc" aria-hidden="true">›</span></button>`).join("");
-  box.innerHTML=`${homeMsg?`<div class="banner"><b>Aviso.</b><span>${esc(homeMsg)}</span></div>`:""}
+  const head=cls=>`<header class="hm-head ${cls}" aria-label="Equipo"><div class="htxt"><div class="club">Stadium Casablanca</div><h2>Juvenil B</h2><p>Primera Juvenil · Temporada 26/27</p></div><div class="crestslot">${hmCrest()}</div></header>`;
+  box.innerHTML=`${head("hm-head-big")}
+   <div class="hm-pages" id="hmPages">
+     <section class="hm-pg hm-p1" data-pg="0" aria-label="Menú y liga">
+       <div class="hm-hz" id="hmHz">
+         <div class="hm-hpg hm-main" data-hp="0">${head("hm-head-sm")}
+           <nav class="hm-menu" aria-label="Secciones">${menu}</nav>
+           <div class="hm-hdots"><button type="button" data-hz="0" aria-current="true">Menú</button><button type="button" data-hz="1">Liga ›</button></div></div>
+         <section class="hm-hpg hm-liga" data-hp="1" id="hmLiga" aria-label="Liga">${typeof ligaHtml==="function"?ligaHtml():""}</section>
+       </div></section>
+     <section class="hm-pg hm-p2 hm-next" data-pg="1" aria-label="Próximo partido">${nx}</section>
+     <section class="hm-pg hm-p3" data-pg="2" aria-label="Calendario">
+       <div class="hm-cal">${hmCal()}</div>
+       ${homeMsg?`<div class="banner"><b>Aviso.</b><span>${esc(homeMsg)}</span></div>`:""}
    ${hmImp&&hmImp.pack?`<div class="banner"><b>¿Añadir «${esc(hmImp.pack.titulo||"paquete de datos")}»?</b><span>Añade ${esc(hmImp.desc)}. No borra nada más${window.STC_CLOUD&&STC_CLOUD.eid?" y se sube a la nube del equipo":""}.</span><button type="button" class="btn primary" data-hq="impok">Añadir</button><button type="button" class="btn" data-hq="impno">Cancelar</button></div>`:hmImp?`<div class="banner"><b>¿Importar la copia del ${esc(hmImp.fecha)}?</b><span>Sustituye ${hmImp.n} ${hmImp.n===1?"bloque":"bloques"} de datos de este dispositivo${window.STC_CLOUD&&STC_CLOUD.eid?" y de la nube del equipo":""}.</span><button type="button" class="btn primary" data-hq="impok">Importar</button><button type="button" class="btn" data-hq="impno">Cancelar</button></div>`:""}
-   <header class="hm-head" aria-label="Equipo"><div class="htxt"><div class="club">Stadium Casablanca</div><h2>Juvenil B</h2><p>Primera Juvenil · Temporada 26/27</p></div><div class="crestslot">${hmCrest()}</div></header>
-   <div class="hm-body">
-     <div class="hm-next">${nx||`<div class="hnext"><span class="k">Próximo partido</span><b>Sin calendario</b><span>Carga el calendario de la temporada en «Datos y sincronización».</span></div>`}</div>
-     <nav class="hm-menu" aria-label="Secciones">${menu}</nav>
-     <div class="hm-cal">${hmCal()}</div>
-   </div>
    <details class="hadmin" id="hAdmin"${hmAdminOpen?" open":""}><summary><span aria-hidden="true">☁️</span> Datos y sincronización · <span id="cloudSum">…</span></summary>
      <div class="hadmin-b">
        <div class="hload"><label class="btn primary" for="fileIn">${HM_UP}Cargar documentos</label><button type="button" class="btn" data-hq="export">Exportar copia</button><label class="btn" for="impIn">Importar copia</label><input type="file" id="impIn" accept=".json,application/json" hidden>${hmFiles&&!homeMsg?`<span class="hok">${esc(hmFiles)}</span>`:""}${hmExpMsg?`<span class="hok">${esc(hmExpMsg)}</span>`:""}</div>
        <section class="cloudbox" id="cloudBox" aria-label="Nube del cuerpo técnico" aria-live="polite"></section>
+       ${typeof ejBbddHtml==="function"?ejBbddHtml():""}
        <p class="hfoot">«Cargar documentos» admite la plantilla, el calendario, la planificación, la BBDD de ejercicios y los escudos, varios a la vez. Los datos se guardan en este dispositivo y, si entras con tu cuenta, en la nube del equipo.</p>
-     </div></details>`;
+     </div></details>
+     </section>
+   </div>
+   <nav class="hm-vdots" aria-label="Ventanas de la portada">${["Menú","Próximo partido","Calendario"].map((t,i)=>`<button type="button" data-pgo="${i}" aria-label="${t}"${i?"":` aria-current="true"`}></button>`).join("")}</nav>`;
+  const hz=$("#hmHz");if(hz){hz.scrollLeft=hzL;hmHzDots();}const lg=$("#hmLiga");if(lg)lg.scrollTop=lgT;
+  hmPgWatch();
   if(window.STC_cloudPaint)window.STC_cloudPaint();}
-$("#viewHome").addEventListener("toggle",e=>{if(e.target.id==="hAdmin")hmAdminOpen=e.target.open;},true);
+// puntos: horizontal (menú/liga) y vertical (ventanas)
+function hmHzDots(){const hz=$("#hmHz");if(!hz)return;const i=Math.round(hz.scrollLeft/Math.max(1,hz.clientWidth));hmHzPos=i;
+  document.querySelectorAll(".hm-hdots [data-hz]").forEach(b=>{if(+b.dataset.hz===i)b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");});}
+let hmPgObs=null;
+function hmPgWatch(){if(hmPgObs)hmPgObs.disconnect();if(!("IntersectionObserver" in window))return;
+  hmPgObs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting&&e.intersectionRatio>=.5){const i=e.target.dataset.pg;document.querySelectorAll(".hm-vdots [data-pgo]").forEach(b=>{if(b.dataset.pgo===i)b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");});}});},{threshold:[.5]});
+  document.querySelectorAll(".hm-pg").forEach(p=>hmPgObs.observe(p));
+  const hz=$("#hmHz");if(hz)hz.addEventListener("scroll",()=>{clearTimeout(hz._t);hz._t=setTimeout(hmHzDots,60);},{passive:true});}
+function hmSnap(){document.documentElement.classList.toggle("hm-snap",typeof tab!=="undefined"&&tab==="home");}
+$("#viewHome").addEventListener("toggle",e=>{if(e.target.id==="hAdmin")hmAdminOpen=e.target.open;const lg=e.target.dataset&&e.target.dataset.lg;if(lg&&typeof ligaOpen!=="undefined"){if(e.target.open)ligaOpen.add(lg);else ligaOpen.delete(lg);}},true);
 $("#viewHome").addEventListener("click",e=>{if(e.target.closest("#hAdmin > summary"))window.STC_adminTouched=true;});
 function hmGo(a){const [kind,v]=a.split(":");
   if(kind==="go"){setTab(v);}
   else if(kind==="ph"){try{phase=v;}catch(e){}setTab("once");try{render();}catch(e){}}
-  else if(kind==="ej"){setTab("ej");const el=document.querySelector(v);if(el)setTimeout(()=>el.scrollIntoView({behavior:"smooth",block:"start"}),30);return;}
+  else if(kind==="ej"){if(typeof ejSub!=="undefined"){ejSub="semana";ejWin=null;}setTab("ej");const el=document.querySelector(v);if(el)setTimeout(()=>el.scrollIntoView({behavior:"smooth",block:"start"}),30);return;}
   else if(kind==="rv"){try{RVS.sub=v;saveRival();}catch(e){}setTab("rival");}
   window.scrollTo({top:0});}
 // copia de seguridad: todo lo que la pizarra guarda en este navegador, en un JSON
@@ -193,6 +239,9 @@ function hmPackApply(d){const out=[];const P=(DATA&&DATA.players||[]).map(p=>p.n
   return out;}
 $("#viewHome").addEventListener("change",e=>{if(e.target.id!=="impIn")return;const f=e.target.files&&e.target.files[0];e.target.value="";if(f)hmReadCopy(f);});
 $("#viewHome").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.hz!=null){const hz=$("#hmHz");if(hz)hz.scrollTo({left:+b.dataset.hz*hz.clientWidth,behavior:"smooth"});return;}
+  if(b.dataset.pgo!=null){const pg=document.querySelector(`.hm-pg[data-pg="${b.dataset.pgo}"]`);if(pg)pg.scrollIntoView({behavior:"smooth",block:"start"});return;}
+  if(b.dataset.aact&&typeof ligaAct==="function"&&ligaAct(b.dataset.aact,b,$("#hmLiga")||document)){renderHome();return;}
   if(b.dataset.hq==="export"){hmExport(b);return;}
   if(b.dataset.hq==="impno"){hmImp=null;renderHome();return;}
   if(b.dataset.hq==="impok"&&hmImp&&hmImp.pack){const d=hmImp.pack,desc=hmImp.desc;hmImp=null;let r=null;try{r=hmPackApply(d);}catch(err){homeMsg="No se ha podido añadir el paquete: "+(err.message||err);renderHome();return;}
@@ -205,13 +254,15 @@ $("#viewHome").addEventListener("click",e=>{const b=e.target.closest("button");i
     hmExpMsg=`Copia importada: ${n} ${n===1?"bloque":"bloques"} de datos.`;
     if(window.STC_reload)window.STC_reload();else renderHome();return;}
   if(b.dataset.go){setTab(b.dataset.go);window.scrollTo({top:0});return;}
-  if(b.dataset.temp){if(typeof ejSub!=="undefined")ejSub="temporada";setTab("ej");window.scrollTo({top:0});return;}
+  if(b.dataset.temp){if(typeof ejSub!=="undefined"){ejSub="temporada";ejWin=null;}setTab("ej");window.scrollTo({top:0});return;}
   if(b.dataset.mon!=null){const t=new Date();hmMonth=b.dataset.mon==="0"?new Date(t.getFullYear(),t.getMonth(),1):new Date(hmMonth.getFullYear(),hmMonth.getMonth()+(+b.dataset.mon),1);renderHome();return;}
   if(b.dataset.cal){const [k,v]=b.dataset.cal.split(/:(.*)/s);
     if(k==="am"){try{anaSub="partidos";anaSel=v;anaVid=false;}catch(err){}setTab("analista");window.scrollTo({top:0});return;}
-    if(k==="wk"){wkSel=+v;savePl();if(typeof ejSub!=="undefined")ejSub="semana";setTab("ej");setTimeout(()=>{const w=$("#wk");if(w)w.scrollIntoView({behavior:"smooth",block:"start"});},30);return;}
+    if(k==="dia"){if(typeof ejOpenDay==="function")ejOpenDay(v);return;}
+    if(k==="wk"){wkSel=+v;savePl();if(typeof ejSub!=="undefined"){ejSub="semana";ejWin=null;}setTab("ej");setTimeout(()=>{const w=$("#wk");if(w)w.scrollIntoView({behavior:"smooth",block:"start"});},30);return;}
     if(k==="rv"){try{const r=rvRows().find(x=>stcNorm(x.rival)&&(stcNorm(v).includes(stcNorm(x.rival))||stcNorm(x.rival).includes(stcNorm(v))));RVS.sel=r?r.rival:v;RVS.selFor=rvAutoNext();RVS.sub="ficha";saveRival();}catch(err){}setTab("rival");window.scrollTo({top:0});return;}}
   if(b.dataset.soon){homeMsg=`${b.dataset.soon} está en construcción: llega en las próximas entregas.`;renderHome();window.scrollTo({top:0});return;}
+  if(b.dataset.hq==="ejforget"){if(typeof ejForget==="function")ejForget();renderHome();return;}
   if(b.dataset.hq)hmGo(b.dataset.hq);});
 // ABP: un solo bloque con «A favor / En contra»
 $("#abpMode").addEventListener("click",e=>{const m=e.target.closest("button")?.dataset.m;if(m&&m!==tab)setTab(m);});
@@ -222,14 +273,14 @@ const HM_TITLES={psico:["Psicología","psico","#C9B6F0"],fisico:["Preparador fí
     const pls=e.target.closest("[data-plsub]");if(pls){plTab=pls.dataset.plsub;plView="lista";plEdit=false;hmSecbar();renderPlantilla();window.scrollTo({top:0});return;}
     const as=e.target.closest("[data-asub]");if(as){anaSub=as.dataset.asub;hmSecbar();renderAnalista();window.scrollTo({top:0});return;}
     const fs=e.target.closest("[data-fsub]");if(fs){fisSub=fs.dataset.fsub;hmSecbar();renderFisico();window.scrollTo({top:0});return;}
-    const es=e.target.closest("[data-esub]");if(es){ejSub=es.dataset.esub;hmSecbar();if(ejSub==="semana"&&typeof renderEj==="function")renderEj();else if(typeof ejApplySub==="function")ejApplySub();window.scrollTo({top:0});return;}
+    const es=e.target.closest("[data-esub]");if(es){ejGo(es.dataset.esub,null);return;}
     const j=e.target.closest("[data-jsub]");if(j&&j.dataset.jsub!==tab&&!(j.dataset.jsub==="abp"&&tab==="abpd"))setTab(j.dataset.jsub);});})();
 function hmSecbar(){const d=$("#secbar");if(!d)return;const T=HM_TITLES[tab];if(!T){d.innerHTML="";return;}
-  d.innerHTML=`<button type="button" class="back" data-home aria-label="Volver al inicio"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="crestslot">${hmCrest()}</span></button><h1 class="sectitle" style="--sc:${T[2]}">${HM_SVG(T[1],"sti")}${T[0]}</h1>${tab==="plantilla"&&typeof plTab!=="undefined"?`<div class="seg jsub" role="group" aria-label="Apartados de la plantilla">${[["jug","Jugadores"],["pdi","Desarrollo"]].map(([k,t])=>`<button type="button" data-plsub="${k}" aria-pressed="${plTab===k}">${t}</button>`).join("")}</div>`:""}${tab==="analista"&&typeof anaSub!=="undefined"?`<div class="seg jsub" role="group" aria-label="Apartados del analista">${[["partidos","Partidos"],["jugadores","Jugadores"],["final","Finalización"],["liga","Liga"]].map(([k,t])=>`<button type="button" data-asub="${k}" aria-pressed="${anaSub===k}">${t}</button>`).join("")}</div>`:""}${tab==="fisico"&&typeof fisSub!=="undefined"?`<div class="seg jsub" role="group" aria-label="Apartados del preparador físico">${[["tests","Tests"],["carga","Carga"]].map(([k,t])=>`<button type="button" data-fsub="${k}" aria-pressed="${fisSub===k}">${t}</button>`).join("")}</div>`:""}${tab==="ej"&&typeof ejSub!=="undefined"?`<div class="seg jsub" role="group" aria-label="Apartados de entrenamiento"><button type="button" data-esub="semana" aria-pressed="${ejSub!=="temporada"&&ejSub!=="modelo"}">Semana</button><button type="button" data-esub="temporada" aria-pressed="${ejSub==="temporada"}">Temporada</button><button type="button" data-esub="modelo" aria-pressed="${ejSub==="modelo"}">Modelo</button></div>`:""}${["once","abp","abpd"].includes(tab)?`<div class="seg jsub" role="group" aria-label="Apartados de la jornada"><button type="button" data-jsub="once" aria-pressed="${tab==="once"}">Alineación</button><button type="button" data-jsub="abp" aria-pressed="${tab!=="once"}">ABP</button></div>`:""}`;}
+  d.innerHTML=`<button type="button" class="back" data-home aria-label="Volver al inicio"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="crestslot">${hmCrest()}</span></button><h1 class="sectitle" style="--sc:${T[2]}">${HM_SVG(T[1],"sti")}${T[0]}</h1>${tab==="plantilla"&&typeof plTab!=="undefined"?`<div class="seg jsub" role="group" aria-label="Apartados de la plantilla">${[["jug","Jugadores"],["pdi","Desarrollo"]].map(([k,t])=>`<button type="button" data-plsub="${k}" aria-pressed="${plTab===k}">${t}</button>`).join("")}</div>`:""}${tab==="analista"&&typeof anaSub!=="undefined"?`<div class="seg jsub" role="group" aria-label="Apartados del analista">${[["partidos","Partidos"],["jugadores","Jugadores"],["final","Finalización"]].map(([k,t])=>`<button type="button" data-asub="${k}" aria-pressed="${anaSub===k}">${t}</button>`).join("")}</div>`:""}${tab==="fisico"&&typeof fisSub!=="undefined"?`<div class="seg jsub" role="group" aria-label="Apartados del preparador físico">${[["tests","Tests"],["carga","Carga"]].map(([k,t])=>`<button type="button" data-fsub="${k}" aria-pressed="${fisSub===k}">${t}</button>`).join("")}</div>`:""}${tab==="ej"&&typeof ejSub!=="undefined"?`<div class="seg jsub ejtabs" role="group" aria-label="Apartados de entrenamiento">${EJ_SUBS.map(([k,t])=>`<button type="button" data-esub="${k}" aria-pressed="${ejSub===k}">${t}</button>`).join("")}</div>`:""}${["once","abp","abpd"].includes(tab)?`<div class="seg jsub" role="group" aria-label="Apartados de la jornada"><button type="button" data-jsub="once" aria-pressed="${tab==="once"}">Alineación</button><button type="button" data-jsub="abp" aria-pressed="${tab!=="once"}">ABP</button></div>`:""}`;}
 $("#fileIn").addEventListener("change",e=>{const fs=[...(e.target.files||[])];if(!fs.length)return;
   homeMsg="";hmFiles="Cargado: "+fs.map(f=>f.name.replace(/\.[a-z0-9]+$/i,"")).join(" · ");
   setTimeout(()=>{if(tab==="home")renderHome();},1500);});
-function afterTab(){document.body.dataset.tab=tab;if(tab!=="home"){homeMsg="";hmFiles="";hmExpMsg="";}const mm=$("#abpMode");if(mm)[...mm.children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===tab));hmSecbar();}
+function afterTab(){document.body.dataset.tab=tab;hmSnap();if(tab!=="home"){homeMsg="";hmFiles="";hmExpMsg="";}const mm=$("#abpMode");if(mm)[...mm.children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===tab));hmSecbar();}
 // iconos y color de cada pestaña
 Object.entries(HM_TABIC).forEach(([id,ic])=>{const b=document.getElementById(id);if(!b)return;b.insertAdjacentHTML("afterbegin",HM_SVG(ic,"ti"));b.style.setProperty("--sc",HM_TABCOL[id]);});
 // cuadros de texto que crecen solos donde el navegador no sabe hacerlo con CSS (field-sizing)

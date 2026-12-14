@@ -201,16 +201,18 @@ function ptComboTxt(b,md){if(!b)return "";const L=b.ev.L,o=b.ev.o;return `${Math
 // la fecha del día de la semana n que corresponde a un MD (si hay entreno ese día)
 function ptDayOf(n,md){const C=PLN.cal;const W=C&&C.weeks.find(w=>w.n===n);if(!W)return "";return trainDays(W).find(d=>(mdFor(n,mcDow(d))||{1:"MD-5",2:"MD-4",4:"MD-2"}[mcDow(d)])===md)||"";}
 // bloque de recomendaciones del panel «Sesión»
-function ptRecSessHtml(){if(!PLN.cal||!EJ||!EJ.items||!EJ.items.length)return "";const n=wkSel??todayWeek();const md=sess.day;if(md==="Libre")return "";
-  const d=ptDayOf(n,md);const c=ptCtx(n,md,d);if(!c)return "";const R=ptRec(c);if(!R)return "";const bestIds=R.best?R.best.xs.map(o=>o.x.id):[];
+function ptRecSessHtml(){if(!PLN.cal||!EJ||!EJ.items||!EJ.items.length)return "";let n=wkSel??todayWeek();if(sess.date){try{const w=weekOfDate(sess.date);if(w!=null)n=w;}catch(e){}}const md=sess.day;if(md==="Libre")return "";
+  const d=sess.date||ptDayOf(n,md);const c=ptCtx(n,md,d);if(!c)return "";const R=ptRec(c);if(!R)return "";const bestIds=R.best?R.best.xs.map(o=>o.x.id):[];
   const tgt=c.foco||c.pri;const T=MC_T[c.micro];
   const li=o=>{const x=o.x;const inS=sess.items.includes(x.id);return `<li class="${bestIds.includes(x.id)?"best":""}"><button type="button" class="addbtn" data-prec-add="${esc(x.id)}" aria-pressed="${inS}" aria-label="${inS?"Quitar de":"Añadir a"} la sesión ${esc(x.id)}">${inS?"✓":"+"}</button>
     <span class="pr-t"><b>${esc(x.id)}</b> ${esc(x.nombre)}</span><span class="pr-m">${x.total?x.total+"' · ":""}${lvlBars(x.cf)}${o.why.slice(0,3).map(w=>`<i>${esc(w)}</i>`).join("")}</span></li>`;};
-  return `<details class="prec" open><summary><span class="pr-h">Recomendados para ${d?esc(entFmt(d)):"el día"} · ${esc(md)}${MD_TEN[md]?` · ${esc(MD_TEN[md])}`:""}</span>
+  return `<details class="prec"${sess.items.length<3?" open":""}><summary><span class="pr-h">Recomendados para ${d?esc(entFmt(d)):"el día"} · ${esc(md)}${MD_TEN[md]?` · ${esc(MD_TEN[md])}`:""}</span>
       <span class="pr-s">${mcChip(c.micro)} ${T?esc(T.n):""}${tgt?` · ${c.foco?"foco":"principal"}: ${esc(ptLabel(tgt.key))}`:" · sin principio elegido para la semana"}</span></summary>
     ${R.best?`<div class="prbest"><div><b>Combinación recomendada:</b> ${R.best.xs.map(o=>esc(o.x.id)).join(" → ")}<br><span class="muted">${esc(ptComboTxt(R.best,md))}</span></div><button type="button" class="btn primary" data-prec-use="${esc(bestIds.join("|"))}">Cargar en la sesión</button></div>`:""}
     <div class="prgrid">${PT_SLOT.map(([k,t,dd])=>`<div class="prslot"><h4>${t} <small>${dd}</small></h4>${R.pick[k].length?`<ol>${R.pick[k].map(li).join("")}</ol>`:`<p class="muted">Nada en la BBDD que encaje.</p>`}<button type="button" class="btn ghost" data-ia-open="${k}">Pedir uno nuevo a Claude</button></div>`).join("")}</div>
     <p class="pr-n muted">Se elige por el principio de la semana (o el foco del día), el MD, el espacio, el tipo de microciclo, los jugadores de hoy y lo que se ha hecho hace poco. La combinación además cuadra minutos, la carga del día y el reparto de tareas del microciclo.</p></details>`;}
+// propuesta corta en cada día de la «Semana»: solo los ejercicios
+function ptRecDayIds(n,md,d){if(!EJ||!EJ.items||!EJ.items.length||!md||/^MD\+|^MD$/.test(md))return [];const c=ptCtx(n,md,d);const R=c?ptRec(c):null;return R&&R.best?R.best.xs.map(o=>o.x.id):[];}
 // propuesta corta en cada día de la «Semana»
 function ptRecDayHtml(n,md,d){if(!EJ||!EJ.items||!EJ.items.length||!md||/^MD\+|^MD$/.test(md))return "";const c=ptCtx(n,md,d);const R=ptRec(c);if(!R||!R.best)return "";
   const ids=R.best.xs.map(o=>o.x.id);return `<div class="prday"><span><b>Propuesta:</b> ${ids.map(esc).join(" + ")} <small class="muted">· ${Math.round(R.best.ev.L.min)}' · ${R.best.ev.L.ua} UA</small></span><button type="button" class="btn" data-prec-use="${esc(ids.join("|"))}" data-prec-md="${esc(md)}">Preparar con esta propuesta</button></div>`;}
@@ -244,9 +246,8 @@ function renderTemporada(){const box=$("#temporada");if(!box)return;const C=PLN.
   rows.push(`<span class="tpl">Partido</span>${G.map(g=>`<span class="${cc(g)}" data-tpw="${g.n}">${resOf(g)}</span>`).join("")}`);
   rows.push(`<span class="tpl">Carga de los entrenos</span>${G.map((g,i)=>`<span class="${cc(g)} tpldc" data-tpw="${g.n}">${ldCell(L[i],g)}</span>`).join("")}`);
   PT_MOM.forEach(([m,mn])=>{const ps=ptActive().filter(p=>p.mom===m);if(!ps.length)return;rows.push(`<span class="tpgrp">${esc(m)} · ${esc(mn)}</span>`);
-    ps.forEach(p=>{rows.push(`<span class="tpl tpp" title="Prioridad ${p.p}">${p.p===1?`<b class="p1">P1</b> `:""}${esc(p.n)}</span>${G.map(g=>{const k=marks[g.n]||{};const v=k.pri===p.id?`<i class="mk pri" title="Principal"></i>`:k.sec===p.id?`<i class="mk sec" title="Secundario"></i>`:k.ses&&k.ses.has(p.id)?`<i class="mk ses" title="Trabajado en sesiones"></i>`:"";return `<span class="${cc(g)}" data-tpw="${g.n}">${v}</span>`;}).join("")}`);});});
-  box.innerHTML=`<div class="wkhead"><div><h2>Temporada 2026/27</h2><div class="muted" style="font-size:12.5px">${NW} semanas · pulsa una semana para editarla</div></div>
-      <div class="wknav"><button type="button" class="btn" data-esub-go="modelo">Modelo de juego y mesociclos</button></div></div>
+    ps.forEach(p=>{rows.push(`<span class="tpl tpp" title="Prioridad ${p.p}">${p.p>=1&&p.p<=3?`<b class="pp p${p.p}">P${p.p}</b> `:""}${esc(p.n)}</span>${G.map(g=>{const k=marks[g.n]||{};const v=k.pri===p.id?`<i class="mk pri" title="Principal"></i>`:k.sec===p.id?`<i class="mk sec" title="Secundario"></i>`:k.ses&&k.ses.has(p.id)?`<i class="mk ses" title="Trabajado en sesiones"></i>`:"";return `<span class="${cc(g)}" data-tpw="${g.n}">${v}</span>`;}).join("")}`);});});
+  box.innerHTML=`<div class="wkhead"><div><h2>Temporada 2026/27</h2><div class="muted" style="font-size:12.5px">${NW} semanas · pulsa una semana para editarla</div></div></div>
     <div class="tpwrap" id="tpWrap"><div class="tpmap" style="--nw:${NW}" role="grid" aria-label="Mapa de la temporada por semanas">${rows.join("")}</div></div>
     <div class="tpleg"><span><i class="mk pri"></i>Principal</span><span><i class="mk sec"></i>Secundario</span><span><i class="mk ses"></i>Trabajado en sesiones</span>
       <span class="fsleg"><span class="band">Carga objetivo</span><span class="plan">Planificada</span><span class="real">Real (RPE)</span></span>
@@ -283,8 +284,7 @@ function renderModelo(){const box=$("#modelo");if(!box)return;const all=ptAll();
       <div class="ptsubs">${p.subs.map((x,i)=>`<span class="ptsub" title="${esc(x.c||"")}">${esc(x.n)}<button type="button" data-pt-subdel="${p.id}|${i}" aria-label="Quitar ${esc(x.n)}">×</button></span>`).join("")}<input class="txtin ptsubin" data-pt-subadd="${p.id}" placeholder="+ subprincipio" aria-label="Añadir subprincipio a ${esc(p.n)}"></div>
       ${p.custom||p.lib?`<button type="button" class="btn ghost" data-pt-del="${p.id}">${p.custom?"Borrar":"Devolver a la biblioteca"}</button>`:""}</div>`;};
   const act=all.filter(p=>!p.lib||p.on);const lib=all.filter(p=>p.lib&&!p.on);
-  box.innerHTML=`<div class="wkhead"><div><h2>Modelo de juego</h2><div class="muted" style="font-size:12.5px">El catálogo de principios manda en toda la app: desplegables de la temporada, recomendaciones y propuestas de la IA.</div></div>
-      <div class="wknav"><button type="button" class="btn" data-esub-go="temporada">Ver la temporada</button></div></div>
+  box.innerHTML=`<div class="wkhead"><div><h2>Modelo de juego</h2><div class="muted" style="font-size:12.5px">El catálogo de principios manda en toda la app: desplegables de la temporada, recomendaciones y propuestas de la IA.</div></div></div>
     <label class="f">Modelo vigente (resumen)<textarea class="txtin" data-mo="modelo" rows="3">${esc(modelo)}</textarea></label>
     <section class="ptcat"><h3>Principios de nuestro modelo</h3>${PT_MOM.map(([m,mn])=>{const ps=act.filter(p=>p.mom===m);return `<div class="ptmom"><h4>${esc(m)} · ${esc(mn)}</h4>${ps.map(row).join("")||`<p class="muted">Ninguno.</p>`}</div>`;}).join("")}
       <div class="ptnew"><select id="ptNewMom" aria-label="Momento del nuevo principio">${PT_MOM.map(([m,mn])=>`<option value="${m}">${m} · ${esc(mn)}</option>`).join("")}</select><input class="txtin" id="ptNewName" placeholder="Nuevo principio" aria-label="Nombre del nuevo principio"><button type="button" class="btn" data-pt-new>Añadir</button></div></section>
@@ -308,7 +308,7 @@ function tpRefocus(sel){setTimeout(()=>{const e=document.querySelector(sel);if(e
 (()=>{const tp=$("#temporada");if(tp){
     tp.addEventListener("click",e=>{const w=e.target.closest("[data-tpw]");if(w){tpSel=+w.dataset.tpw;renderTemporada();const ed=$("#tpEd");if(ed&&w.closest(".tplist"))ed.scrollIntoView({behavior:"smooth",block:"start"});tpRefocus(`.tpn[data-tpw="${tpSel}"]`);return;}
       if(e.target.closest("[data-tpprev],[data-tpnext]")){const C=PLN.cal;const nx=e.target.closest("[data-tpnext]")?1:-1;const ns=Math.min(C.weeks[C.weeks.length-1].n,Math.max(C.weeks[0].n,tpSel+nx));tpSel=ns;renderTemporada();tpRefocus(nx>0?"[data-tpnext]":"[data-tpprev]");return;}
-      const op=e.target.closest("[data-tp-open]");if(op){wkSel=+op.dataset.tpOpen;savePl();ejSub="semana";if(typeof hmSecbar==="function")hmSecbar();renderEj();window.scrollTo({top:0});return;}
+      const op=e.target.closest("[data-tp-open]");if(op){wkSel=+op.dataset.tpOpen;savePl();ejSub="semana";ejWin=null;if(typeof hmSecbar==="function")hmSecbar();renderEj();window.scrollTo({top:0});return;}
       const rs=e.target.closest("[data-tp-reset]");if(rs){delete MAC.sem[+rs.dataset.tpReset];saveMac();ptCache=null;renderTemporada();return;}
       const go=e.target.closest("[data-esub-go]");if(go){ejSub=go.dataset.esubGo;if(typeof hmSecbar==="function")hmSecbar();ejApplySub();window.scrollTo({top:0});}});
     tp.addEventListener("change",e=>{const t=e.target;const k=t.dataset&&t.dataset.mc;if(!k)return;const n=tpSel;
@@ -338,7 +338,7 @@ function tpRefocus(sel){setTimeout(()=>{const e=document.querySelector(sel);if(e
   const onRec=e=>{const a=e.target.closest("[data-prec-add]");if(a){toggleSess(a.dataset.precAdd);return true;}
     const u=e.target.closest("[data-prec-use]");if(u){const ids=u.dataset.precUse.split("|").filter(id=>EJ.items.some(x=>x.id===id));if(u.dataset.precMd)sess.day=u.dataset.precMd;sess.items=ids;saveEj();renderEj();
       const s=$("#sess");if(s&&u.dataset.precMd)s.scrollIntoView({behavior:"smooth",block:"start"});return true;}
-    const ed=e.target.closest("[data-tp-edit]");if(ed){tpSel=+ed.dataset.tpEdit;ejSub="temporada";if(typeof hmSecbar==="function")hmSecbar();ejApplySub();setTimeout(()=>{const x=$("#tpEd");if(x)x.scrollIntoView({block:"start"});},0);return true;}
+    const ed=e.target.closest("[data-tp-edit]");if(ed){tpSel=+ed.dataset.tpEdit;ejSub="temporada";ejWin=null;if(typeof hmSecbar==="function")hmSecbar();ejApplySub();setTimeout(()=>{const x=$("#tpEd");if(x)x.scrollIntoView({block:"start"});},0);return true;}
     return false;};
   const ss=$("#sess");if(ss)ss.addEventListener("click",onRec);const wk=$("#wk");if(wk)wk.addEventListener("click",onRec);
 })();

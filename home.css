@@ -135,3 +135,88 @@ button.cd:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .cm.match.am{background:#4E6A2E}
 .cm.match.am .sh{display:none}
 @media (max-width:620px){.cm.match.am .lg{display:none}.cm.match.am .sh{display:inline}}
+/* ===== portada en ventanas =====
+   ordenador: todo a la vista (próximo partido y calendario · menú · liga)
+   móvil: ventanas enteras que encajan al deslizar en vertical (menú ↔ liga, próximo partido, calendario) */
+.hm-pages{display:grid;gap:16px 20px;grid-template-columns:minmax(0,1fr) minmax(300px,360px) minmax(320px,400px);grid-template-areas:"next menu liga" "cal menu liga";grid-template-rows:auto 1fr;align-items:start}
+.hm-p1,.hm-hz{display:contents}
+.hm-main{grid-area:menu;display:grid;gap:10px;align-content:start}
+.hm-liga{grid-area:liga;display:grid;gap:10px;align-content:start;min-width:0}
+.hm-p2{grid-area:next;display:grid}
+.hm-p3{grid-area:cal;display:grid;gap:12px;align-content:start;min-width:0}
+.hm-head-sm,.hm-hdots,.hm-vdots,.lghead .plback{display:none}
+.hm-main .hm-menu,.hm-p3 .hm-cal{grid-area:auto}
+@media (max-width:1180px) and (min-width:901px){.hm-pages{grid-template-columns:minmax(0,1fr) minmax(300px,360px);grid-template-areas:"next menu" "cal menu" "liga liga";grid-template-rows:auto 1fr auto}}
+/* la liga dentro de la portada: tabla compacta (#, equipo, pts, PJ, DG, últimos) y bloques plegables */
+.lghead{display:flex;align-items:center;gap:10px}
+.lghead h2{margin:0;font:700 26px/1 var(--f-display);color:var(--onpage)}
+.lgsub{margin:0;font:700 18px/1.1 var(--f-display)}
+.lgres{color:var(--onpage);margin:4px 2px 0}
+.hm-liga .atab{padding:12px 14px;display:grid;gap:8px}
+.hm-liga .ltbl{overflow:visible}
+.hm-liga .ltr{min-width:0;grid-template-columns:20px minmax(0,1fr) 30px 26px 34px 82px;gap:4px;padding:5px 4px}
+.hm-liga .ltr>:nth-child(n+5):nth-child(-n+9){display:none}
+.hm-liga .ltr .racha i{width:15px;height:18px;font-size:9.5px;border-radius:4px}
+.lgd{background:var(--surface);color:var(--ink);border-radius:12px;padding:0 14px;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.lgd>summary{cursor:pointer;padding:12px 0;font:700 14.5px var(--f-body);list-style:none;display:flex;align-items:center;gap:8px}
+.lgd>summary::-webkit-details-marker{display:none}
+.lgd>summary::after{content:"▾";margin-left:auto;color:var(--muted)}
+.lgd[open]>summary::after{content:"▴"}
+.lgd>summary small{color:var(--muted);font-weight:500;font-size:12.5px}
+.lgd>summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
+.lgdb{padding:0 0 14px;display:grid;gap:8px}
+.lgdb.apaste{padding:0 0 14px}
+.hm-liga .aok{background:var(--surface);color:var(--ink)}
+/* próximo partido grande */
+.hnext.big{gap:10px;padding:18px}
+.hnx-t{display:flex;align-items:center;gap:12px;min-width:0}
+.hnext .hnx-t b{font:700 34px/1.05 var(--f-display);overflow-wrap:anywhere}
+.hnx-t .tcrest.hnxc{height:56px;width:auto;max-width:64px;margin:0;flex:none}
+.hnext .hnx-w{font-size:14.5px}
+.hnx-s{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:2px}
+.hnx-s>div{background:var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:2px;min-width:0}
+.hnext .hnx-s b{font:700 24px/1.1 var(--f-display)}
+.hnext .hnx-s span{font-size:12px;overflow-wrap:anywhere}
+.hnx-f{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.hnx-f>span:not(.k){display:inline-flex;gap:6px;align-items:center;color:var(--ink)}
+.hnext .hnx-f b{font:700 13px var(--f-body)}
+.hnx-f .racha i{width:20px;height:20px;font-size:11px}
+.hnx-k{margin:0;display:grid;gap:8px}
+.hnx-k>div{border-left:3px solid #2e9d5a;padding:2px 0 2px 10px}
+.hnx-k>div+div{border-left-color:#d9483b}
+.hnx-k dt{font:700 11.5px var(--f-body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.hnx-k dd{margin:2px 0 0;font-size:14px;line-height:1.4}
+@media (max-width:900px){
+  html.hm-snap{scroll-snap-type:y mandatory}
+  .hm-head-big{display:none}
+  .hm-pages{display:block}
+  .hm-pg{box-sizing:border-box;min-height:100svh;scroll-snap-align:start;scroll-snap-stop:always;padding:14px 0 18px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+  .hm-p1{display:flex;height:100svh;padding:6px 0 8px}
+  .hm-hz{display:flex;gap:24px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;flex:1;min-height:0}
+  .hm-hz::-webkit-scrollbar{display:none}
+  .hm-hpg{flex:0 0 100%;min-width:0;box-sizing:border-box;scroll-snap-align:start;scroll-snap-stop:always}
+  .hm-main{display:flex;flex-direction:column;gap:10px;height:100%}
+  .hm-head-sm{display:flex;flex-direction:row-reverse;justify-content:flex-end;text-align:left;gap:12px;padding:0}
+  .hm-head-sm .crestslot{width:46px;height:58px}
+  .hm-head-sm .club{font-size:15px}
+  .hm-head-sm h2{font-size:30px;margin:0}
+  .hm-head-sm p{display:none}
+  .hm-menu{flex:1;min-height:0;display:grid;grid-auto-rows:minmax(0,1fr);gap:8px}
+  .hm-menu .mb{min-height:0;height:100%;max-height:86px;padding-block:6px}
+  .hm-hdots{display:flex;justify-content:center;gap:8px}
+  .hm-hdots button{font:600 12.5px var(--f-body);color:var(--onpage2);background:none;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:5px 14px;cursor:pointer;min-height:32px}
+  .hm-hdots button[aria-current]{background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.55)}
+  .hm-liga{display:flex;flex-direction:column;gap:10px;height:100%;overflow-y:auto;overscroll-behavior-y:contain;padding-bottom:12px}
+  .hm-liga>*{flex:none}
+  .lghead .plback{display:inline-flex}
+  .hm-p2{justify-content:center}
+  .hm-p3{justify-content:flex-start}
+  .hm-vdots{display:grid;gap:2px;position:fixed;right:max(2px,env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);z-index:20}
+  .hm-vdots button{width:20px;height:22px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center}
+  .hm-vdots button::before{content:"";width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.38)}
+  .hm-vdots button[aria-current]::before{background:#fff;height:16px;border-radius:4px}
+  .hm-vdots button:focus-visible{outline:2px solid #fff;border-radius:6px}
+}
+@media (max-width:900px) and (prefers-reduced-motion:reduce){html.hm-snap{scroll-behavior:auto}}
+.hbbdd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:13px}
+@media (max-width:900px){.hm-p3 .cd{min-height:62px}}

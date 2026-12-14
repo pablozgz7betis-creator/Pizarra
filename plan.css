@@ -24,7 +24,10 @@
 .tpmap{display:grid;grid-template-columns:minmax(140px,210px) repeat(var(--nw),24px);row-gap:0;align-items:center;width:max-content}
 .tpl{position:sticky;left:0;z-index:2;background:var(--surface);font-size:12.5px;padding-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:stretch;display:flex;align-items:center;gap:5px;min-height:27px}
 .tpl.tph{font-weight:700;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
-.tpp .p1{font:700 9.5px var(--f-body);color:var(--emg);border:1px solid currentColor;border-radius:4px;padding:0 3px}
+.tpp .pp{font:700 9.5px var(--f-body);border:1px solid currentColor;border-radius:4px;padding:0 3px}
+.tpp .p1{color:var(--emg)}.tpp .p2{color:#b26a00}.tpp .p3{color:#6b7a70}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tpp .p2{color:#f0b34a}:root:not([data-theme="light"]) .tpp .p3{color:#a3b2a8}}
+:root[data-theme="dark"] .tpp .p2{color:#f0b34a}:root[data-theme="dark"] .tpp .p3{color:#a3b2a8}
 .tpc{min-height:27px;align-self:stretch;display:grid;place-items:center;cursor:pointer;min-width:0}
 .tpc.tpcur{background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .tpc.tpsel{background:color-mix(in srgb,var(--accent) 16%,transparent)}

@@ -97,3 +97,61 @@ body.noscroll{overflow:hidden}
 .dibpal[hidden]{display:none}
 .dibpal .sw{width:30px;height:30px;border-radius:50%;border:2px solid rgba(0,0,0,.25);cursor:pointer;padding:0}
 .dibpal .sw.on{outline:3px solid var(--ink);outline-offset:2px}
+/* ===== Entrenamiento en ventanas ===== */
+/* cinco pestañas: caben en el móvil */
+@media (max-width:620px){.secbar .ejtabs button{font-size:12.5px;padding:7px 2px;letter-spacing:0}}
+/* día de entreno: tarjeta entera que abre su sesión */
+.wkdayb{position:relative;font:inherit;color:var(--ink);text-align:left;cursor:pointer;padding:10px 30px 10px 12px;width:100%;box-sizing:border-box}
+.wkdayb:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.wkdayb:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wkdayb.has{border-left:4px solid var(--club);border-radius:0 10px 10px 0}
+.wkd-h{font:700 11.5px var(--f-body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.wkd-l{display:grid;gap:2px;font-size:13.5px;font-weight:600}
+.wkd-l>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wkd-m{font-size:12px;color:var(--muted)}
+.wkd-e{font-size:13px;color:var(--muted)}
+.wkdayb .plan{display:block}
+.wkdayb .tag{justify-self:start}
+.wkd-go{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:24px;color:var(--muted);line-height:1}
+.wkotro{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;color:var(--muted)}
+.wkotro select{min-height:38px}
+.wkfold>summary{cursor:pointer;font:700 11.5px var(--f-body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);list-style:none;display:flex;align-items:center;gap:8px}
+.wkfold>summary::-webkit-details-marker{display:none}
+.wkfold>summary::after{content:"▾";margin-left:auto}
+.wkfold[open]>summary::after{content:"▴"}
+.wkfold>summary small{text-transform:none;letter-spacing:0;font-size:12px}
+.wkfold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+#wk .aunotes{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
+/* ventana de la sesión */
+.sess .plwinbar,.ejd .plwinbar{margin-bottom:2px}
+.sesbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.sesbar select{width:100%}
+.sesmsg{margin:0;font-size:13px;font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:8px;padding:7px 10px}
+.seskick{font:700 11.5px var(--f-body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 6px}
+.sesel{display:grid;gap:8px}
+.slotb{font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0;cursor:pointer;display:grid;gap:2px;min-width:0}
+.slotb .t{text-decoration:none}
+.slotb:hover .t{color:var(--accent)}
+.slotb:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+/* lista de ejercicios: buscador con «Filtros», etiquetas de los filtros activos y a qué sesión va el + */
+.ejq{display:flex;gap:8px}
+.ejq .txtin{flex:1;min-width:0}
+.ejq .btn{white-space:nowrap}
+.fchips{display:flex;flex-wrap:wrap;gap:6px}
+.fchip{font:600 12.5px var(--f-body);border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:5px 10px;cursor:pointer;min-height:32px}
+.fchip b{font-weight:700}
+.fchip span{color:var(--muted);margin-left:2px}
+.fchip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ejsb{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;font-size:12.5px;background:color-mix(in srgb,var(--club) 12%,transparent);border-radius:10px;padding:7px 10px}
+.ejsb .btn{padding:5px 10px;font-size:12.5px}
+.ex .exh{min-width:0}
+.tag.dib{background:color-mix(in srgb,#2E7D4A 16%,transparent);color:inherit}
+.tag.uses{font-variant-numeric:tabular-nums}
+.ejuses{margin:0;font-size:13px;color:var(--muted)}
+.ejuses b{color:var(--ink)}
+/* dibujo: elegir quién es el jugador tocado */
+.dibpick{display:flex;justify-content:center;align-items:center;font-size:13.5px;font-weight:600;min-height:42px}
+.dibpick.off{visibility:hidden}
+.dibpick label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.dibpick select{min-height:40px;font:inherit;border:1.5px solid var(--accent);border-radius:8px;padding:2px 8px;background:var(--surface);color:var(--ink)}
+.wkotro select{max-width:340px}
