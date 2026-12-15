@@ -2,7 +2,9 @@
 const LSS="pizarraSem.v1",LSAU="pizarraAus.v1",LSD="pizarraDib.v1";
 let SEM={w:{},ses:{}},AUS={reg:{}},DIB={},ejSub="semana",ejWin=null,ejFrom="ejer",ejFiltOpen=false;
 function loadEnt(){const g=(k,d)=>{try{const s=JSON.parse(localStorage.getItem(k)||"null");return s&&typeof s==="object"?s:d;}catch(e){return d;}};
-  SEM=g(LSS,{w:{},ses:{}});SEM.w=SEM.w||{};SEM.ses=SEM.ses||{};AUS=g(LSAU,{reg:{}});AUS.reg=AUS.reg||{};DIB=g(LSD,{});}
+  SEM=g(LSS,{w:{},ses:{}});SEM.w=SEM.w||{};SEM.ses=SEM.ses||{};AUS=g(LSAU,{reg:{}});AUS.reg=AUS.reg||{};DIB=g(LSD,{});
+  // plantón del martes 15-dic (Pablo, 15-dic): las faltas sin avisar de ese día pasan a «Plantón» (una sola vez)
+  if(!AUS.mig){const r=AUS.reg["2026-12-15"];if(r)Object.keys(r).forEach(m=>{if(r[m]==="F")r[m]="P";});AUS.mig=1;if(localStorage.getItem(LSAU))saveAus();}}
 const saveSem=()=>{try{localStorage.setItem(LSS,JSON.stringify(SEM));}catch(e){}};
 const saveAus=()=>{try{localStorage.setItem(LSAU,JSON.stringify(AUS));}catch(e){}};
 const saveDib=()=>{try{localStorage.setItem(LSD,JSON.stringify(DIB));}catch(e){}};
@@ -43,11 +45,12 @@ function sesDayHtml(d,ap,md){const xs=ap.items.map(id=>EJ&&EJ.items?EJ.items.fin
 function saveSesTo(d,md){const old=SEM.ses[d];if(!sess.items.length){delete SEM.ses[d];saveSem();return;}SEM.ses[d]={items:sess.items.slice(),md,t:Date.now()};if(old&&old.notas)SEM.ses[d].notas=old.notas;saveSem();}
 
 // ---------------------------------------------------------------- ausencias
-const AU_COD=[["","Presente"],["F","Falta sin avisar"],["J","Justificada (avisó)"],["L","Lesión o enfermedad"],["A","Sin clasificar"]];
+// el plantón va al final del ciclo para no añadir un toque a lo de siempre
+const AU_COD=[["","Presente"],["F","Falta sin avisar"],["J","Justificada (avisó)"],["L","Lesión o enfermedad"],["A","Sin clasificar"],["P","Plantón"]];
 const auNext=c=>{const i=AU_COD.findIndex(x=>x[0]===(c||""));return AU_COD[(i+1)%AU_COD.length][0];};
 function auPlayers(){if(!DATA||DATA.source!=="excel")return [];const ord=(typeof JUG!=="undefined"&&JUG&&JUG.order)||[];
   return DATA.players.map(p=>p.name).sort((a,b)=>{const ia=ord.indexOf(a),ib=ord.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib);});}
-function auTot(m,from){const t={F:0,J:0,L:0,A:0};Object.entries(AUS.reg).forEach(([d,r])=>{if(from&&d<from)return;const c=r&&r[m];if(c&&t[c]!=null)t[c]++;});return t;}
+function auTot(m,from){const t={F:0,P:0,J:0,L:0,A:0};Object.entries(AUS.reg).forEach(([d,r])=>{if(from&&d<from)return;const c=r&&r[m];if(c&&t[c]!=null)t[c]++;});return t;}
 // días de entreno: martes, miércoles y viernes (salvo Navidad y vacaciones), o los que se hayan cambiado esa semana, más cualquier día con sesión guardada
 function baseDays(W){return /navidad|libre|santa|vacac/i.test(W.meso||"")?[]:[1,2,4].map(o=>entDay(W.lunes,o));}
 function trainDays(W){const o=SEM.w[W.n];const b=o&&Array.isArray(o.dias)?o.dias:baseDays(W);const ini=W.lunes,fin=entDay(W.lunes,6);
@@ -63,9 +66,9 @@ function renderAus(n,W){const box=$("#aus");if(!box)return;const ms=auPlayers();
     <div class="wknav"><button type="button" class="btn" data-aunav="-1" aria-label="Semana anterior">◀</button><button type="button" class="btn" data-aunav="0"${n===cur?" disabled":""}>Hoy</button><button type="button" class="btn" data-aunav="1" aria-label="Semana siguiente">▶</button></div></div>
     ${days.length?`<div class="autbl" role="table" aria-label="Ausencias de la semana ${n}">
       <div class="aur hdr" role="row"><span role="columnheader">Jugador</span>${days.map((d,i)=>`<span role="columnheader"><span class="lg">${entFmt(d)}</span><span class="sh">${"LMXJVSD"[(new Date(d+"T12:00:00").getDay()+6)%7]} ${+d.slice(8)}</span><small>${perDay[i]?`${perDay[i]} fuera`:""}</small></span>`).join("")}<span role="columnheader" title="Últimas 2 semanas">2 sem.</span><span role="columnheader"><span class="lg">Temporada</span><span class="sh">Total</span></span></div>
-      ${sum.map(({m,t,r})=>{const tot=t.F+t.J+t.L+t.A,rr=r.F+r.J+r.L+r.A;return `<div class="aur" role="row"><span role="cell" class="aun">${esc(shortName(m))}</span>${days.map(d=>{const c=(AUS.reg[d]||{})[m]||"";
+      ${sum.map(({m,t,r})=>{const tot=t.F+t.P+t.J+t.L+t.A,rr=r.F+r.P+r.J+r.L+r.A;return `<div class="aur" role="row"><span role="cell" class="aun">${esc(shortName(m))}</span>${days.map(d=>{const c=(AUS.reg[d]||{})[m]||"";
         return `<span role="cell"><button type="button" class="aub ${c}" data-au="${d}|${esc(m)}" aria-label="${esc(shortName(m))}, ${entFmt(d)}: ${AU_COD.find(x=>x[0]===c)[1]}">${c||"·"}</button></span>`;}).join("")}
-        <span role="cell" class="aus2${rr>=2?" hi":""}">${rr||""}</span><span role="cell" class="aust" title="F ${t.F} · J ${t.J} · L ${t.L} · A ${t.A}">${tot?`${tot}${t.F?` <i class="auc F">F${t.F}</i>`:""}${t.L?` <i class="auc L">L${t.L}</i>`:""}`:""}</span></div>`;}).join("")}</div>`
+        <span role="cell" class="aus2${rr>=2?" hi":""}">${rr||""}</span><span role="cell" class="aust" title="F ${t.F} · P ${t.P} · J ${t.J} · L ${t.L} · A ${t.A}">${tot?`${tot}${t.F?` <i class="auc F">F${t.F}</i>`:""}${t.P?` <i class="auc P">P${t.P}</i>`:""}${t.L?` <i class="auc L">L${t.L}</i>`:""}`:""}</span></div>`;}).join("")}</div>`
       :`<p class="note" style="margin:0">Semana sin entrenamientos.</p>`}
     ${les.length?`<div class="banner"><b>Lesionados o enfermos el ${entFmt(lastD)}:</b><span>${les.map(m=>esc(shortName(m))).join(", ")}.</span><button type="button" class="btn" data-au-out="${esc(les.join("|"))}">Marcarlos no disponibles en la Jornada</button></div>`:""}
 `;
@@ -76,7 +79,7 @@ function ausFromWorkbook(wb,match){if(!match||Object.keys(AUS.reg).length)return
   const hr=R.findIndex(r=>r&&/^jugador$/i.test(String(r[0]||"").trim()));if(hr<0)return 0;const H=R[hr];
   // columnas de fecha del registro de temporada (a partir de la columna M)
   const cols=[];for(let c=12;c<H.length;c++){const d=xlDate(H[c]);if(/^\d{4}-\d{2}-\d{2}$/.test(d))cols.push([c,d]);}
-  let n=0;R.slice(hr+1).forEach(r=>{if(!r||!r[0])return;const m=match(String(r[0]));if(!m)return;cols.forEach(([c,d])=>{const v=String(r[c]??"").trim().toUpperCase();if(/^[FJLA]$/.test(v)){(AUS.reg[d]=AUS.reg[d]||{})[m]=v;n++;}});});
+  let n=0;R.slice(hr+1).forEach(r=>{if(!r||!r[0])return;const m=match(String(r[0]));if(!m)return;cols.forEach(([c,d])=>{const v=String(r[c]??"").trim().toUpperCase();if(/^[FJLAP]$/.test(v)){(AUS.reg[d]=AUS.reg[d]||{})[m]=v;n++;}});});
   if(n)saveAus();return n;}
 
 // ---------------------------------------------------------------- dibujo de ejercicios

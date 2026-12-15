@@ -63,7 +63,7 @@ function recScore(p,role,C){const m=p.name;const F=[];const r=rating(p,role),ix=
 // ---------------------------------------------------------------- avisos (no restan)
 function recAvisos(m,C){const out=[];
   if(typeof PSI!=="undefined"){const reg=PSI.cond.reg.filter(r=>r.m===m&&C.prev&&r.fecha>C.prev.fecha).map(r=>(PS_COND.find(x=>x[0]===r.t)||[0,r.t])[1].toLowerCase());
-    const fa=C.days.filter(d=>(AUS.reg[d]||{})[m]==="F").map(d=>`falta sin avisar el ${entFmt(d).split(" ")[0]}`);
+    const fa=C.days.filter(d=>{const c=(AUS.reg[d]||{})[m];return c==="F"||c==="P";}).map(d=>`${(AUS.reg[d]||{})[m]==="P"?"plantón":"falta sin avisar"} el ${entFmt(d).split(" ")[0]}`);
     if(reg.length||fa.length)out.push({k:"cond",t:`Conducta desde el último partido: ${[...fa,...reg].join(", ")}`});
     else if(typeof psAvisos==="function"){const a=psAvisos(m).find(x=>x.k==="cond");if(a)out.push({k:"cond",t:a.t});}
     const cons=PSI.cond.cons&&PSI.cond.cons[m];if(cons)out.push({k:"cond",t:`Decisión apuntada: ${cons}`});}
