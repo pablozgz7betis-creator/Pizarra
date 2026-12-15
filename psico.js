@@ -1,7 +1,7 @@
 // ================================================================ PSICOLOGÍA: charlas, temas pendientes, avisos y conducta
 // Datos en «pizarraPsi.v1» (los ve todo el cuerpo técnico). Son datos de menores: hechos y acuerdos, sin diagnósticos.
 const LSPS="pizarraPsi.v1";
-let PSI={v:1,charlas:[],temas:[],cond:{base:{},reg:[],cons:{}}},psSel="__grupo",psOpen="",psMsg="";
+let PSI={v:1,charlas:[],temas:[],cond:{base:{},reg:[],cons:{}}},psSel="__grupo",psOpen="",psMsg="",psTab="vest",psView="lista",psFrom="vest",psAnim="";
 function loadPsi(){try{const s=JSON.parse(localStorage.getItem(LSPS)||"null");if(s&&typeof s==="object")PSI={v:1,charlas:s.charlas||[],temas:s.temas||[],cond:{base:(s.cond&&s.cond.base)||{},reg:(s.cond&&s.cond.reg)||[],cons:(s.cond&&s.cond.cons)||{}}};}catch(e){}}
 function savePsi(){try{localStorage.setItem(LSPS,JSON.stringify(PSI));}catch(e){psMsg="No se ha podido guardar en este dispositivo.";}}
 const PS_COND=[["F","Falta sin avisar",3],["R","Retraso",2],["M","Material sin recoger",2],["V","Móvil en el vestuario",2],["D","No ducharse",1],["E","Esfuerzo insuficiente",2],["X","Falta de respeto",3]];
@@ -49,15 +49,58 @@ function psiFromWorkbook(wb,match){if(PSI.charlas.length||Object.keys(PSI.cond.b
 
 // ---------------------------------------------------------------- pintar
 const psStat=(m)=>{const C=psCond(m);return C.pts;};
+// orden de Plantilla (el del Excel) y su línea
+function psOrdered(){const ms=psPlayers();const ord=(typeof JUG!=="undefined"&&JUG&&JUG.order)||[];const ix=m=>{const i=ord.indexOf(m);return i<0?999+ms.indexOf(m):i;};return ms.slice().sort((a,b)=>ix(a)-ix(b));}
+function psLine(m){const j=typeof JUG!=="undefined"&&JUG&&JUG.players&&JUG.players[m];if(j&&typeof PL_LINE==="function")return PL_LINE(j.dem);return typeof anaGK==="function"&&anaGK(m)?"POR":"";}
+const PS_LINES=[["POR","Porteros"],["DEF","Defensas"],["MED","Medios"],["DEL","Delanteros"]];
+// orden al deslizar en las ventanas: el Grupo y después los jugadores
+const psSeq=()=>["__grupo",...psOrdered()];
+const PS_BACK=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
+const psName=k=>k==="__grupo"?"Grupo":shortName(k);
 function renderPsico(){const box=$("#viewPsico");if(!box)return;const ms=psPlayers();
   if(!ms.length){box.innerHTML=`<div class="banner"><b>Falta la plantilla.</b><span>Carga el Excel de plantilla para traer las charlas y la hoja de conductas.</span></div>`;return;}
-  if(psSel!=="__grupo"&&!ms.includes(psSel))psSel="__grupo";
+  if(psSel!=="__grupo"&&!ms.includes(psSel)){psSel="__grupo";psView="lista";}
   const head=psMsg?`<div class="banner"><b>Aviso.</b><span>${esc(psMsg)}</span></div>`:"";psMsg="";
-  const ng=psAvisosGrupo();
-  box.innerHTML=head+`<div class="psmain"><section class="card pslist" aria-label="Jugadores">
-      <button type="button" class="psr grp${psSel==="__grupo"?" sel":""}" data-ps="__grupo"><b>Grupo</b><small>Charlas de equipo y conducta de todos</small>${ng?`<i class="psb" title="${ng} pendientes">${ng}</i>`:""}</button>
-      ${ms.map(m=>{const A=psAvisos(m);const pts=psStat(m);return `<button type="button" class="psr${psSel===m?" sel":""}" data-ps="${esc(m)}"><b>${esc(shortName(m))}</b><small>${pts<0?`<span class="pspts ${pts<=-6?"lo":"mid"}">${pts}</span>`:""}${(n=>n?` ${n} charla${n>1?"s":""}`:"")(PSI.charlas.filter(c=>c.m===m).length)}</small>${A.length?`<i class="psb" title="${esc(A.map(a=>a.t).join(" · "))}">${A.length}</i>`:""}</button>`;}).join("")}</section>
-    <section class="card psdet" id="psDet" aria-live="polite">${psSel==="__grupo"?psGrupoHtml():psJugHtml(psSel)}</section></div>`;}
+  if(psView==="win"){const Q=psSeq();const i=Q.indexOf(psSel);const pv=Q[(i-1+Q.length)%Q.length],nx=Q[(i+1)%Q.length];
+    box.innerHTML=head+`<section class="card psdet pswin${psAnim?" "+psAnim:""}" id="psDet" aria-live="polite">
+      <div class="plwinbar pswinbar"><button type="button" class="plback" data-psback="1">${PS_BACK}<span>${psFrom==="seg"?"Seguimiento":"Vestuario"}</span></button>
+        <div class="psnav"><button type="button" class="btn" data-psnav="-1" aria-label="Anterior: ${esc(psName(pv))}">‹ ${esc(psName(pv))}</button><span class="muted">${i+1}/${Q.length}</span><button type="button" class="btn" data-psnav="1" aria-label="Siguiente: ${esc(psName(nx))}">${esc(psName(nx))} ›</button></div></div>
+      ${psSel==="__grupo"?psGrupoHtml():psJugHtml(psSel)}</section>`;psAnim="";return;}
+  if(psTab==="seg"){box.innerHTML=head+`<section class="card psseg">${psSegHtml()}</section>`;return;}
+  // Vestuario: el Grupo arriba y los jugadores por líneas, una fila cada uno
+  const ng=psAvisosGrupo();const ngc=PSI.charlas.filter(c=>c.tipo==="grp").length;
+  const row=m=>{const A=psAvisos(m);const pts=psStat(m);const nc=PSI.charlas.filter(c=>c.tipo==="ind"&&c.m===m).length;
+    return `<button type="button" class="psr2" data-ps="${esc(m)}"><span class="psr2-n"><b>${esc(shortName(m))}</b>${A.length?`<small>${esc(A[0].t)}</small>`:""}</span>
+      <span class="psr2-a">${A.length?`<i class="psb2" title="${esc(A.map(a=>a.t).join(" · "))}">${A.length}</i>`:""}</span>
+      <span class="psr2-c">${pts<0?`<span class="pspts ${pts<=-6?"lo":"mid"}">${pts}</span>`:""}</span>
+      <span class="psr2-h">${nc||""}</span><span class="psr2-go" aria-hidden="true">›</span></button>`;};
+  const ord=psOrdered();const grupos=PS_LINES.map(([k,t])=>[t,ord.filter(m=>psLine(m)===k)]).filter(([,L])=>L.length);const sueltos=ord.filter(m=>!PS_LINES.some(([k])=>psLine(m)===k));
+  box.innerHTML=head+`<section class="card pslist2" aria-label="Vestuario">
+      <button type="button" class="psr2 grp" data-ps="__grupo"><span class="psr2-n"><b>Grupo</b><small>Charlas y temas del equipo</small></span>
+        <span class="psr2-a">${ng?`<i class="psb2" title="${ng} pendientes">${ng}</i>`:""}</span><span class="psr2-c"></span><span class="psr2-h">${ngc||""}</span><span class="psr2-go" aria-hidden="true">›</span></button>
+      <div class="psr2 hdr" aria-hidden="true"><span class="psr2-n">Jugador</span><span class="psr2-a">Avisos</span><span class="psr2-c">Conducta</span><span class="psr2-h">Charlas</span><span class="psr2-go"></span></div>
+      ${grupos.map(([t,L])=>`<h3 class="psline">${t}</h3>${L.map(row).join("")}`).join("")}${sueltos.length?`<h3 class="psline">Otros</h3>${sueltos.map(row).join("")}`:""}</section>`;}
+// abrir una ventana (Grupo o jugador) o moverse entre ellas
+function psGo(k,from,anim){psSel=k;psView="win";if(from)psFrom=from;psAnim=anim||"";renderPsico();window.scrollTo({top:0});}
+function psNav(d){const Q=psSeq();const i=Q.indexOf(psSel);if(i<0)return;psOpen="";psGo(Q[(i+d+Q.length)%Q.length],null,d>0?"psin-r":"psin-l");}
+// pestaña Seguimiento: próximas revisiones, avisos de cada jugador y conducta del grupo
+function psSegHtml(){const ms=psOrdered();const hoy=psHoy();
+  const fd=d=>new Date(d+"T12:00:00").toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"});
+  const rv=[];PSI.charlas.forEach(c=>{const who=c.tipo==="grp"?"__grupo":c.m;if(who!=="__grupo"&&!ms.includes(who))return;
+    if(c.estado==="Pendiente")rv.push({c,who,d:c.fecha||"",q:"Charla pendiente",t:c.motivo||""});
+    else if(c.estado==="Hecha"&&c.rev&&!c.cumple)rv.push({c,who,d:c.rev,q:"Revisar el acuerdo",t:c.acuerdo||c.motivo||""});});
+  rv.sort((a,b)=>(a.d||"9999")<(b.d||"9999")?-1:(a.d||"9999")>(b.d||"9999")?1:0);
+  const venc=rv.filter(x=>x.d&&x.d<hoy).length;
+  // las charlas pendientes y las revisiones ya salen arriba
+  const avis=ms.map(m=>({m,A:psAvisos(m).filter(a=>a.k!=="pend"&&a.k!=="rev")})).filter(o=>o.A.length);
+  const conds=ms.map(m=>({m,C:psCond(m)})).filter(o=>o.C.pts<0).sort((a,b)=>a.C.pts-b.C.pts);
+  return `<div class="adh"><div><h2>Seguimiento</h2><p class="muted">${rv.length} charla${rv.length===1?"":"s"} o acuerdo${rv.length===1?"":"s"} por revisar${venc?` · <b class="plvenc">${venc} con la fecha pasada</b>`:""}</p></div></div>
+    <h3 class="pdisub">Próximas revisiones</h3>
+    ${rv.length?`<div class="psrvl">${rv.map(x=>`<button type="button" class="psrv" data-ps="${esc(x.who)}" data-psc="${esc(x.c.id)}"><span class="psrv-d${x.d&&x.d<hoy?" plvenc":""}">${x.d?esc(fd(x.d))+(x.d<hoy?" · pasada":""):"sin fecha"}</span><b>${esc(psName(x.who))}</b><span class="pse${x.q==="Revisar el acuerdo"?" e1":""}">${x.q==="Revisar el acuerdo"?"Revisar acuerdo":"Pendiente"}</span><span class="psrv-t">${esc(x.t)}</span></button>`).join("")}</div>`:`<p class="muted">Nada por revisar.</p>`}
+    <h3 class="pdisub">Avisos de cada jugador</h3><p class="muted" style="margin:0">Conducta, temas y ausencias. Las charlas están arriba.</p>
+    ${avis.length?`<div class="psavl">${avis.map(o=>`<button type="button" class="psavr" data-ps="${esc(o.m)}"><b>${esc(shortName(o.m))}</b><span>${o.A.map(a=>`<span class="psav1 ${a.k}">${esc(a.t)}</span>`).join("")}</span></button>`).join("")}</div>`:`<p class="psok">Nadie con avisos.</p>`}
+    <h3 class="pdisub">Conducta del grupo</h3>
+    ${conds.length?`<div class="pstbl">${conds.map(o=>`<button type="button" class="psrow" data-ps="${esc(o.m)}"><b>${esc(shortName(o.m))}</b><span class="pspts ${o.C.pts<=-6?"lo":"mid"}">${o.C.pts}</span><small>${PS_COND.filter(([k])=>o.C.t[k]).map(([k,n])=>`${n.toLowerCase()} ×${o.C.t[k]}`).join(" · ")}</small></button>`).join("")}</div>`:`<p class="muted" style="margin:0">Nadie con puntos negativos.</p>`}`;}
 function psCharlaHtml(c,withWho){const open=psOpen===c.id;
   const hdr=`<span class="pse e${PS_EST.indexOf(c.estado)}">${esc(c.estado)}</span>${withWho?`<b>${esc(c.tipo==="grp"?c.grupo||"Grupo":shortName(c.m))}</b> · `:""}<span>${esc(c.motivo||"Sin motivo")}</span><small class="muted">${c.fecha?anaFecha(c.fecha):"sin fecha"}${c.prio?` · ${esc(c.prio)}`:""}${c.rev?` · revisión ${anaFecha(c.rev)}`:""}${c.cumple?` · cumple: ${esc(c.cumple)}`:""}</small>`;
   if(!open)return `<button type="button" class="psc" data-pc="${c.id}">${hdr}</button>`;
@@ -97,19 +140,18 @@ function psJugHtml(m){const A=psAvisos(m);const C=psCond(m);const j=(typeof JUG!
       <p class="muted" style="margin:0;font-size:12px">«+» lo apunta con fecha de hoy. Las faltas sin avisar salen también de las ausencias (F).${PSI.cond.base[m]?" Incluye lo que traía tu Excel.":""}</p>
       ${rec.length?`<ul class="psrec">${rec.map(r=>`<li><span>${anaFecha(r.fecha)} · <b>${esc((PS_COND.find(x=>x[0]===r.t)||[0,r.t])[1])}</b></span><input class="txtin" data-rnota="${esc(r.id)}" value="${esc(r.nota||"")}" placeholder="${PS_COND_YA.has(r.t)?"Qué pasó y con quién (compañero, cuerpo técnico, árbitro, rival)":"Qué pasó (opcional)"}" aria-label="Qué pasó"></li>`).join("")}</ul>`:""}
       <label class="plf wide"><span>Decisión o consecuencia</span><input class="txtin" data-cons="${esc(m)}" value="${esc(PSI.cond.cons[m]||"")}" placeholder="Lo que has decidido y se lo has dicho (minutos, convocatoria, una charla…)"></label></div>`;}
-function psGrupoHtml(){const ms=psPlayers();const ch=PSI.charlas.filter(c=>c.tipo==="grp").sort((a,b)=>(b.fecha||"9")>(a.fecha||"9")?1:-1);
-  const conds=ms.map(m=>({m,C:psCond(m)})).filter(o=>o.C.pts<0).sort((a,b)=>a.C.pts-b.C.pts);
-  const avis=ms.map(m=>({m,A:psAvisos(m)})).filter(o=>o.A.length);
-  return `<div class="adh"><div><div class="kicker">Vestuario</div><h2>Grupo</h2></div><button type="button" class="btn primary" data-pa="newg">Nueva charla de grupo</button></div>
-    ${avis.length?`<div class="ablk"><h3>Avisos por jugador</h3><ul class="psav">${avis.map(o=>`<li class="${o.A[0].k}"><button type="button" class="rvlink" data-ps="${esc(o.m)}">${esc(shortName(o.m))}</button>: ${esc(o.A.map(a=>a.t).join(" · "))}</li>`).join("")}</ul></div>`:""}
-    ${psTemasHtml("")}
+function psGrupoHtml(){const ch=PSI.charlas.filter(c=>c.tipo==="grp").sort((a,b)=>(b.fecha||"9")>(a.fecha||"9")?1:-1);
+  return `<div class="adh"><div><h2>Grupo</h2></div><button type="button" class="btn primary" data-pa="newg">Nueva charla de grupo</button></div>
     <div class="ablk"><h3>Charlas de grupo</h3><div class="pscs">${ch.map(c=>psCharlaHtml(c,true)).join("")||`<p class="muted" style="margin:0">Ninguna todavía.</p>`}</div></div>
-    <div class="ablk"><h3>Conducta del grupo</h3>${conds.length?`<div class="pstbl">${conds.map(o=>`<button type="button" class="psrow" data-ps="${esc(o.m)}"><b>${esc(shortName(o.m))}</b><span class="pspts ${o.C.pts<=-6?"lo":"mid"}">${o.C.pts}</span><small>${PS_COND.filter(([k])=>o.C.t[k]).map(([k,n])=>`${n.toLowerCase()} ×${o.C.t[k]}`).join(" · ")}</small></button>`).join("")}</div>`:`<p class="muted" style="margin:0">Nadie con puntos negativos.</p>`}</div>`;}
+    ${psTemasHtml("")}`;}
 
 // ---------------------------------------------------------------- eventos
 (()=>{const box=$("#viewPsico");if(!box)return;const rer=()=>{savePsi();renderPsico();};
   box.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
-    if(b.dataset.ps){psSel=b.dataset.ps;psOpen="";renderPsico();if(window.matchMedia("(max-width:980px)").matches){const d=$("#psDet");if(d)d.scrollIntoView({behavior:"smooth",block:"start"});}return;}
+    if(b.dataset.ps){psOpen=b.dataset.psc||"";psGo(b.dataset.ps,psView==="win"?null:psTab);return;}
+    if(b.dataset.psback){const k=psSel;psView="lista";psTab=psFrom;psOpen="";if(typeof hmSecbar==="function")hmSecbar();renderPsico();
+      const r=document.querySelector(`#viewPsico [data-ps="${CSS.escape(k)}"]`);if(r){r.scrollIntoView({block:"center"});r.focus({preventScroll:true});}else window.scrollTo({top:0});return;}
+    if(b.dataset.psnav){psNav(+b.dataset.psnav);return;}
     if(b.dataset.pc){psOpen=psOpen===b.dataset.pc?"":b.dataset.pc;renderPsico();return;}
     if(b.dataset.cd){const [k,v]=b.dataset.cd.split(":");const m=psSel;let nuevo=null;if(+v>0){nuevo=psId();PSI.cond.reg.push({id:nuevo,m,fecha:psHoy(),t:k});}
       else{const i=PSI.cond.reg.map((r,i)=>[r,i]).filter(([r])=>r.m===m&&r.t===k).sort((a,b)=>a[0].fecha<b[0].fecha?1:-1)[0];if(i)PSI.cond.reg.splice(i[1],1);else if(PSI.cond.base[m]&&PSI.cond.base[m][k]>0)PSI.cond.base[m][k]--;}
@@ -127,6 +169,12 @@ function psGrupoHtml(){const ms=psPlayers();const ch=PSI.charlas.filter(c=>c.tip
     if(t.dataset.cf){const w=t.closest("[data-ci]");const c=w&&PSI.charlas.find(x=>x.id===w.dataset.ci);if(!c)return;const k=t.dataset.cf;c[k]=t.value.trim?t.value.trim():t.value;
       if(k==="estado"&&c.estado==="Hecha"&&!c.rev)c.rev=psAdd(c.fecha||psHoy(),7);
       savePsi();if(t.tagName==="SELECT"||t.type==="date")renderPsico();return;}});
+  let t0=null;
+  box.addEventListener("touchstart",e=>{if(psView!=="win"||e.touches.length!==1){t0=null;return;}if(e.target.closest("input,textarea,select,[contenteditable],.avg")){t0=null;return;}const p=e.touches[0];t0={x:p.clientX,y:p.clientY,t:Date.now()};},{passive:true});
+  box.addEventListener("touchend",e=>{if(!t0||psView!=="win")return;const p=e.changedTouches[0];const dx=p.clientX-t0.x,dy=p.clientY-t0.y,dt=Date.now()-t0.t;t0=null;
+    if(dt<700&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.6)psNav(dx<0?1:-1);},{passive:true});
+  document.addEventListener("keydown",e=>{if(typeof tab==="undefined"||tab!=="psico"||psView!=="win")return;if(e.target.closest&&e.target.closest("input,textarea,select,[contenteditable]"))return;
+    if(e.key==="ArrowRight"){e.preventDefault();psNav(1);}else if(e.key==="ArrowLeft"){e.preventDefault();psNav(-1);}});
   box.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="psTema"){e.preventDefault();const b=box.querySelector('[data-pa="addtema"]');if(b)b.click();}});
 })();
 function psiReload(){loadPsi();}

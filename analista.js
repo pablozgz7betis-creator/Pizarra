@@ -53,11 +53,12 @@ function anaMinutes(p){const out={};if(!p)return out;const conv=p.conv||{};
   const r={};Object.entries(out).forEach(([m,o])=>{r[m]=Math.max(0,o.fin-o.ini);});return r;}
 function anaTotals(){const T={};const z=()=>({pj:0,tit:0,min:0,goles:0,asist:0,ama:0,dama:0,roja:0,acc:{},src:""});
   const B=ANA.base&&ANA.base.players||{};Object.entries(B).forEach(([m,b])=>{const t=T[m]=z();["pj","min","goles","asist","ama","dama","roja","gc","cero"].forEach(k=>t[k]=b[k]||0);t.acc={...(b.acc||{})};t.src="excel";});
-  const hasta=anaCorte();
+  const hasta=anaCorte(),hastaMin=anaCorteMin();
   // los amistosos no suman a la temporada, igual que en tu Excel (allí van aparte, como pretemporada)
   anaFixtures().forEach(f=>{const p=ANA.partidos[f.id];if(!p||f.amistoso||(hasta&&f.fecha<=hasta))return;const M=anaMinutes(p);
-    const GC=anaRes(f)?anaGcPor(f,p):{};Object.entries(GC).forEach(([m,n])=>{if(m==="_aprox")return;const t=T[m]=T[m]||z();t.gc=(t.gc||0)+n;if(GC._aprox)t.gcAprox=true;if(!n&&M[m]>=60)t.cero=(t.cero||0)+1;});
-    Object.entries(M).forEach(([m,mi])=>{const t=T[m]=T[m]||z();if(mi>0)t.pj++;if((p.conv||{})[m]==="T")t.tit++;t.min+=mi;});
+    const GC=anaRes(f)?anaGcPor(f,p):{};Object.entries(GC).forEach(([m,n])=>{if(m==="_aprox")return;const t=T[m]=T[m]||z();t.gc=(t.gc||0)+n;if(GC._aprox)t.gcAprox=true;if(!n&&M[m]>=60&&!(hastaMin&&f.fecha<=hastaMin))t.cero=(t.cero||0)+1;});
+    const minEnExcel=hastaMin&&f.fecha<=hastaMin;
+    if(!minEnExcel)Object.entries(M).forEach(([m,mi])=>{const t=T[m]=T[m]||z();if(mi>0)t.pj++;if((p.conv||{})[m]==="T")t.tit++;t.min+=mi;});
     (p.goles||[]).forEach(g=>{if(g.m&&g.m!=="pp"){(T[g.m]=T[g.m]||z()).goles++;}if(g.as){(T[g.as]=T[g.as]||z()).asist++;}});
     (p.tarj||[]).forEach(x=>{const t=T[x.m]=T[x.m]||z();if(x.tipo==="A")t.ama++;else if(x.tipo==="AA")t.dama++;else if(x.tipo==="R")t.roja++;});
     Object.entries(p.acc||{}).forEach(([m,a])=>{const t=T[m]=T[m]||z();Object.entries(a).forEach(([k,v])=>{t.acc[k]=(t.acc[k]||0)+v;});});});
@@ -87,6 +88,9 @@ function anaFromWorkbook(wb,match){if(!match||ANA.base)return 0;const R=sheetRow
   if(!cnt)return 0;ANA.base={hastaJ:"J10",players:P};saveAna();return cnt;}
 // fecha de corte del acumulado: los partidos hasta ese día ya están dentro del Excel
 function anaCorte(){const b=ANA.base;if(!b)return "";if(b.hastaJ){const f=anaFixtures().find(x=>x.id===b.hastaJ);if(f)return f.fecha;}return b.hasta||"";}
+// los partidos jugados y los minutos de La Cartuja (J11) también están en el Excel; sus goles, asistencias y tarjetas, no (Pablo, 15-dic).
+// Hasta esta fecha no se suman partidos ni minutos de la app; goles, asistencias, tarjetas y acciones sí (desde el corte normal).
+function anaCorteMin(){const b=ANA.base;if(!b)return "";const h=anaCorte();const j=b.minHastaJ||(b.hastaJ==="J10"?"J11":"");const f=j?anaFixtures().find(x=>x.id===j):null;return f&&f.fecha>h?f.fecha:h;}
 
 // ---------------------------------------------------------------- liga
 function ligaTeams(){const rows=(typeof rvRows==="function"?rvRows():[]).map(r=>r.rival);const T=[{id:ANA_US,names:[ANA_US]}];

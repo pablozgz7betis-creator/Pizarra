@@ -1619,7 +1619,7 @@ function renderWeek(){
 $("#wk").addEventListener("toggle",e=>{const k=e.target.dataset&&e.target.dataset.wk;if(k){if(e.target.open)wkOpen.add(k);else wkOpen.delete(k);}},true);
 
 const TABS=[["home","#tabHome","#viewHome"],["plantilla","#tabPlantilla","#viewPlantilla"],["analista","#tabAnalista","#viewAnalista"],["psico","#tabPsico","#viewPsico"],["fisico","#tabFisico","#viewFisico"],["ajustes","#tabAjustes","#viewAjustes"],["once","#tabOnce","#viewOnce"],["abp","#tabAbp","#viewAbp"],["abpd","#tabAbp","#viewAbp"],["ej","#tabEj","#viewEj"],["rival","#tabRival","#viewRival"]];
-function setTab(t){const prevTab=tab;tab=TABS.some(x=>x[0]===t)?t:"once";const cur=TABS.find(x=>x[0]===tab);if(tab==="plantilla"&&prevTab!=="plantilla"&&typeof plView!=="undefined"){plView="lista";plEdit=false;}
+function setTab(t){const prevTab=tab;tab=TABS.some(x=>x[0]===t)?t:"once";const cur=TABS.find(x=>x[0]===tab);if(tab==="plantilla"&&prevTab!=="plantilla"&&typeof plView!=="undefined"){plView="lista";plEdit=false;}if(tab==="psico"&&prevTab!=="psico"&&typeof psView!=="undefined"){psView="lista";}
   [...new Set(TABS.map(x=>x[1]))].forEach(b=>$(b).setAttribute("aria-selected",TABS.some(([k,bb])=>bb===b&&k===tab)));
   ["#viewHome","#viewPlantilla","#viewAnalista","#viewPsico","#viewFisico","#viewAjustes","#viewOnce","#viewEj","#viewAbp","#viewRival"].forEach(v=>{$(v).hidden=v!==cur[2];});
   if(tab==="abp"||tab==="abpd"){const m=tab==="abpd"?"def":"of";if(abp.mode!==m){abp.mode=m;abp.sel=null;}}

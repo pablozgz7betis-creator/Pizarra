@@ -44,3 +44,56 @@ button.psc:hover{border-color:var(--muted)}
 .psrow small{color:var(--muted)}
 .psib{font:700 11px var(--f-body);padding:2px 6px;border-radius:6px;background:#d9483b;color:#fff}
 .psdet textarea,.plficha textarea,.adet textarea,.aus textarea{font:500 14px var(--f-body);line-height:1.4}
+/* ===== Vestuario: el Grupo arriba y los jugadores por líneas, una fila cada uno ===== */
+.pslist2{padding:6px 8px 10px;display:grid;gap:2px}
+.psr2{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 64px 88px 68px 14px;gap:4px 8px;align-items:center;width:100%;padding:8px 10px;border:0;border-radius:10px;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.psr2:hover{background:var(--line)}
+.psr2:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.psr2-n{display:grid;min-width:0}.psr2-n b{font-size:15px}
+.psr2-n small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.psr2-a,.psr2-c,.psr2-h{text-align:center;font-size:13px;color:var(--muted)}
+.psr2-go{font-size:20px;color:var(--muted);line-height:1}
+.psr2.hdr{cursor:default;font:700 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:10px;padding-bottom:2px}
+.psr2.hdr:hover{background:none}
+.psr2.hdr>span{font-size:inherit;color:inherit}
+/* el Grupo, con el color que resalta en Psicología */
+.psr2.grp{background:color-mix(in srgb,#6C4FA3 16%,transparent);box-shadow:inset 3px 0 0 #6C4FA3;padding:12px 10px}
+.psr2.grp:hover{background:color-mix(in srgb,#6C4FA3 24%,transparent)}
+.psr2.grp b{font:700 20px var(--f-display)}
+.psb2{display:inline-block;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#d9483b;color:#fff;font:700 12px/22px var(--f-body);font-style:normal;box-sizing:border-box}
+.psline{margin:10px 10px 0;font:700 11.5px var(--f-body);text-transform:uppercase;letter-spacing:.08em;color:#6C4FA3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .psline{color:#C9B6F0}}
+:root[data-theme="dark"] .psline{color:#C9B6F0}
+@media (max-width:620px){.psr2{grid-template-columns:minmax(0,1fr) 44px 60px 46px 12px;gap:4px 5px;padding:8px 6px}.psr2.hdr{font-size:9.5px;letter-spacing:.02em}}
+/* ventana del Grupo o de un jugador: volver y moverse al anterior o al siguiente */
+.pswin{display:grid;gap:14px}
+.pswinbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.psnav{display:flex;align-items:center;gap:6px;margin-left:auto}
+.psnav .btn{padding:6px 10px;font-size:13px;max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.psnav .muted{font-size:12px;font-variant-numeric:tabular-nums}
+@keyframes psinR{from{transform:translateX(28px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes psinL{from{transform:translateX(-28px);opacity:.3}to{transform:none;opacity:1}}
+.pswin.psin-r{animation:psinR .18s ease-out}.pswin.psin-l{animation:psinL .18s ease-out}
+@media (prefers-reduced-motion:reduce){.pswin.psin-r,.pswin.psin-l{animation:none}}
+/* Seguimiento */
+.psseg{padding:16px;display:grid;gap:10px}
+.psseg .pdisub{margin:8px 0 0}
+.psrevt td,.psrevt th{vertical-align:middle}
+.psrevt td:first-child{white-space:nowrap;text-align:center}
+.psrevt td:nth-child(3){white-space:nowrap;text-align:center}
+.psrevt .linkbtn{color:var(--ink);text-decoration:none;font-weight:700}
+.psavl{display:grid;gap:4px}
+.psavr{display:grid;grid-template-columns:minmax(80px,120px) minmax(0,1fr);gap:8px;align-items:start;text-align:left;padding:8px 10px;border:0;border-radius:10px;background:var(--line);font:inherit;color:inherit;cursor:pointer}
+.psavr:hover{background:color-mix(in srgb,#6C4FA3 14%,var(--line))}
+.psavr>span{display:grid;gap:3px}
+.psav1{font-size:13px;padding-left:8px;border-left:3px solid var(--muted)}
+.psav1.pend{border-left-color:#6C4FA3}.psav1.rev{border-left-color:#2F6FD0}.psav1.cond,.psav1.aus{border-left-color:#d9483b}.psav1.tema{border-left-color:#E0A100}
+@media (max-width:620px){.psavr{grid-template-columns:1fr}}
+.psrvl{display:grid;gap:4px}
+.psrv{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"n t e" "d d d";gap:2px 10px;align-items:center;text-align:left;padding:8px 10px;border:0;border-radius:10px;background:var(--line);font:inherit;color:inherit;cursor:pointer}
+.psrv:hover{background:color-mix(in srgb,#6C4FA3 14%,var(--line))}
+.psrv b{grid-area:n}.psrv .pse{grid-area:e;white-space:nowrap}
+.psrv-t{grid-area:t;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.psrv-d{grid-area:d;font-size:12px;color:var(--muted)}
+.psrv-d.plvenc{color:#d9483b;font-weight:700}
+@media (max-width:620px){.psrv{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n e" "t t" "d d"}.psrv-t{white-space:normal}}
