@@ -2,9 +2,14 @@
 // Datos en «pizarraPsi.v1» (los ve todo el cuerpo técnico). Son datos de menores: hechos y acuerdos, sin diagnósticos.
 const LSPS="pizarraPsi.v1";
 let PSI={v:1,charlas:[],temas:[],cond:{base:{},reg:[],cons:{}}},psSel="__grupo",psOpen="",psMsg="",psTab="vest",psView="lista",psFrom="vest",psAnim="";
-function loadPsi(){try{const s=JSON.parse(localStorage.getItem(LSPS)||"null");if(s&&typeof s==="object")PSI={v:1,charlas:s.charlas||[],temas:s.temas||[],cond:{base:(s.cond&&s.cond.base)||{},reg:(s.cond&&s.cond.reg)||[],cons:(s.cond&&s.cond.cons)||{}}};}catch(e){}}
+function loadPsi(){try{const s=JSON.parse(localStorage.getItem(LSPS)||"null");if(s&&typeof s==="object")PSI={v:1,charlas:s.charlas||[],temas:s.temas||[],cond:{base:(s.cond&&s.cond.base)||{},reg:(s.cond&&s.cond.reg)||[],cons:(s.cond&&s.cond.cons)||{},planton:(s.cond&&s.cond.planton)||[],mig:(s.cond&&s.cond.mig)||0}};}catch(e){}psMigrar();}
+// plantón del martes 15-dic (Pablo, 15-dic): las faltas sin avisar apuntadas ese día pasan a «Plantón».
+// Las de Ausencias de ese día siguen como estaban en la asistencia, pero en la conducta cuentan como plantón.
+function psMigrar(){const c=PSI.cond;if(!Array.isArray(c.planton))c.planton=[];if((c.mig||0)>=1)return;const D="2026-12-15";
+  c.reg.forEach(r=>{if(r.t==="F"&&r.fecha===D)r.t="P";});if(!c.planton.includes(D))c.planton.push(D);c.mig=1;if(localStorage.getItem(LSPS))savePsi();}
+const psEsPlanton=d=>(PSI.cond.planton||[]).includes(d);
 function savePsi(){try{localStorage.setItem(LSPS,JSON.stringify(PSI));}catch(e){psMsg="No se ha podido guardar en este dispositivo.";}}
-const PS_COND=[["F","Falta sin avisar",3],["R","Retraso",2],["M","Material sin recoger",2],["V","Móvil en el vestuario",2],["D","No ducharse",1],["E","Esfuerzo insuficiente",2],["X","Falta de respeto",3]];
+const PS_COND=[["F","Falta sin avisar",3],["P","Plantón",3],["R","Retraso",2],["M","Material sin recoger",2],["V","Móvil en el vestuario",2],["D","No ducharse",1],["E","Esfuerzo insuficiente",2],["X","Falta de respeto",3]];
 // la falta de respeto no espera a acumularse: una sola ya pide hablar con él
 const PS_COND_YA=new Set(["X"]);
 const PS_EST=["Pendiente","Hecha","Cerrada"];
@@ -16,7 +21,7 @@ const psAdd=(iso,d)=>{const x=new Date(iso+"T12:00:00");x.setDate(x.getDate()+d)
 // ---------------------------------------------------------------- conducta: lo apuntado aquí + lo que vino del Excel + faltas sin avisar de Ausencias
 function psCond(m){const t=Object.fromEntries(PS_COND.map(([k])=>[k,0]));const b=PSI.cond.base[m]||{};Object.keys(t).forEach(k=>t[k]+=b[k]||0);
   PSI.cond.reg.filter(r=>r.m===m).forEach(r=>{if(t[r.t]!=null)t[r.t]++;});
-  if(typeof AUS!=="undefined")Object.values(AUS.reg||{}).forEach(r=>{if(r&&r[m]==="F")t.F++;});
+  if(typeof AUS!=="undefined")Object.entries(AUS.reg||{}).forEach(([d,r])=>{if(r&&r[m]==="F")t[psEsPlanton(d)?"P":"F"]++;});
   const pts=-PS_COND.reduce((a,[k,,w])=>a+t[k]*w,0);return {t,pts};}
 // ---------------------------------------------------------------- avisos de cada jugador (la «notificación» junto a su nombre)
 function psAvisos(m){const out=[];const hoy=psHoy();
@@ -29,7 +34,7 @@ function psAvisos(m){const out=[];const hoy=psHoy();
   PSI.cond.reg.filter(r=>r.m===m&&PS_COND_YA.has(r.t)&&!(last&&last>=r.fecha)).forEach(r=>out.push({k:"cond",t:`${(PS_COND.find(x=>x[0]===r.t)||[0,r.t])[1]} el ${anaFecha(r.fecha)}${r.nota?`: ${r.nota}`:""}. Habla con él antes del próximo entreno`}));
   if((C.pts<=-6||rep.length)&&!reciente)out.push({k:"cond",t:`Conducta ${C.pts}${rep.length?` (${rep.join(", ")})`:""}: conviene hablar con él`});
   // faltas sin avisar recientes
-  if(typeof AUS!=="undefined"){const f2=Object.entries(AUS.reg||{}).filter(([d,r])=>d>=psAdd(hoy,-14)&&r&&r[m]==="F").length;if(f2>=2)out.push({k:"aus",t:`${f2} faltas sin avisar en 2 semanas`});}
+  if(typeof AUS!=="undefined"){const f2=Object.entries(AUS.reg||{}).filter(([d,r])=>d>=psAdd(hoy,-14)&&!psEsPlanton(d)&&r&&r[m]==="F").length;if(f2>=2)out.push({k:"aus",t:`${f2} faltas sin avisar en 2 semanas`});}
   return out;}
 function psAvisosGrupo(){return PSI.charlas.filter(c=>c.tipo==="grp"&&c.estado==="Pendiente").length+PSI.temas.filter(x=>!x.m&&!x.ok).length;}
 function psTotalAvisos(){return psPlayers().reduce((a,m)=>a+psAvisos(m).length,0)+psAvisosGrupo();}
@@ -67,6 +72,7 @@ function renderPsico(){const box=$("#viewPsico");if(!box)return;const ms=psPlaye
         <div class="psnav"><button type="button" class="btn" data-psnav="-1" aria-label="Anterior: ${esc(psName(pv))}">‹ ${esc(psName(pv))}</button><span class="muted">${i+1}/${Q.length}</span><button type="button" class="btn" data-psnav="1" aria-label="Siguiente: ${esc(psName(nx))}">${esc(psName(nx))} ›</button></div></div>
       ${psSel==="__grupo"?psGrupoHtml():psJugHtml(psSel)}</section>`;psAnim="";return;}
   if(psTab==="seg"){box.innerHTML=head+`<section class="card psseg">${psSegHtml()}</section>`;return;}
+  if(psTab==="res"){box.innerHTML=head+`<section class="card psresc">${psResHtml()}</section>`;return;}
   // Vestuario: el Grupo arriba y los jugadores por líneas, una fila cada uno
   const ng=psAvisosGrupo();const ngc=PSI.charlas.filter(c=>c.tipo==="grp").length;
   const row=m=>{const A=psAvisos(m);const pts=psStat(m);const nc=PSI.charlas.filter(c=>c.tipo==="ind"&&c.m===m).length;
@@ -83,7 +89,26 @@ function renderPsico(){const box=$("#viewPsico");if(!box)return;const ms=psPlaye
 // abrir una ventana (Grupo o jugador) o moverse entre ellas
 function psGo(k,from,anim){psSel=k;psView="win";if(from)psFrom=from;psAnim=anim||"";renderPsico();window.scrollTo({top:0});}
 function psNav(d){const Q=psSeq();const i=Q.indexOf(psSel);if(i<0)return;psOpen="";psGo(Q[(i+d+Q.length)%Q.length],null,d>0?"psin-r":"psin-l");}
-// pestaña Seguimiento: próximas revisiones, avisos de cada jugador y conducta del grupo
+// pestaña Resumen: la conducta de cada uno frente a lo que se ha hecho con él (charlas y acuerdos). Solo para leer.
+function psResHtml(){const ord=psOrdered();const hecha=c=>c.estado==="Hecha"||c.estado==="Cerrada";
+  const R=ord.map((m,i)=>{const C=psCond(m);const ch=PSI.charlas.filter(c=>c.tipo==="ind"&&c.m===m);const ac=ch.filter(c=>hecha(c)&&c.acuerdo);
+    return {m,i,C,h:ch.filter(hecha).length,p:ch.filter(c=>c.estado==="Pendiente").length,ac,si:ac.filter(c=>c.cumple==="Sí").length,ep:ac.filter(c=>c.cumple==="En parte").length,no:ac.filter(c=>c.cumple==="No").length};})
+    .sort((a,b)=>a.C.pts-b.C.pts||a.i-b.i);
+  const max=Math.max(1,...R.map(o=>-o.C.pts));const neg=R.filter(o=>o.C.pts<0).length;const sinInt=R.filter(o=>o.C.pts<=-6&&!o.h).length;
+  const G=PSI.charlas.filter(c=>c.tipo==="grp");const gh=G.filter(hecha).length,gp=G.filter(c=>c.estado==="Pendiente").length;
+  const pl=(n,a,b)=>`${n} ${n===1?a:b}`;
+  const row=o=>{const pts=o.C.pts;const cls=pts<=-6?"lo":pts<0?"mid":"";
+    const des=PS_COND.filter(([k])=>o.C.t[k]).map(([k,n])=>`${n.toLowerCase()} ×${o.C.t[k]}`).join(" · ");
+    const chs=[o.h?pl(o.h,"hecha","hechas"):"",o.p?pl(o.p,"pendiente","pendientes"):""].filter(Boolean).join(" · ");
+    const sinRev=o.ac.length-o.si-o.ep-o.no;
+    const acs=o.ac.length?[o.si?`${o.si} cumplido${o.si===1?"":"s"}`:"",o.ep?`${o.ep} en parte`:"",o.no?`<b class="psno">${o.no} no cumplido${o.no===1?"":"s"}</b>`:"",sinRev?`${sinRev} sin revisar`:""].filter(Boolean).join(" · "):"";
+    return `<div class="psrr"><b class="psrr-n">${esc(shortName(o.m))}</b>
+      <span class="psrr-b" aria-label="Conducta ${pts}"><span class="psbar">${pts<0?`<i class="${cls}" style="width:${Math.max(4,Math.round(-pts/max*100))}%"></i>`:""}</span><span class="psbar-v">${pts}</span></span>
+      <span class="psrr-d">${des?esc(des):`<span class="muted">sin incidencias</span>`}</span>
+      <span class="psrr-c">${pts<=-6&&!o.h?`<span class="psflag">${o.p?"Sin charla hecha":"Sin charlas"}</span>`:""}${chs?`<span>Charlas: ${chs}</span>`:pts<=-6?"":`<span class="muted">Sin charlas</span>`}${acs?`<span>Acuerdos: ${acs}</span>`:""}</span></div>`;};
+  return `<div class="adh"><div><h2>Resumen</h2><p class="muted">${pl(neg,"jugador","jugadores")} con puntos negativos${sinInt?` · <b class="plvenc">${sinInt} con −6 o menos y sin charla hecha</b>`:""} · charlas de grupo: ${gh} hecha${gh===1?"":"s"}, ${gp} pendiente${gp===1?"":"s"}</p></div></div>
+    <div class="psres"><div class="psrr hdr" aria-hidden="true"><span class="psrr-n">Jugador</span><span class="psrr-b">Conducta</span><span class="psrr-d">Desglose</span><span class="psrr-c">Charlas y acuerdos</span></div>${R.map(row).join("")}</div>`;}
+// pestaña Seguimiento: próximas revisiones y avisos de cada jugador
 function psSegHtml(){const ms=psOrdered();const hoy=psHoy();
   const fd=d=>new Date(d+"T12:00:00").toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"});
   const rv=[];PSI.charlas.forEach(c=>{const who=c.tipo==="grp"?"__grupo":c.m;if(who!=="__grupo"&&!ms.includes(who))return;
@@ -93,14 +118,11 @@ function psSegHtml(){const ms=psOrdered();const hoy=psHoy();
   const venc=rv.filter(x=>x.d&&x.d<hoy).length;
   // las charlas pendientes y las revisiones ya salen arriba
   const avis=ms.map(m=>({m,A:psAvisos(m).filter(a=>a.k!=="pend"&&a.k!=="rev")})).filter(o=>o.A.length);
-  const conds=ms.map(m=>({m,C:psCond(m)})).filter(o=>o.C.pts<0).sort((a,b)=>a.C.pts-b.C.pts);
   return `<div class="adh"><div><h2>Seguimiento</h2><p class="muted">${rv.length} charla${rv.length===1?"":"s"} o acuerdo${rv.length===1?"":"s"} por revisar${venc?` · <b class="plvenc">${venc} con la fecha pasada</b>`:""}</p></div></div>
     <h3 class="pdisub">Próximas revisiones</h3>
     ${rv.length?`<div class="psrvl">${rv.map(x=>`<button type="button" class="psrv" data-ps="${esc(x.who)}" data-psc="${esc(x.c.id)}"><span class="psrv-d${x.d&&x.d<hoy?" plvenc":""}">${x.d?esc(fd(x.d))+(x.d<hoy?" · pasada":""):"sin fecha"}</span><b>${esc(psName(x.who))}</b><span class="pse${x.q==="Revisar el acuerdo"?" e1":""}">${x.q==="Revisar el acuerdo"?"Revisar acuerdo":"Pendiente"}</span><span class="psrv-t">${esc(x.t)}</span></button>`).join("")}</div>`:`<p class="muted">Nada por revisar.</p>`}
     <h3 class="pdisub">Avisos de cada jugador</h3><p class="muted" style="margin:0">Conducta, temas y ausencias. Las charlas están arriba.</p>
-    ${avis.length?`<div class="psavl">${avis.map(o=>`<button type="button" class="psavr" data-ps="${esc(o.m)}"><b>${esc(shortName(o.m))}</b><span>${o.A.map(a=>`<span class="psav1 ${a.k}">${esc(a.t)}</span>`).join("")}</span></button>`).join("")}</div>`:`<p class="psok">Nadie con avisos.</p>`}
-    <h3 class="pdisub">Conducta del grupo</h3>
-    ${conds.length?`<div class="pstbl">${conds.map(o=>`<button type="button" class="psrow" data-ps="${esc(o.m)}"><b>${esc(shortName(o.m))}</b><span class="pspts ${o.C.pts<=-6?"lo":"mid"}">${o.C.pts}</span><small>${PS_COND.filter(([k])=>o.C.t[k]).map(([k,n])=>`${n.toLowerCase()} ×${o.C.t[k]}`).join(" · ")}</small></button>`).join("")}</div>`:`<p class="muted" style="margin:0">Nadie con puntos negativos.</p>`}`;}
+    ${avis.length?`<div class="psavl">${avis.map(o=>`<button type="button" class="psavr" data-ps="${esc(o.m)}"><b>${esc(shortName(o.m))}</b><span>${o.A.map(a=>`<span class="psav1 ${a.k}">${esc(a.t)}</span>`).join("")}</span></button>`).join("")}</div>`:`<p class="psok">Nadie con avisos.</p>`}`;}
 function psCharlaHtml(c,withWho){const open=psOpen===c.id;
   const hdr=`<span class="pse e${PS_EST.indexOf(c.estado)}">${esc(c.estado)}</span>${withWho?`<b>${esc(c.tipo==="grp"?c.grupo||"Grupo":shortName(c.m))}</b> · `:""}<span>${esc(c.motivo||"Sin motivo")}</span><small class="muted">${c.fecha?anaFecha(c.fecha):"sin fecha"}${c.prio?` · ${esc(c.prio)}`:""}${c.rev?` · revisión ${anaFecha(c.rev)}`:""}${c.cumple?` · cumple: ${esc(c.cumple)}`:""}</small>`;
   if(!open)return `<button type="button" class="psc" data-pc="${c.id}">${hdr}</button>`;
