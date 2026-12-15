@@ -170,6 +170,23 @@ input.txtin:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 /* cuadros de texto: siempre el ancho de su hueco y la altura que pida el texto (mínimo 2 líneas) */
 textarea{box-sizing:border-box;width:100%;max-width:100%;min-width:0;resize:none;overflow-y:hidden;field-sizing:content;min-height:calc(2lh + 6px)}
 textarea.tapaste{max-height:45vh;overflow-y:auto}
+/* tono de cada apartado = color del símbolo de su cabecera (Pablo, 15-dic). --tono tiñe filas y barras; --tono-t es para texto */
+#viewPsico{--tono:#6C4FA3;--tono-t:#6C4FA3}
+#viewFisico{--tono:#B85A17;--tono-t:#A14E12}
+#viewAnalista{--tono:#12706F;--tono-t:#12706F}
+#viewOnce,#viewAbp{--tono:#F2C230;--tono-t:#7A5C00}
+#viewEj{--tono:#D9483B;--tono-t:#B3261E}
+#viewRival{--tono:#1D3F66;--tono-t:#1D3F66}
+#viewPlantilla{--tono:var(--club);--tono-t:var(--club)}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) #viewPsico{--tono-t:#C9B6F0}:root:not([data-theme="light"]) #viewFisico{--tono-t:#F3A36A}:root:not([data-theme="light"]) #viewAnalista{--tono-t:#7FD3CF}
+  :root:not([data-theme="light"]) #viewOnce,:root:not([data-theme="light"]) #viewAbp{--tono-t:#F2C230}:root:not([data-theme="light"]) #viewEj{--tono-t:#FF8A7A}:root:not([data-theme="light"]) #viewRival{--tono:#8DB8F0;--tono-t:#8DB8F0}}
+:root[data-theme="dark"] #viewPsico{--tono-t:#C9B6F0}:root[data-theme="dark"] #viewFisico{--tono-t:#F3A36A}:root[data-theme="dark"] #viewAnalista{--tono-t:#7FD3CF}
+:root[data-theme="dark"] #viewOnce,:root[data-theme="dark"] #viewAbp{--tono-t:#F2C230}:root[data-theme="dark"] #viewEj{--tono-t:#FF8A7A}:root[data-theme="dark"] #viewRival{--tono:#8DB8F0;--tono-t:#8DB8F0}
+/* nombres de jugador que se pulsan: en blanco (tinta), sin azul ni subrayado */
+.pname{font:inherit;font-weight:700;color:var(--ink);background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left;text-decoration:none}
+.pname:hover{color:var(--tono-t,var(--ink))}
+.pname:focus-visible{outline:2px solid var(--tono-t,var(--ink));outline-offset:2px;border-radius:3px}
 .chk{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--ink)}
 ul.exs{list-style:none;margin:0;padding:0;display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
 ul.exs>li{min-width:0}

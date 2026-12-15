@@ -92,7 +92,7 @@ function finEntryHtml(s){const prs=FIN_PR.filter(p=>p.bat===s.bat);if(!finUI.pr|
     <div class="avg fing"><table class="avt fint"><thead><tr><th class="avn" scope="col">Jugador</th>${tandas.map(tt=>`<th scope="col" class="ftc${tt===t?" cur":""}">T${tt}</th>`).join("")}${FIN_O.map(([o,on])=>`<th scope="col" class="o${o}">${on}</th>`).join("")}<th scope="col" class="avs">Goles</th></tr></thead>
       <tbody>${ms.map(row).join("")}</tbody></table></div>
     <p class="muted fingks">${gkSum||"Sin tiros a puerta todavía en esta prueba."}${sinGk?` · <b class="finwarn">${sinGk} tiro${sinGk===1?"":"s"} a puerta sin portero elegido</b>`:""}</p>
-    ${outs.length||!finUI.aus?`<p class="muted fingks">${outs.length?`No están hoy: ${outs.map(m=>`<button type="button" class="linkbtn" data-finin="${esc(m)}">${esc(shortName(m))} ↺</button>`).join(", ")}. `:""}<label class="chk"><input type="checkbox" data-finf="aus"${finUI.aus?" checked":""}> Mostrar también a los que faltan</label></p>`:""}`;}
+    ${outs.length||!finUI.aus?`<p class="muted fingks">${outs.length?`No están hoy: ${outs.map(m=>`<button type="button" class="pname" data-finin="${esc(m)}">${esc(shortName(m))} ↺</button>`).join(", ")}. `:""}<label class="chk"><input type="checkbox" data-finf="aus"${finUI.aus?" checked":""}> Mostrar también a los que faltan</label></p>`:""}`;}
 function finResHtml(){const S=finShots();if(!S.length)return `<p class="muted">Sin datos todavía.</p>`;
   const prs=FIN_PR.filter(p=>S.some(q=>q.pr===p.id));const ms=finAll().filter(m=>S.some(q=>q.m===m));
   const by=(m,pr)=>finCount(S.filter(q=>q.m===m&&(!pr||q.pr===pr)).map(q=>q.v));

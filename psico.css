@@ -57,13 +57,11 @@ button.psc:hover{border-color:var(--muted)}
 .psr2.hdr:hover{background:none}
 .psr2.hdr>span{font-size:inherit;color:inherit}
 /* el Grupo, con el color que resalta en Psicología */
-.psr2.grp{background:color-mix(in srgb,#6C4FA3 16%,transparent);box-shadow:inset 3px 0 0 #6C4FA3;padding:12px 10px}
-.psr2.grp:hover{background:color-mix(in srgb,#6C4FA3 24%,transparent)}
+.psr2.grp{background:color-mix(in srgb,var(--tono) 16%,transparent);box-shadow:inset 3px 0 0 var(--tono);padding:12px 10px}
+.psr2.grp:hover{background:color-mix(in srgb,var(--tono) 24%,transparent)}
 .psr2.grp b{font:700 20px var(--f-display)}
 .psb2{display:inline-block;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#d9483b;color:#fff;font:700 12px/22px var(--f-body);font-style:normal;box-sizing:border-box}
-.psline{margin:10px 10px 0;font:700 11.5px var(--f-body);text-transform:uppercase;letter-spacing:.08em;color:#6C4FA3}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .psline{color:#C9B6F0}}
-:root[data-theme="dark"] .psline{color:#C9B6F0}
+.psline{margin:10px 10px 0;font:700 11.5px var(--f-body);text-transform:uppercase;letter-spacing:.08em;color:var(--tono-t)}
 @media (max-width:620px){.psr2{grid-template-columns:minmax(0,1fr) 44px 60px 46px 12px;gap:4px 5px;padding:8px 6px}.psr2.hdr{font-size:9.5px;letter-spacing:.02em}}
 /* ventana del Grupo o de un jugador: volver y moverse al anterior o al siguiente */
 .pswin{display:grid;gap:14px}
