@@ -83,32 +83,48 @@ function ausFromWorkbook(wb,match){if(!match||Object.keys(AUS.reg).length)return
   if(n)saveAus();return n;}
 
 // ---------------------------------------------------------------- dibujo de ejercicios
-const DB_TOOLS=[["sel","Mover"],["a","Equipo 1"],["b","Equipo 2"],["d","Equipo 3"],["e","Equipo 4"],["c","Comodín"],["g","Portero"],["cono","Cono"],["bal","Balón"],["port","Portería"],["mini","Miniportería"],["pase","Pase"],["cond","Conducción"],["mov","Desmarque"],["zona","Zona"],["txt","Texto"]];
+const DB_TOOLS=[["sel","Mover"],["msel","Seleccionar"],["a","Equipo 1"],["b","Equipo 2"],["d","Equipo 3"],["e","Equipo 4"],["c","Comodín"],["g","Portero"],["cono","Cono"],["bal","Balón"],["port","Portería"],["mini","Miniportería"],["pase","Pase"],["cond","Conducción"],["mov","Desmarque"],["zona","Zona"],["lin","Línea"],["txt","Texto"]];
 // colores de peto: cada equipo del dibujo puede llevar el que quieras
 const DB_PAL=[["rojo","#D9483B"],["azul","#2F6FD0"],["blanco","#F4F4F4"],["negro","#1B1B1B"],["naranja","#FF7A1A"],["amarillo","#F2C230"],["verde","#1E9E55"],["morado","#7B4FC9"],["rosa","#E85FA8"],["celeste","#5BC0EB"]];
 const DB_COL={a:"#D9483B",b:"#2F6FD0",d:"#F4F4F4",e:"#1B1B1B",c:"#F2C230",g:"#1E9E55"};
 const DB_TEAM=["a","b","d","e","c","g"];
 const dbCol=(d,t)=>(d&&d.cols&&d.cols[t])||DB_COL[t];
 const dbLight=c=>{const h=c.replace("#","");const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);return (r*299+g*587+b*114)/1000>150;};
-function dibDims(d){if(d.bg==="medio")return [52.5,68];if(d.bg==="zona")return [Math.max(8,d.w||40),Math.max(8,d.h||30)];return [105,68];}
-function dibSvg(d,opt){opt=opt||{};const [Wd,Hd]=dibDims(d);const Mx=Math.max(Wd,Hd);const m=Math.max(1,Mx*.045);const k=Mx/105;const r=Mx*(Mx<40?.026:.019);const sw=Mx*.0036;const fs=Mx*.03;
-  let s=`<svg class="dibsvg${opt.cls?" "+opt.cls:""}" viewBox="${-m} ${-m} ${Wd+2*m} ${Hd+2*m}"${opt.edit?` style="width:min(100%,calc(66vh * ${((Wd+2*m)/(Hd+2*m)).toFixed(3)}))"`:""} xmlns="http://www.w3.org/2000/svg"${opt.id?` id="${opt.id}"`:""} role="img" aria-label="${esc(opt.label||"Dibujo del ejercicio")}">
+// espacio del ejercicio desdoblado en espejo (d.split "x": dos espacios lado a lado; "y": uno encima del otro), con un pasillo entre medias
+const dibZgap=d=>Math.max(2,Math.round(Math.max(d.w||40,d.h||30)*.08));
+function dibDims(d){if(d.bg==="medio")return [52.5,68];if(d.bg==="zona"){const w=Math.max(8,d.w||40),h=Math.max(8,d.h||30),g=dibZgap(d);return d.split==="x"?[2*w+g,h]:d.split==="y"?[w,2*h+g]:[w,h];}return [105,68];}
+// zona de espera (Pablo, 16-dic): franja debajo del campo para los que esperan turno; se enciende con su casilla
+function dibEsp(d){if(!d||!d.esp)return null;const [Wd,Hd]=dibDims(d);const Mx=Math.max(Wd,Hd);const m=Math.max(1,Mx*.045);const r=Mx*(Mx<40?.026:.019);return {y:Hd+m*1.3,h:Math.max(r*5,Hd*.16)};}
+const dibTotH=d=>{const e=dibEsp(d);return e?e.y+e.h:dibDims(d)[1];};
+const dibAnchor=o=>o.x1!=null?{x:(o.x1+o.x2)/2,y:(o.y1+o.y2)/2}:o.t==="zona"?{x:o.x+o.w/2,y:o.y+o.h/2}:{x:o.x,y:o.y};
+// si cambia el tamaño del lienzo, lo que está en la zona de espera se queda en ella
+function dibKeepEsp(d,mut){const E0=dibEsp(d);const inE=E0?d.it.map(o=>dibAnchor(o).y>=E0.y-.01):[];mut();const E1=dibEsp(d);
+  if(E0&&E1){const dy=E1.y-E0.y;if(dy)d.it.forEach((o,i)=>{if(!inE[i])return;if(o.x1!=null){o.y1+=dy;o.y2+=dy;}else o.y+=dy;});}}
+// porterías que salen solas con medio campo (1) y campo entero (2); las que pone uno a mano no se tocan
+function dibAutoGoals(d){d.it=(d.it||[]).filter(o=>!(o.auto&&o.t==="port"));if(d.bg==="zona")return;const [Wd,Hd]=dibDims(d);
+  (d.bg==="medio"?[Wd]:[0,Wd]).forEach(x=>{if(!d.it.some(o=>o.t==="port"&&Math.abs(o.x-x)<3&&Math.abs(o.y-Hd/2)<6))d.it.push({t:"port",x,y:Hd/2,auto:1});});}
+function dibSvg(d,opt){opt=opt||{};const [Wd,Hd]=dibDims(d);const TH=dibTotH(d);const Mx=Math.max(Wd,Hd);const m=Math.max(1,Mx*.045);const k=Mx/105;const r=Mx*(Mx<40?.026:.019);const sw=Mx*.0036;const fs=Mx*.03;
+  let s=`<svg class="dibsvg${opt.cls?" "+opt.cls:""}" viewBox="${-m} ${-m} ${Wd+2*m} ${TH+2*m}"${opt.edit?` style="width:min(100%,calc(66vh * ${((Wd+2*m)/(TH+2*m)).toFixed(3)}))"`:""} xmlns="http://www.w3.org/2000/svg"${opt.id?` id="${opt.id}"`:""} role="img" aria-label="${esc(opt.label||"Dibujo del ejercicio")}">
     <defs><marker id="ah${opt.id||""}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="${4}" markerHeight="${4}" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker></defs>
-    <rect x="${-m}" y="${-m}" width="${Wd+2*m}" height="${Hd+2*m}" fill="#2E7D4A"/>`;
+    <rect x="${-m}" y="${-m}" width="${Wd+2*m}" height="${TH+2*m}" fill="#2E7D4A"/>`;
   for(let i=0;i<Wd;i+=Wd/10)s+=`<rect x="${i}" y="0" width="${Wd/20}" height="${Hd}" fill="#fff" fill-opacity=".045"/>`;
   const L=`fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${sw}"`;
-  if(d.bg==="zona")s+=`<rect x="0" y="0" width="${Wd}" height="${Hd}" ${L} stroke-dasharray="${sw*5} ${sw*3.5}"/><text x="${Wd/2}" y="${-m*.3}" text-anchor="middle" font-size="${fs*.75}" fill="#fff" fill-opacity=".8">${Math.round(Wd)} × ${Math.round(Hd)} m</text>`;
+  if(d.bg==="zona"){const w=Math.max(8,d.w||40),h=Math.max(8,d.h||30),g=dibZgap(d);
+    (d.split==="x"?[[0,0],[w+g,0]]:d.split==="y"?[[0,0],[0,h+g]]:[[0,0]]).forEach(([zx,zy])=>{s+=`<rect x="${zx}" y="${zy}" width="${w}" height="${h}" ${L} stroke-dasharray="${sw*5} ${sw*3.5}"/><text x="${zx+w/2}" y="${zy-m*.3}" text-anchor="middle" font-size="${fs*.75}" fill="#fff" fill-opacity=".8">${Math.round(w)} × ${Math.round(h)} m</text>`;});}
   else{s+=`<rect x="0" y="0" width="${Wd}" height="${Hd}" ${L}/>`;const half=d.bg==="medio";
     const area=(x0,dir)=>`<rect x="${dir>0?x0:x0-16.5}" y="${(Hd-40.3)/2}" width="16.5" height="40.3" ${L}/><rect x="${dir>0?x0:x0-5.5}" y="${(Hd-18.3)/2}" width="5.5" height="18.3" ${L}/><circle cx="${x0+dir*11}" cy="${Hd/2}" r=".3" fill="#fff"/>`;
     if(!half){s+=`<line x1="${Wd/2}" y1="0" x2="${Wd/2}" y2="${Hd}" ${L}/><circle cx="${Wd/2}" cy="${Hd/2}" r="9.15" ${L}/>`+area(0,1)+area(Wd,-1);}
     else{s+=`<path d="M0 ${Hd/2-9.15}A9.15 9.15 0 0 1 0 ${Hd/2+9.15}" ${L}/>`+area(Wd,-1);}}
-  (d.it||[]).forEach((o,i)=>{const sel=opt.sel===i?` class="dsel"`:"";const di=opt.edit?` data-i="${i}"`:"";
+  const E=dibEsp(d);if(E)s+=`<rect x="0" y="${E.y}" width="${Wd}" height="${E.h}" fill="#000" fill-opacity=".16" stroke="#fff" stroke-opacity=".55" stroke-width="${sw}" stroke-dasharray="${sw*2} ${sw*2}"/><text x="${sw*6}" y="${E.y+fs*.95}" font-size="${fs*.8}" font-weight="700" fill="#fff" fill-opacity=".75">Espera</text>`;
+  (d.it||[]).forEach((o,i)=>{const sel=(opt.sel===i||(opt.msel&&opt.msel.has(i)))?` class="dsel"`:"";const di=opt.edit?` data-i="${i}"`:"";
     if(DB_TEAM.includes(o.t)){const col=dbCol(d,o.t),lt=dbLight(col);s+=`<g${di}${sel} transform="translate(${o.x} ${o.y})"><circle r="${r}" fill="${col}" stroke="${lt?"#16231B":"#fff"}" stroke-width="${sw*.8}"/>${o.n?`<text y="${r*.38}" text-anchor="middle" font-size="${r*1.05}" font-weight="700" fill="${lt?"#16231B":"#fff"}">${esc(o.n)}</text>`:""}${o.p?`<text y="${r*2.25}" text-anchor="middle" font-size="${r*1.15}" font-weight="700" fill="#fff" stroke="#16231B" stroke-width="${sw*.8}" paint-order="stroke">${esc(typeof shortName==="function"?shortName(o.p):o.p)}</text>`:""}</g>`;}
     else if(o.t==="cono")s+=`<path${di}${sel} d="M${o.x} ${o.y-r*.8}L${o.x+r*.7} ${o.y+r*.55}H${o.x-r*.7}Z" fill="#FF8C1A" stroke="#fff" stroke-width="${sw*.5}"/>`;
     else if(o.t==="bal")s+=`<circle${di}${sel} cx="${o.x}" cy="${o.y}" r="${r*.55}" fill="#fff" stroke="#111" stroke-width="${sw*.6}"/>`;
     else if(o.t==="port"||o.t==="mini"){const h=o.t==="port"?7.32:3;const vert=o.v!==false;s+=`<rect${di}${sel} x="${vert?o.x-.6:o.x-h/2}" y="${vert?o.y-h/2:o.y-.6}" width="${vert?1.2:h}" height="${vert?h:1.2}" fill="#fff" stroke="#111" stroke-width="${sw*.4}"/>`;}
     else if(o.t==="txt")s+=`<text${di}${sel} x="${o.x}" y="${o.y}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#fff" stroke="#16231B" stroke-width="${sw*.9}" paint-order="stroke">${esc(o.s||"")}</text>`;
     else if(o.t==="zona")s+=`<rect${di}${sel} x="${Math.min(o.x,o.x+o.w)}" y="${Math.min(o.y,o.y+o.h)}" width="${Math.abs(o.w)}" height="${Math.abs(o.h)}" fill="${o.c||"#F2C230"}" fill-opacity=".22" stroke="${o.c||"#F2C230"}" stroke-width="${sw}" stroke-dasharray="${sw*4} ${sw*2.5}"/>`;
+    else if(o.t==="lin"){s+=`<path${di}${sel} d="M${o.x1} ${o.y1}L${o.x2} ${o.y2}" fill="none" stroke="#F2C230" stroke-width="${sw*1.2}" stroke-dasharray="${sw*4} ${sw*2.5}" stroke-linecap="round"/>`;
+      if(opt.edit)s+=`<path data-i="${i}" d="M${o.x1} ${o.y1}L${o.x2} ${o.y2}" stroke="transparent" stroke-width="${r*1.6}"/>`;}
     else if(o.t==="pase"||o.t==="mov"||o.t==="cond"){let dpath;
       if(o.t==="cond"){const dx=o.x2-o.x1,dy=o.y2-o.y1,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len,waves=Math.max(2,Math.round(len/(r*2.4))),N=waves*8;let p=`M${o.x1} ${o.y1}`;
         for(let j=1;j<=N;j++){const t=j/N,a=t>.88?0:Math.sin(t*waves*2*Math.PI)*r*.5;p+=`L${(o.x1+dx*t+nx*a).toFixed(2)} ${(o.y1+dy*t+ny*a).toFixed(2)}`;}dpath=p;}
@@ -122,7 +138,7 @@ function dibThumb(id){const d=DIB[id];return d&&d.it&&d.it.length?`<span class="
 function dibDetail(x){const box=$("#dibBox");if(!box)return;const d=DIB[x.id];
   box.innerHTML=`<h3>Dibujo</h3>${d&&d.it&&d.it.length?`<div class="dibprev">${dibSvg(d,{id:"p"+x.id,label:"Dibujo de "+x.nombre})}</div>`:`<p class="txt muted">Sin dibujo todavía.</p>`}
     <div class="dibacts"><button type="button" class="btn${d?"":" primary"}" data-dib-ed="${esc(x.id)}">${d?"Editar el dibujo":"Dibujar el ejercicio"}</button>${d?`<button type="button" class="btn" data-dib-png="${esc(x.id)}">Descargar imagen</button>`:""}</div>`;}
-async function dibPng(d,name){const svg=dibSvg(d,{id:"x"});const [Wd,Hd]=dibDims(d);const ratio=(Hd+6)/(Wd+6);const W_=1600,H_=Math.round(W_*ratio);
+async function dibPng(d,name){const svg=dibSvg(d,{id:"x"});const vb=svg.match(/viewBox="([^"]+)"/)[1].split(" ").map(Number);const ratio=vb[3]/vb[2];const W_=1600,H_=Math.round(W_*ratio);
   const img=new Image();const url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));
   await new Promise((ok,ko)=>{img.onload=ok;img.onerror=ko;img.src=url;});const c=document.createElement("canvas");c.width=W_;c.height=H_;c.getContext("2d").drawImage(img,0,0,W_,H_);URL.revokeObjectURL(url);
   const blob=await new Promise(r=>c.toBlob(r,"image/png"));const dl=await DLP;await dl.save({filename:`${name}.png`,data:blob});}
@@ -131,7 +147,8 @@ let DE=null; // {id,d,tool,sel,hist,drag,txt}
 function dibPlayers(){if(typeof DATA==="undefined"||!DATA||DATA.source!=="excel")return [];const P=DATA.players.map(p=>p.name);const ord=(typeof JUG!=="undefined"&&JUG&&JUG.order)||[];
   return [...ord.filter(m=>P.includes(m)),...P.filter(m=>!ord.includes(m))];}
 function dibOpen(id){const x=EJ.items.find(e=>e.id===id);const base=DIB[id]?JSON.parse(JSON.stringify(DIB[id])):{bg:x&&x.largo&&x.ancho?"zona":"campo",w:x&&x.largo||40,h:x&&x.ancho||30,it:[]};
-  DE={id,x,d:base,tool:"a",sel:-1,hist:[],drag:null,txt:""};
+  if(!DIB[id])dibAutoGoals(base);
+  DE={id,x,d:base,tool:"a",sel:-1,ms:null,ax:null,note:"",hist:[],drag:null,txt:""};
   let m=$("#dibModal");if(!m){m=document.createElement("div");m.id="dibModal";m.className="dibm";m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");document.body.appendChild(m);}
   m.hidden=false;document.body.classList.add("noscroll");dibPaint(true);}
 function dibClose(){const m=$("#dibModal");if(m)m.hidden=true;document.body.classList.remove("noscroll");DE=null;}
@@ -141,9 +158,10 @@ function dibPaint(full){const m=$("#dibModal");if(!m||!DE)return;const d=DE.d;
       <div class="dibacts"><button type="button" class="btn" data-de="cancel">Cancelar</button><button type="button" class="btn primary" data-de="save">Guardar</button></div></div>
     <div class="dibtools" role="toolbar" aria-label="Herramientas de dibujo">${DB_TOOLS.map(([k,t])=>`<button type="button" class="dt dt-${k}" data-tool="${k}" aria-pressed="${DE.tool===k}" title="${t}"><span class="ic"></span>${t}</button>`).join("")}</div>
     <div class="dibpal" hidden></div>
-    <div class="dibstage" id="dibStage"></div><div class="dibpick off" id="dibPick" aria-hidden="true"></div><p class="muted dibhint" id="dibHint"></p>
+    <div class="dibstage" id="dibStage"></div><div class="dibpick off" id="dibPick" aria-hidden="true"></div><div class="dibselbar" id="dibSelBar" hidden></div><p class="muted dibhint" id="dibHint"></p>
     <div class="dibopts"><label>Fondo <select data-de="bg"><option value="campo"${d.bg==="campo"?" selected":""}>Campo entero</option><option value="medio"${d.bg==="medio"?" selected":""}>Medio campo</option><option value="zona"${d.bg==="zona"?" selected":""}>Espacio del ejercicio</option></select></label>
       <span class="dibzona"${d.bg==="zona"?"":" hidden"}><label>Largo <input type="number" min="8" max="105" data-de="w" value="${d.w||40}"> m</label> <label>Ancho <input type="number" min="8" max="68" data-de="h" value="${d.h||30}"> m</label></span>
+      <label class="dibchk"><input type="checkbox" data-de="esp"${d.esp?" checked":""}> Zona de espera</label>
       <label class="dibtxt">Texto <input type="text" maxlength="30" data-de="txt" value="${esc(DE.txt)}" placeholder="Escribe y pulsa en el campo"></label>
       <button type="button" class="btn" data-de="undo">Deshacer</button><button type="button" class="btn" data-de="rot">Girar portería</button><button type="button" class="btn" data-de="del">Borrar lo seleccionado</button><button type="button" class="btn" data-de="clear">Vaciar</button></div>
     </div>`;}
@@ -151,24 +169,53 @@ function dibPaint(full){const m=$("#dibModal");if(!m||!DE)return;const d=DE.d;
   const pal=m.querySelector(".dibpal");if(pal){const t=DE.tool;const on=DB_TEAM.includes(t);pal.hidden=!on;
     if(on){const nm=(DB_TOOLS.find(x=>x[0]===t)||[])[1];const cur=dbCol(d,t);pal.innerHTML=`<span>Color de ${esc((nm||"").toLowerCase())}:</span>${DB_PAL.map(([n,c])=>`<button type="button" class="sw${c===cur?" on":""}" data-col="${c}" style="background:${c}" aria-label="${n}" aria-pressed="${c===cur}" title="${n}"></button>`).join("")}`;}}
   const z=m.querySelector(".dibzona");if(z)z.hidden=d.bg!=="zona";
-  $("#dibStage").innerHTML=dibSvg(DE.pv?{...d,it:d.it.concat([DE.pv])}:d,{id:"ed",edit:true,sel:DE.sel,label:"Lienzo del dibujo"});
+  const bs=m.querySelector('select[data-de="bg"]');if(bs)bs.value=d.bg;const ck=m.querySelector('input[data-de="esp"]');if(ck)ck.checked=!!d.esp;
+  let ex="";if(DE.mr){const [W0,H0]=dibDims(d);const sw0=Math.max(W0,H0)*.0036;ex=`<rect x="${DE.mr.x}" y="${DE.mr.y}" width="${DE.mr.w}" height="${DE.mr.h}" fill="#fff" fill-opacity=".08" stroke="#fff" stroke-width="${sw0}" stroke-dasharray="${sw0*3} ${sw0*2}"/>`;}
+  $("#dibStage").innerHTML=dibSvg(DE.pv?{...d,it:d.it.concat([DE.pv])}:d,{id:"ed",edit:true,sel:DE.sel,msel:DE.ms,extra:ex,label:"Lienzo del dibujo"});
+  const sb=$("#dibSelBar");if(sb){const on=DE.tool==="msel";sb.hidden=!on;if(on){const n=DE.ms?DE.ms.size:0;const ax=dibAxis();
+    sb.innerHTML=`<span>${n?`${n} seleccionado${n===1?"":"s"}`:"Nada seleccionado"}</span><button type="button" class="btn" data-de="all">Todo</button><button type="button" class="btn primary" data-de="mir"${n?"":" disabled"}>Espejo</button><button type="button" class="btn" data-de="ax" aria-label="Cambiar el eje del espejo" title="Cambiar el eje del espejo">Eje ${ax==="x"?"↔":"↕"}</button><button type="button" class="btn" data-de="mdel"${n?"":" disabled"}>Borrar</button>`;}}
   const pk=$("#dibPick");if(pk){const it=DE.sel>=0?d.it[DE.sel]:null;const on=!!it&&DB_TEAM.includes(it.t);pk.classList.toggle("off",!on);if(on)pk.removeAttribute("aria-hidden");else{pk.setAttribute("aria-hidden","true");pk.innerHTML="";}
     if(on){const L=dibPlayers();pk.innerHTML=`<label>¿Quién es? <select data-de="pl"><option value="">Sin nombre</option>${L.map(m=>`<option value="${esc(m)}"${it.p===m?" selected":""}>${esc(typeof shortName==="function"?shortName(m):m)}${it.p!==m&&d.it.some(o=>o.p===m)?" · ya está":""}</option>`).join("")}</select></label>`;}}
-  $("#dibHint").textContent={sel:"Pulsa un elemento para seleccionarlo y arrástralo para moverlo.",pase:"Arrastra desde el origen hasta el destino del pase.",cond:"Arrastra para dibujar la conducción.",mov:"Arrastra para dibujar el desmarque.",zona:"Arrastra para marcar la zona.",txt:"Escribe el texto arriba y pulsa en el campo."}[DE.tool]||"Pulsa en el campo para colocarlo.";}
+  const nt=DE.note;DE.note="";
+  $("#dibHint").textContent=nt||{sel:"Pulsa un elemento para seleccionarlo y arrástralo para moverlo.",msel:"Arrastra un recuadro sobre lo que quieras reflejar, o pulsa «Todo»."+(d.bg==="zona"&&!d.split?" En el espacio del ejercicio, el espejo crea al lado un segundo espacio igual.":""),pase:"Arrastra desde el origen hasta el destino del pase.",cond:"Arrastra para dibujar la conducción.",mov:"Arrastra para dibujar el desmarque.",zona:"Arrastra para marcar la zona.",lin:"Arrastra para dibujar la línea.",txt:"Escribe el texto arriba y pulsa en el campo."}[DE.tool]||"Pulsa en el campo para colocarlo.";}
+// eje del espejo: campo entero, a la otra mitad; medio campo, a la otra banda; espacio del ejercicio, el que tenga el desdoble (o a la derecha)
+function dibAxis(){return DE.ax||(DE.d.bg==="medio"?"y":DE.d.bg==="zona"&&DE.d.split?DE.d.split:"x");}
+// espejo (Pablo, 16-dic): copia simétrica de lo seleccionado; jugadores con el mismo color y número, sin nombre
+function dibMirror(){const d=DE.d;if(!DE.ms||!DE.ms.size)return;const ax=dibAxis();dibPush();
+  if(d.bg==="zona"&&!d.split)dibKeepEsp(d,()=>{d.split=ax;});
+  const [Wd,Hd]=dibDims(d);const E=dibEsp(d);const A=ax==="x"?Wd:Hd;const f=v=>Math.round((A-v)*10)/10;
+  const near=c=>{const a=dibAnchor(c);return d.it.some(o=>o.t===c.t&&Math.hypot(dibAnchor(o).x-a.x,dibAnchor(o).y-a.y)<.5);};
+  const add=[];let esp=0;
+  [...DE.ms].sort((a,b)=>a-b).forEach(i=>{const o=d.it[i];if(!o)return;
+    if(ax==="y"&&E&&dibAnchor(o).y>=E.y-.01){esp++;return;}
+    const c=JSON.parse(JSON.stringify(o));delete c.p;delete c.auto;
+    if(ax==="x"){if(c.x1!=null){c.x1=f(c.x1);c.x2=f(c.x2);}else if(c.t==="zona"){c.x=f(c.x);c.w=-c.w;}else c.x=f(c.x);}
+    else{if(c.y1!=null){c.y1=f(c.y1);c.y2=f(c.y2);}else if(c.t==="zona"){c.y=f(c.y);c.h=-c.h;}else c.y=f(c.y);}
+    if(!near(c))add.push(c);});
+  const n0=d.it.length;d.it.push(...add);DE.ms=new Set(add.map((_,k)=>n0+k));DE.sel=-1;
+  DE.note=(add.length?`Reflejado${add.length===1?"":"s"} ${add.length} elemento${add.length===1?"":"s"}. Los jugadores nuevos van sin nombre: tócalos con «Mover» o con su equipo para elegir quién es.`:"Al otro lado ya había lo mismo: no se ha copiado nada.")+(esp?" Los de la zona de espera solo se reflejan con el eje ↔.":"");}
+function dibDelSel(){if(!DE.ms||!DE.ms.size)return;dibPush();const S=DE.ms;DE.d.it=DE.d.it.filter((_,i)=>!S.has(i));DE.ms=null;DE.sel=-1;}
 function dibPt(e){const svg=$("#dibStage svg");const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());const [Wd,Hd]=dibDims(DE.d);
-  return {x:Math.round(Math.max(-2,Math.min(Wd+2,q.x))*10)/10,y:Math.round(Math.max(-2,Math.min(Hd+2,q.y))*10)/10};}
+  return {x:Math.round(Math.max(-2,Math.min(Wd+2,q.x))*10)/10,y:Math.round(Math.max(-2,Math.min(dibTotH(DE.d)+2,q.y))*10)/10};}
 document.addEventListener("pointerdown",e=>{if(!DE||!e.target.closest("#dibStage svg"))return;e.preventDefault();const p=dibPt(e);const t=DE.tool;
   const hit=e.target.closest("[data-i]");
   const hitIt=hit?DE.d.it[+hit.dataset.i]:null;
   if(hitIt&&DB_TEAM.includes(hitIt.t)&&DB_TEAM.includes(t)){DE.sel=+hit.dataset.i;dibPush();DE.drag={k:"move",p0:p,o0:JSON.parse(JSON.stringify(hitIt))};dibPaint();return;}
   if(t==="sel"){DE.sel=hit?+hit.dataset.i:-1;if(hit){dibPush();DE.drag={k:"move",p0:p,o0:JSON.parse(JSON.stringify(DE.d.it[DE.sel]))};}dibPaint();return;}
-  if(["pase","cond","mov","zona"].includes(t)){DE.drag={k:t,p0:p,p1:p};return;}
+  if(t==="msel"){DE.drag={k:"msel",p0:p,p1:p,hit:hit?+hit.dataset.i:-1};return;}
+  if(["pase","cond","mov","zona","lin"].includes(t)){DE.drag={k:t,p0:p,p1:p};return;}
   DE.drag={k:"place",p0:p};});
 document.addEventListener("pointermove",e=>{if(!DE||!DE.drag)return;const p=dibPt(e);const g=DE.drag;
   if(g.k==="move"){const o=DE.d.it[DE.sel],dx=p.x-g.p0.x,dy=p.y-g.p0.y,a=g.o0;if(o.x1!=null){o.x1=a.x1+dx;o.y1=a.y1+dy;o.x2=a.x2+dx;o.y2=a.y2+dy;}else{o.x=a.x+dx;o.y=a.y+dy;}dibPaint();return;}
+  if(g.k==="msel"){g.p1=p;DE.mr={x:Math.min(g.p0.x,p.x),y:Math.min(g.p0.y,p.y),w:Math.abs(p.x-g.p0.x),h:Math.abs(p.y-g.p0.y)};dibPaint();return;}
   if(g.k!=="place"){g.p1=p;DE.pv=g.k==="zona"?{t:"zona",x:g.p0.x,y:g.p0.y,w:p.x-g.p0.x,h:p.y-g.p0.y}:{t:g.k,x1:g.p0.x,y1:g.p0.y,x2:p.x,y2:p.y};dibPaint();}});
 document.addEventListener("pointerup",e=>{if(!DE||!DE.drag)return;const g=DE.drag;DE.drag=null;DE.pv=null;const p=g.p1||g.p0;
   if(g.k==="move"){dibPaint();return;}
+  if(g.k==="msel"){DE.mr=null;const q=g.p1||g.p0;
+    if(Math.hypot(q.x-g.p0.x,q.y-g.p0.y)<1){if(g.hit>=0){const S=DE.ms||new Set();S.has(g.hit)?S.delete(g.hit):S.add(g.hit);DE.ms=S.size?S:null;}else DE.ms=null;}
+    else{const x0=Math.min(g.p0.x,q.x),x1=Math.max(g.p0.x,q.x),y0=Math.min(g.p0.y,q.y),y1=Math.max(g.p0.y,q.y);
+      const S=new Set();DE.d.it.forEach((o,i)=>{const a=dibAnchor(o);if(a.x>=x0&&a.x<=x1&&a.y>=y0&&a.y<=y1)S.add(i);});DE.ms=S.size?S:null;}
+    dibPaint();return;}
   if(g.k==="place"){const t=DE.tool;dibPush();const o={t,x:g.p0.x,y:g.p0.y};
     if(DB_TEAM.includes(t)){if(t!=="g"&&t!=="c")o.n=String(DE.d.it.filter(i=>i.t===t).length+1);}
     if(t==="txt"){if(!DE.txt.trim()){DE.hist.pop();$("#dibHint").textContent="Escribe primero el texto arriba.";return;}o.s=DE.txt.trim();}
@@ -179,21 +226,33 @@ document.addEventListener("click",async e=>{
   const ed=e.target.closest("[data-dib-ed]");if(ed){dibOpen(ed.dataset.dibEd);return;}
   const pn=e.target.closest("[data-dib-png]");if(pn){const id=pn.dataset.dibPng;try{await dibPng(DIB[id],`dibujo_${id}`);}catch(err){}return;}
   if(!DE)return;const sw=e.target.closest("[data-col]");if(sw&&DB_TEAM.includes(DE.tool)){dibPush();DE.d.cols={...(DE.d.cols||{}),[DE.tool]:sw.dataset.col};dibPaint();return;}
-  const tb=e.target.closest("[data-tool]");if(tb){DE.tool=tb.dataset.tool;DE.sel=-1;dibPaint();return;}
+  const tb=e.target.closest("[data-tool]");if(tb){DE.tool=tb.dataset.tool;DE.sel=-1;if(DE.tool!=="msel")DE.ms=null;dibPaint();return;}
   const a=e.target.closest("button[data-de]");if(!a)return;const k=a.dataset.de;
   if(k==="cancel"){dibClose();return;}
-  if(k==="save"){const id=DE.id;if(DE.d.it.length)DIB[id]=DE.d;else delete DIB[id];saveDib();dibClose();if(typeof renderEj==="function")renderEj();return;}
-  if(k==="undo"){const h=DE.hist.pop();if(h){DE.d=JSON.parse(h);DE.sel=-1;dibPaint();}return;}
+  if(k==="save"){const id=DE.id;if(DE.d.it.some(o=>!o.auto))DIB[id]=DE.d;else delete DIB[id];saveDib();dibClose();if(typeof renderEj==="function")renderEj();return;}
+  if(k==="undo"){const h=DE.hist.pop();if(h){DE.d=JSON.parse(h);DE.sel=-1;DE.ms=null;dibPaint();}return;}
+  if(k==="all"){DE.ms=DE.d.it.length?new Set(DE.d.it.map((_,i)=>i)):null;dibPaint();return;}
+  if(k==="mir"){dibMirror();dibPaint();return;}
+  if(k==="ax"){DE.ax=dibAxis()==="x"?"y":"x";dibPaint();return;}
+  if(k==="mdel"){dibDelSel();dibPaint();return;}
   if(k==="rot"){const o=DE.d.it[DE.sel];if(o&&(o.t==="port"||o.t==="mini")){dibPush();o.v=o.v===false;dibPaint();}return;}
-  if(k==="del"){if(DE.sel>=0){dibPush();DE.d.it.splice(DE.sel,1);DE.sel=-1;dibPaint();}return;}
-  if(k==="clear"){if(DE.d.it.length){dibPush();DE.d.it=[];DE.sel=-1;dibPaint();}return;}});
+  if(k==="del"){if(DE.ms&&DE.ms.size){dibDelSel();dibPaint();}else if(DE.sel>=0){dibPush();DE.d.it.splice(DE.sel,1);DE.sel=-1;dibPaint();}return;}
+  if(k==="clear"){if(DE.d.it.some(o=>!o.auto)){dibPush();DE.d.it=DE.d.it.filter(o=>o.auto);DE.sel=-1;DE.ms=null;dibPaint();}return;}});
 document.addEventListener("change",e=>{if(!DE)return;const k=e.target.dataset&&e.target.dataset.de;if(!k)return;
   if(k==="pl"){const it=DE.d.it[DE.sel];if(it){dibPush();if(e.target.value)it.p=e.target.value;else delete it.p;dibPaint();}return;}
-  if(k==="bg"){dibPush();DE.d.bg=e.target.value;dibPaint();}else if(k==="w"||k==="h"){dibPush();DE.d[k]=Math.max(8,num(e.target.value)||30);dibPaint();}});
+  if(k==="esp"){dibPush();const d=DE.d;if(e.target.checked)d.esp=true;else{const E=dibEsp(d);const n0=d.it.length;if(E)d.it=d.it.filter(o=>dibAnchor(o).y<E.y-.01);d.esp=false;const q=n0-d.it.length;if(q)DE.note=`Quitado${q===1?"":"s"} ${q} de la zona de espera. «Deshacer» los recupera.`;}DE.ms=null;dibPaint();return;}
+  if(k==="bg"){dibPush();const d=DE.d;dibKeepEsp(d,()=>{d.bg=e.target.value;if(d.bg!=="zona")delete d.split;dibAutoGoals(d);});DE.ms=null;DE.ax=null;dibPaint();}
+  else if(k==="w"||k==="h"){dibPush();const d=DE.d;const v=Math.max(8,num(e.target.value)||30);
+    // con el espacio desdoblado, lo del segundo espacio se mueve con él
+    const ax=d.split==="x"&&k==="w"?"x":d.split==="y"&&k==="h"?"y":null;const o0=ax?(ax==="x"?Math.max(8,d.w||40):Math.max(8,d.h||30))+dibZgap(d):0;const E0=dibEsp(d);
+    const in2=ax?d.it.map(o=>{const a=dibAnchor(o);return !(E0&&a.y>=E0.y-.01)&&(ax==="x"?a.x:a.y)>o0-dibZgap(d)/2;}):[];
+    dibKeepEsp(d,()=>{d[k]=v;});
+    if(ax){const o1=(ax==="x"?Math.max(8,d.w||40):Math.max(8,d.h||30))+dibZgap(d);const dv=o1-o0;if(dv)d.it.forEach((o,i)=>{if(!in2[i])return;if(ax==="x"){if(o.x1!=null){o.x1+=dv;o.x2+=dv;}else o.x+=dv;}else{if(o.y1!=null){o.y1+=dv;o.y2+=dv;}else o.y+=dv;}});}
+    dibPaint();}});
 document.addEventListener("input",e=>{if(DE&&e.target.dataset&&e.target.dataset.de==="txt"){DE.txt=e.target.value;if(DE.tool!=="txt"){DE.tool="txt";const m=$("#dibModal");m.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool==="txt"));}}});
 document.addEventListener("keydown",e=>{if(!DE)return;if(e.key==="Escape"){dibClose();return;}
-  if((e.key==="Delete"||e.key==="Backspace")&&DE.sel>=0&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();dibPush();DE.d.it.splice(DE.sel,1);DE.sel=-1;dibPaint();}
-  if((e.ctrlKey||e.metaKey)&&e.key==="z"){e.preventDefault();const h=DE.hist.pop();if(h){DE.d=JSON.parse(h);DE.sel=-1;dibPaint();}}});
+  if((e.key==="Delete"||e.key==="Backspace")&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){if(DE.ms&&DE.ms.size){e.preventDefault();dibDelSel();dibPaint();}else if(DE.sel>=0){e.preventDefault();dibPush();DE.d.it.splice(DE.sel,1);DE.sel=-1;dibPaint();}}
+  if((e.ctrlKey||e.metaKey)&&e.key==="z"){e.preventDefault();const h=DE.hist.pop();if(h){DE.d=JSON.parse(h);DE.sel=-1;DE.ms=null;dibPaint();}}});
 
 // ---------------------------------------------------------------- pestañas y ventanas de Entrenamiento
 // Semana (y la ventana de la sesión de un día) · Ausencias · Ejercicios (y la ventana de cada ejercicio) · Temporada · Modelo
