@@ -3,9 +3,9 @@
 const LSPS="pizarraPsi.v1";
 let PSI={v:1,charlas:[],temas:[],cond:{base:{},reg:[],cons:{}}},psSel="__grupo",psOpen="",psMsg="",psTab="vest",psView="lista",psFrom="vest",psAnim="";
 function loadPsi(){try{const s=JSON.parse(localStorage.getItem(LSPS)||"null");if(s&&typeof s==="object")PSI={v:1,charlas:s.charlas||[],temas:s.temas||[],cond:{base:(s.cond&&s.cond.base)||{},reg:(s.cond&&s.cond.reg)||[],cons:(s.cond&&s.cond.cons)||{}}};}catch(e){}psMigrar();}
-// las faltas sin avisar y los plantones se apuntan solo en Ausencias (Pablo, 15-dic): aquí se leen.
+// las faltas sin avisar, los plantones y (desde el 17-dic) los retrasos se apuntan solo en Ausencias: aquí se leen, sin + ni −.
 // Lo que se apuntó antes con los contadores de aquí pasa a Ausencias, en su día (también si llega de un dispositivo con la versión anterior).
-const PS_DE_AUS=new Set(["F","P"]);
+const PS_DE_AUS=new Set(["F","P","R"]);
 function psMigrar(){const c=PSI.cond;if(typeof AUS==="undefined"||!AUS||!AUS.reg)return;const mov=c.reg.filter(r=>PS_DE_AUS.has(r.t));if(!mov.length)return;
   mov.forEach(r=>{if(!r.fecha||!r.m)return;const t=r.t==="F"&&r.fecha==="2026-12-15"?"P":r.t;const d=AUS.reg[r.fecha]=AUS.reg[r.fecha]||{};if(t==="P"||!d[r.m])d[r.m]=t;});
   c.reg=c.reg.filter(r=>!PS_DE_AUS.has(r.t));saveAus();if(localStorage.getItem(LSPS))savePsi();}

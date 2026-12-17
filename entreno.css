@@ -168,3 +168,5 @@ body.noscroll{overflow:hidden}
 .wk{grid-template-columns:minmax(0,1fr)}
 .wk>*{min-width:0}
 .wkfocus .tag{white-space:normal;max-width:100%;box-sizing:border-box;border-radius:10px;line-height:1.35}
+.aub.R,.auc.R{background:#0E7C72;color:#fff;border-color:#0E7C72}
+.dibtkw{display:grid;gap:4px;flex-basis:100%;font-size:13px}.dibtkw[hidden]{display:none}.dibtkw textarea{width:100%;font:15px/1.4 var(--f-body,system-ui)}

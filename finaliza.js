@@ -30,7 +30,7 @@ const finSesSel=()=>FIN.ses.find(s=>s.id===finUI.ses)||null;
 const finSorted=()=>FIN.ses.slice().sort((a,b)=>a.fecha<b.fecha?1:a.fecha>b.fecha?-1:(b.id>a.id?1:-1));
 function finGKs(){const g=(DATA&&DATA.players||[]).filter(p=>p.dem==="POR").map(p=>p.name);return g.length?g:["MARTÍN","PRIETO"];}
 function finAll(){const P=(DATA&&DATA.players||[]).filter(p=>p.dem!=="POR").map(p=>p.name);const ord=(FIN.orden||[]).filter(m=>P.includes(m));return ord.concat(P.filter(m=>!ord.includes(m)));}
-const finAbs=(s,m)=>{const a=AUS&&AUS.reg&&AUS.reg[s.fecha];return !!(a&&a[m]);};
+const finAbs=(s,m)=>{const a=AUS&&AUS.reg&&AUS.reg[s.fecha];return !!(a&&auAus(a[m]));};
 function finPlayers(s){const out=(s.fuera||[]);return finAll().filter(m=>finUI.aus||(!out.includes(m)&&!finAbs(s,m)));}
 const finRes=(s,pr,m,t)=>((s.r[pr]||{})[m]||{})[t]||"";
 function finSet(s,pr,m,t,v){const prev=finRes(s,pr,m,t);s.r[pr]=s.r[pr]||{};const o=s.r[pr][m]=s.r[pr][m]||{};if(v)o[t]=v;else delete o[t];if(!Object.keys(o).length)delete s.r[pr][m];

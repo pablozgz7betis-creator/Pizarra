@@ -216,7 +216,7 @@ function fisCargaHtml(){const C=PLN.cal;if(!C)return `<div class="banner"><b>Fal
   const lec=both.map(({x,T:t})=>{const d=(t.ua-t.plan.ua)/t.plan.ua;if(Math.abs(d)<0.2)return "";const rp=t.plan.ua/t.plan.min;
     return `<li><b>${esc(entFmt(x.d))}${x.md?` (${x.md}${MD_TEN[x.md]?`, ${MD_TEN[x.md]}`:""})`:""}</b>: ${d>0?"más dura":"más suave"} de lo previsto, RPE ${fisF(t.rpe,1)} frente a ${fisF(rp,1)}. ${d>0?(x.md==="MD-1"||x.md==="MD-2"?"A tan pocos días del partido sobra intensidad: recorta duelos o volumen.":"Si se repite, sube la carga física de esas tareas en la BBDD."):"Si se repite, la BBDD sobrevalora esas tareas o el grupo no compitió."}</li>`;}).filter(Boolean);
   // por jugador
-  const rows=ms.map(m=>{const L=fisWeekLoad(m,n,days);const ch=fisChronic(m,n);const au=days.map(x=>(AUS.reg[x.d]||{})[m]||"");return {m,L,ch,r:L!=null&&ch?L/ch:null,au};});
+  const rows=ms.map(m=>{const L=fisWeekLoad(m,n,days);const ch=fisChronic(m,n);const au=days.map(x=>{const c=(AUS.reg[x.d]||{})[m]||"";return auAus(c)?c:"";});return {m,L,ch,r:L!=null&&ch?L/ch:null,au};});
   const med=fisMedian(rows.filter(o=>o.L!=null).map(o=>o.L));
   const mt=par?fisMinutos(par.x.d,"par"):null;
   rows.forEach(o=>{const f=[];if(o.r!=null&&o.r>=1.3)f.push(["pico",`+${Math.round((o.r-1)*100)} % sobre sus 4 semanas`]);
@@ -286,7 +286,7 @@ function fisExportSheets(){const ms=fisPlayers();const out=[];
     if(a==="proto"){fisProto=!fisProto;renderFisico();return;}
     if(a.startsWith("wk:")){const C=PLN.cal;const v=+a.slice(3);if(!v)fisWk=null;else{const n=fisWeekN()+v;if(C.weeks.some(w=>w.n===n))fisWk=n;}renderFisico();return;}
     if(a==="fill"){const d=$("#fsFillD").value;const v=val($("#fsFillV"),0,10);if(!d||v==null)return;const n=fisWeekN();const x=fisDays(n).find(y=>y.d===d);const R=FIS.rpe[d]=FIS.rpe[d]||{r:{}};R.r=R.r||{};if(x&&x.t==="par")R.tipo="par";
-      let k=0;fisPlayers().forEach(m=>{if(R.r[m]!=null)return;if((AUS.reg[d]||{})[m])return;if(x&&x.t==="par"){const M=fisMinutos(d,"par");if(M.by&&!(M.by[m]>0))return;}R.r[m]=v;k++;});
+      let k=0;fisPlayers().forEach(m=>{if(R.r[m]!=null)return;if(auAus((AUS.reg[d]||{})[m]))return;if(x&&x.t==="par"){const M=fisMinutos(d,"par");if(M.by&&!(M.by[m]>0))return;}R.r[m]=v;k++;});
       saveFis();fisMsg=k?"":"No había casillas vacías ese día.";renderFisico();return;}
     if(a==="addday"){const i=$("#fsAddD");const d=i&&i.value;if(!d)return;FIS.rpe[d]=FIS.rpe[d]||{r:{},tipo:"extra"};saveFis();renderFisico();return;}
     if(a.startsWith("delday:")){const d=a.slice(7);const R=FIS.rpe[d];if(R&&R.r&&Object.keys(R.r).length){fisMsg="Ese día tiene RPE apuntadas: bórralas primero.";renderFisico();return;}delete FIS.rpe[d];saveFis();renderFisico();return;}});

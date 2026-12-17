@@ -49,11 +49,13 @@ function saveSesTo(d,md){const old=SEM.ses[d];if(!sess.items.length){delete SEM.
 
 // ---------------------------------------------------------------- ausencias
 // el plantón va al final del ciclo para no añadir un toque a lo de siempre
-const AU_COD=[["","Presente"],["F","Falta sin avisar"],["J","Justificada (avisó)"],["L","Lesión o enfermedad"],["A","Sin clasificar"],["P","Plantón"]];
+const AU_COD=[["","Presente"],["F","Falta sin avisar"],["J","Justificada (avisó)"],["L","Lesión o enfermedad"],["A","Sin clasificar"],["P","Plantón"],["R","Retraso"]];
+// el retraso se apunta aquí y cuenta solo en la conducta (Pablo, 17-dic); el jugador sí entrenó: no es ausencia
+const auAus=c=>!!c&&c!=="R";
 const auNext=c=>{const i=AU_COD.findIndex(x=>x[0]===(c||""));return AU_COD[(i+1)%AU_COD.length][0];};
 function auPlayers(){if(!DATA||DATA.source!=="excel")return [];const ord=(typeof JUG!=="undefined"&&JUG&&JUG.order)||[];
   return DATA.players.map(p=>p.name).sort((a,b)=>{const ia=ord.indexOf(a),ib=ord.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib);});}
-function auTot(m,from){const t={F:0,P:0,J:0,L:0,A:0};Object.entries(AUS.reg).forEach(([d,r])=>{if(from&&d<from)return;const c=r&&r[m];if(c&&t[c]!=null)t[c]++;});return t;}
+function auTot(m,from){const t={F:0,P:0,J:0,L:0,A:0,R:0};Object.entries(AUS.reg).forEach(([d,r])=>{if(from&&d<from)return;const c=r&&r[m];if(c&&t[c]!=null)t[c]++;});return t;}
 // días de entreno: martes, miércoles y viernes (salvo Navidad y vacaciones), o los que se hayan cambiado esa semana, más cualquier día con sesión guardada
 function baseDays(W){return /navidad|libre|santa|vacac/i.test(W.meso||"")?[]:[1,2,4].map(o=>entDay(W.lunes,o));}
 function trainDays(W){const o=SEM.w[W.n];const b=o&&Array.isArray(o.dias)?o.dias:baseDays(W);const ini=W.lunes,fin=entDay(W.lunes,6);
@@ -62,7 +64,7 @@ function renderAus(n,W){const box=$("#aus");if(!box)return;const ms=auPlayers();
   if(!ms.length){box.innerHTML=`<div class="wkhead"><h2>Ausencias</h2></div><p class="note" style="margin:0">Carga el Excel de plantilla para pasar lista.</p>`;return;}
   const days=trainDays(W);const o=SEM.w[n]||{};const hoy=entIso(new Date());
   const lunes2=entDay(W.lunes,-7);const sum=ms.map(m=>({m,t:auTot(m),r:auTot(m,lunes2)}));
-  const perDay=days.map(d=>ms.filter(m=>AUS.reg[d]&&AUS.reg[d][m]).length);
+  const perDay=days.map(d=>ms.filter(m=>AUS.reg[d]&&auAus(AUS.reg[d][m])).length);
   const lastD=[...days].reverse().find(d=>d<=hoy&&AUS.reg[d]);const les=lastD?ms.filter(m=>AUS.reg[lastD][m]==="L"&&!unavailable.has(m)):[];
   const cur=typeof todayWeek==="function"?todayWeek():n;
   box.innerHTML=`<div class="wkhead"><div><h2>Ausencias · semana ${W.n}</h2><div class="muted" style="font-size:12.5px">${esc(W.rango)}${n===cur?" · esta semana":""}</div><div class="muted" style="font-size:12.5px;margin-top:4px">Pulsa una casilla para cambiarla: ${AU_COD.slice(1).map(([c,t])=>`<b class="auc ${c}">${c}</b> ${t.toLowerCase()}`).join(" · ")}</div></div>
@@ -71,7 +73,7 @@ function renderAus(n,W){const box=$("#aus");if(!box)return;const ms=auPlayers();
       <div class="aur hdr" role="row"><span role="columnheader">Jugador</span>${days.map((d,i)=>`<span role="columnheader"><span class="lg">${entFmt(d)}</span><span class="sh">${"LMXJVSD"[(new Date(d+"T12:00:00").getDay()+6)%7]} ${+d.slice(8)}</span><small>${perDay[i]?`${perDay[i]} fuera`:""}</small></span>`).join("")}<span role="columnheader" title="Últimas 2 semanas">2 sem.</span><span role="columnheader"><span class="lg">Temporada</span><span class="sh">Total</span></span></div>
       ${sum.map(({m,t,r})=>{const tot=t.F+t.P+t.J+t.L+t.A,rr=r.F+r.P+r.J+r.L+r.A;return `<div class="aur" role="row"><span role="cell" class="aun">${esc(shortName(m))}</span>${days.map(d=>{const c=(AUS.reg[d]||{})[m]||"";
         return `<span role="cell"><button type="button" class="aub ${c}" data-au="${d}|${esc(m)}" aria-label="${esc(shortName(m))}, ${entFmt(d)}: ${AU_COD.find(x=>x[0]===c)[1]}">${c||"·"}</button></span>`;}).join("")}
-        <span role="cell" class="aus2${rr>=2?" hi":""}">${rr||""}</span><span role="cell" class="aust" title="F ${t.F} · P ${t.P} · J ${t.J} · L ${t.L} · A ${t.A}">${tot?`${tot}${t.F?` <i class="auc F">F${t.F}</i>`:""}${t.P?` <i class="auc P">P${t.P}</i>`:""}${t.L?` <i class="auc L">L${t.L}</i>`:""}`:""}</span></div>`;}).join("")}</div>`
+        <span role="cell" class="aus2${rr>=2?" hi":""}">${rr||""}</span><span role="cell" class="aust" title="F ${t.F} · P ${t.P} · J ${t.J} · L ${t.L} · A ${t.A} · R ${t.R}">${tot?`${tot}${t.F?` <i class="auc F">F${t.F}</i>`:""}${t.P?` <i class="auc P">P${t.P}</i>`:""}${t.L?` <i class="auc L">L${t.L}</i>`:""}`:""}${t.R?` <i class="auc R">R${t.R}</i>`:""}</span></div>`;}).join("")}</div>`
       :`<p class="note" style="margin:0">Semana sin entrenamientos.</p>`}
     ${les.length?`<div class="banner"><b>Lesionados o enfermos el ${entFmt(lastD)}:</b><span>${les.map(m=>esc(shortName(m))).join(", ")}.</span><button type="button" class="btn" data-au-out="${esc(les.join("|"))}">Marcarlos no disponibles en la Jornada</button></div>`:""}
 `;
@@ -82,7 +84,7 @@ function ausFromWorkbook(wb,match){if(!match||Object.keys(AUS.reg).length)return
   const hr=R.findIndex(r=>r&&/^jugador$/i.test(String(r[0]||"").trim()));if(hr<0)return 0;const H=R[hr];
   // columnas de fecha del registro de temporada (a partir de la columna M)
   const cols=[];for(let c=12;c<H.length;c++){const d=xlDate(H[c]);if(/^\d{4}-\d{2}-\d{2}$/.test(d))cols.push([c,d]);}
-  let n=0;R.slice(hr+1).forEach(r=>{if(!r||!r[0])return;const m=match(String(r[0]));if(!m)return;cols.forEach(([c,d])=>{const v=String(r[c]??"").trim().toUpperCase();if(/^[FJLAP]$/.test(v)){(AUS.reg[d]=AUS.reg[d]||{})[m]=v;n++;}});});
+  let n=0;R.slice(hr+1).forEach(r=>{if(!r||!r[0])return;const m=match(String(r[0]));if(!m)return;cols.forEach(([c,d])=>{const v=String(r[c]??"").trim().toUpperCase();if(/^[FJLAPR]$/.test(v)){(AUS.reg[d]=AUS.reg[d]||{})[m]=v;n++;}});});
   if(n)saveAus();return n;}
 
 // ---------------------------------------------------------------- dibujo de ejercicios
@@ -98,7 +100,12 @@ const dibZgap=d=>Math.max(2,Math.round(Math.max(d.w||40,d.h||30)*.08));
 function dibDims(d){if(d.bg==="medio")return [52.5,68];if(d.bg==="zona"){const w=Math.max(8,d.w||40),h=Math.max(8,d.h||30),g=dibZgap(d);return d.split==="x"?[2*w+g,h]:d.split==="y"?[w,2*h+g]:[w,h];}return [105,68];}
 // zona de espera (Pablo, 16-dic): franja debajo del campo para los que esperan turno; se enciende con su casilla
 function dibEsp(d){if(!d||!d.esp)return null;const [Wd,Hd]=dibDims(d);const Mx=Math.max(Wd,Hd);const m=Math.max(1,Mx*.045);const r=Mx*(Mx<40?.026:.019);return {y:Hd+m*1.3,h:Math.max(r*5,Hd*.16)};}
-const dibTotH=d=>{const e=dibEsp(d);return e?e.y+e.h:dibDims(d)[1];};
+// ticket (Pablo, 17-dic): franja con el texto corto del ejercicio (principio, explicación, objetivo), debajo del campo y de la espera; sale también en la imagen
+function dibTk(d){if(!d||!d.tk||!String(d.tk).trim())return null;const [Wd,Hd]=dibDims(d);const Mx=Math.max(Wd,Hd);const m=Math.max(1,Mx*.045);const fs=Mx*.03;const e=dibEsp(d);
+  const max=Math.max(12,Math.floor(Wd/(fs*.52)));const lines=[];String(d.tk).split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(l=>{let r=l;while(r.length>max){let i=r.lastIndexOf(" ",max);if(i<max*.5)i=max;lines.push(r.slice(0,i));r=r.slice(i).trim();}lines.push(r);});
+  const lh=fs*1.4;return {y:(e?e.y+e.h:Hd)+m*.9,h:lines.length*lh+fs*1.1,lines,fs,lh};}
+function dibTkDef(x){if(!x)return "";if(x.ticket&&String(x.ticket).trim())return String(x.ticket).trim();return [x.principio?`Principio: ${x.principio}${x.sub?" › "+x.sub:""}`:"",x.obj?`Objetivo: ${x.obj}`:"",x.normas?`Normas: ${x.normas}`:""].filter(Boolean).join("\n");}
+const dibTotH=d=>{const t=dibTk(d);if(t)return t.y+t.h;const e=dibEsp(d);return e?e.y+e.h:dibDims(d)[1];};
 const dibAnchor=o=>o.x1!=null?{x:(o.x1+o.x2)/2,y:(o.y1+o.y2)/2}:o.t==="zona"?{x:o.x+o.w/2,y:o.y+o.h/2}:{x:o.x,y:o.y};
 // si cambia el tamaño del lienzo, lo que está en la zona de espera se queda en ella
 function dibKeepEsp(d,mut){const E0=dibEsp(d);const inE=E0?d.it.map(o=>dibAnchor(o).y>=E0.y-.01):[];mut();const E1=dibEsp(d);
@@ -119,6 +126,7 @@ function dibSvg(d,opt){opt=opt||{};const [Wd,Hd]=dibDims(d);const TH=dibTotH(d);
     if(!half){s+=`<line x1="${Wd/2}" y1="0" x2="${Wd/2}" y2="${Hd}" ${L}/><circle cx="${Wd/2}" cy="${Hd/2}" r="9.15" ${L}/>`+area(0,1)+area(Wd,-1);}
     else{s+=`<path d="M0 ${Hd/2-9.15}A9.15 9.15 0 0 1 0 ${Hd/2+9.15}" ${L}/>`+area(Wd,-1);}}
   const E=dibEsp(d);if(E)s+=`<rect x="0" y="${E.y}" width="${Wd}" height="${E.h}" fill="#000" fill-opacity=".16" stroke="#fff" stroke-opacity=".55" stroke-width="${sw}" stroke-dasharray="${sw*2} ${sw*2}"/><text x="${sw*6}" y="${E.y+fs*.95}" font-size="${fs*.8}" font-weight="700" fill="#fff" fill-opacity=".75">Espera</text>`;
+  const TK=dibTk(d);if(TK)s+=`<g class="dibtk"><rect x="0" y="${TK.y}" width="${Wd}" height="${TK.h}" rx="${TK.fs*.4}" fill="#0c1a12" fill-opacity=".88"/>${TK.lines.map((l,i)=>{const c=l.indexOf(":");const lab=c>0&&c<22?l.slice(0,c+1):"";return `<text x="${TK.fs*.7}" y="${TK.y+TK.fs*.55+TK.lh*(i+.78)}" font-size="${TK.fs}" fill="#fff">${lab?`<tspan font-weight="700" fill="#cfe8a9">${esc(lab)}</tspan>${esc(l.slice(c+1))}`:esc(l)}</text>`;}).join("")}</g>`;
   (d.it||[]).forEach((o,i)=>{const sel=(opt.sel===i||(opt.msel&&opt.msel.has(i)))?` class="dsel"`:"";const di=opt.edit?` data-i="${i}"`:"";
     if(DB_TEAM.includes(o.t)){const col=dbCol(d,o.t),lt=dbLight(col);s+=`<g${di}${sel} transform="translate(${o.x} ${o.y})"><circle r="${r}" fill="${col}" stroke="${lt?"#16231B":"#fff"}" stroke-width="${sw*.8}"/>${o.n?`<text y="${r*.38}" text-anchor="middle" font-size="${r*1.05}" font-weight="700" fill="${lt?"#16231B":"#fff"}">${esc(o.n)}</text>`:""}${o.p?`<text y="${r*2.25}" text-anchor="middle" font-size="${r*1.15}" font-weight="700" fill="#fff" stroke="#16231B" stroke-width="${sw*.8}" paint-order="stroke">${esc(typeof shortName==="function"?shortName(o.p):o.p)}</text>`:""}</g>`;}
     else if(o.t==="cono")s+=`<path${di}${sel} d="M${o.x} ${o.y-r*.8}L${o.x+r*.7} ${o.y+r*.55}H${o.x-r*.7}Z" fill="#FF8C1A" stroke="#fff" stroke-width="${sw*.5}"/>`;
@@ -165,6 +173,8 @@ function dibPaint(full){const m=$("#dibModal");if(!m||!DE)return;const d=DE.d;
     <div class="dibopts"><label>Fondo <select data-de="bg"><option value="campo"${d.bg==="campo"?" selected":""}>Campo entero</option><option value="medio"${d.bg==="medio"?" selected":""}>Medio campo</option><option value="zona"${d.bg==="zona"?" selected":""}>Espacio del ejercicio</option></select></label>
       <span class="dibzona"${d.bg==="zona"?"":" hidden"}><label>Largo <input type="number" min="8" max="105" data-de="w" value="${d.w||40}"> m</label> <label>Ancho <input type="number" min="8" max="68" data-de="h" value="${d.h||30}"> m</label></span>
       <label class="dibchk"><input type="checkbox" data-de="esp"${d.esp?" checked":""}> Zona de espera</label>
+      <label class="dibchk"><input type="checkbox" data-de="tk"${d.tk?" checked":""}> Ticket</label>
+      <label class="dibtkw"${d.tk?"":" hidden"}>Texto del ticket <textarea class="txtin" data-de="tkt" rows="3" placeholder="Una línea por dato: principio, explicación para los jugadores, objetivo">${esc(d.tk||"")}</textarea></label>
       <label class="dibtxt">Texto <input type="text" maxlength="30" data-de="txt" value="${esc(DE.txt)}" placeholder="Escribe y pulsa en el campo"></label>
       <button type="button" class="btn" data-de="undo">Deshacer</button><button type="button" class="btn" data-de="rot">Girar portería</button><button type="button" class="btn" data-de="del">Borrar lo seleccionado</button><button type="button" class="btn" data-de="clear">Vaciar</button></div>
     </div>`;}
@@ -243,6 +253,7 @@ document.addEventListener("click",async e=>{
   if(k==="clear"){if(DE.d.it.some(o=>!o.auto)){dibPush();DE.d.it=DE.d.it.filter(o=>o.auto);DE.sel=-1;DE.ms=null;dibPaint();}return;}});
 document.addEventListener("change",e=>{if(!DE)return;const k=e.target.dataset&&e.target.dataset.de;if(!k)return;
   if(k==="pl"){const it=DE.d.it[DE.sel];if(it){dibPush();if(e.target.value)it.p=e.target.value;else delete it.p;dibPaint();}return;}
+  if(k==="tk"){dibPush();const d=DE.d;if(e.target.checked)d.tk=dibTkDef(DE.x)||"Principio: \nObjetivo: ";else delete d.tk;const w=$("#dibModal .dibtkw");if(w){w.hidden=!d.tk;const ta=w.querySelector("textarea");if(ta)ta.value=d.tk||"";}dibPaint();return;}
   if(k==="esp"){dibPush();const d=DE.d;if(e.target.checked)d.esp=true;else{const E=dibEsp(d);const n0=d.it.length;if(E)d.it=d.it.filter(o=>dibAnchor(o).y<E.y-.01);d.esp=false;const q=n0-d.it.length;if(q)DE.note=`Quitado${q===1?"":"s"} ${q} de la zona de espera. «Deshacer» los recupera.`;}DE.ms=null;dibPaint();return;}
   if(k==="bg"){dibPush();const d=DE.d;dibKeepEsp(d,()=>{d.bg=e.target.value;if(d.bg!=="zona")delete d.split;dibAutoGoals(d);});DE.ms=null;DE.ax=null;dibPaint();}
   else if(k==="w"||k==="h"){dibPush();const d=DE.d;const v=Math.max(8,num(e.target.value)||30);
@@ -252,7 +263,8 @@ document.addEventListener("change",e=>{if(!DE)return;const k=e.target.dataset&&e
     dibKeepEsp(d,()=>{d[k]=v;});
     if(ax){const o1=(ax==="x"?Math.max(8,d.w||40):Math.max(8,d.h||30))+dibZgap(d);const dv=o1-o0;if(dv)d.it.forEach((o,i)=>{if(!in2[i])return;if(ax==="x"){if(o.x1!=null){o.x1+=dv;o.x2+=dv;}else o.x+=dv;}else{if(o.y1!=null){o.y1+=dv;o.y2+=dv;}else o.y+=dv;}});}
     dibPaint();}});
-document.addEventListener("input",e=>{if(DE&&e.target.dataset&&e.target.dataset.de==="txt"){DE.txt=e.target.value;if(DE.tool!=="txt"){DE.tool="txt";const m=$("#dibModal");m.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool==="txt"));}}});
+document.addEventListener("input",e=>{if(DE&&e.target.dataset&&e.target.dataset.de==="tkt"){DE.d.tk=e.target.value;dibPaint();return;}
+  if(DE&&e.target.dataset&&e.target.dataset.de==="txt"){DE.txt=e.target.value;if(DE.tool!=="txt"){DE.tool="txt";const m=$("#dibModal");m.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool==="txt"));}}});
 document.addEventListener("keydown",e=>{if(!DE)return;if(e.key==="Escape"){dibClose();return;}
   if((e.key==="Delete"||e.key==="Backspace")&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){if(DE.ms&&DE.ms.size){e.preventDefault();dibDelSel();dibPaint();}else if(DE.sel>=0){e.preventDefault();dibPush();DE.d.it.splice(DE.sel,1);DE.sel=-1;dibPaint();}}
   if((e.ctrlKey||e.metaKey)&&e.key==="z"){e.preventDefault();const h=DE.hist.pop();if(h){DE.d=JSON.parse(h);DE.sel=-1;DE.ms=null;dibPaint();}}});

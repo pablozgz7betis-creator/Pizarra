@@ -41,7 +41,7 @@ function recScore(p,role,C){const m=p.name;const F=[];const r=rating(p,role),ix=
   F.push({k:"rol",v:base,t:r?`nota ${r} de ${ROLE_NAME[role]||role}${ix!=null?`, encaje ${String(ix).replace(".",",")}`:""}`:`sin nota de ${ROLE_NAME[role]||role}`});
   // semana: entrenos que se ha perdido desde el partido anterior; el de tensión (MD-4) cuenta más.
   // Cuenta igual avise o no (es lo que no ha entrenado); no avisar es conducta y solo avisa.
-  let sem=0;const fal=[];C.days.forEach(d=>{const c=(AUS.reg[d]||{})[m];if(!c)return;const md=C.md(d);let v=-3.5;if(md==="MD-4")v*=1.5;sem+=v;
+  let sem=0;const fal=[];C.days.forEach(d=>{const c=(AUS.reg[d]||{})[m];if(!auAus(c))return;const md=C.md(d);let v=-3.5;if(md==="MD-4")v*=1.5;sem+=v;
     fal.push(`no entrenó el ${entFmt(d).split(" ")[0]}${md==="MD-4"?" (tensión)":""}${c==="L"?" por lesión o enfermedad":""}`);});
   sem=recClamp(sem,12);if(sem)F.push({k:"semana",v:sem,t:fal.join(", ")});
   // partido anterior: su nota frente a la media del equipo ese día
