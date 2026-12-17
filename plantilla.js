@@ -236,10 +236,13 @@ function plPdiOverview(){const ms=JUG.order.filter(m=>JUG.players[m]&&DATA.playe
     ${objs.length?`<div class="avg"><table class="avt pdirev"><thead><tr><th scope="col">Revisión</th><th scope="col" class="avn">Jugador</th><th scope="col">Área</th><th scope="col">Objetivo</th><th scope="col">Quién</th><th scope="col">Estado</th></tr></thead><tbody>
       ${objs.map(({m,o})=>`<tr><td class="${o.rev&&o.rev<hoy?"plvenc":""}">${o.rev?esc(fd(o.rev))+(o.rev<hoy?" · pasada":""):`<span class="muted">sin fecha</span>`}</td><th scope="row" class="avn"><button type="button" class="pname" data-pdipl="${esc(m)}">${esc(shortName(m))}</button></th><td>${o.area?`<span class="tag">${esc(o.area)}</span>`:""}</td><td class="pdiplan">${esc(o.plan||"")}</td><td>${esc(o.resp||"")}</td><td><span class="est e${PL_ESTADOS.indexOf(o.estado)}">${esc(o.estado)}</span></td></tr>`).join("")}</tbody></table></div>`:`<p class="muted">Ningún objetivo en marcha.</p>`}
     <h3 class="pdisub">Jugadores</h3>
-    <div class="pdigrid">${ms.map(m=>{const j=JUG.players[m];const d=j.pdi||{deb:{},obj:[]};const a=plActivos(m).length;const debs=[["tec","Téc"],["tac","Tác"],["fis","Fís"],["men","Men"]].filter(([k])=>d.deb&&d.deb[k]);
+    ${(()=>{const vac=ms.filter(m=>{const d=JUG.players[m].pdi;return !d||(!Object.values(d.deb||{}).some(Boolean)&&!(d.obj||[]).length);});const con=ms.filter(m=>!vac.includes(m));
+    // los que no tienen nada, en una sola línea; en cuanto se les pone algo, salen como los demás (Pablo, 17-dic)
+    return `${vac.length?`<p class="pdivac"><span class="muted">Sin plan:</span> ${vac.map(m=>`<button type="button" class="pname" data-pdipl="${esc(m)}">${esc(shortName(m))}</button>`).join(", ")}</p>`:""}
+    <div class="pdigrid">${con.map(m=>{const j=JUG.players[m];const d=j.pdi||{deb:{},obj:[]};const a=plActivos(m).length;const debs=[["tec","Téc"],["tac","Tác"],["fis","Fís"],["men","Men"]].filter(([k])=>d.deb&&d.deb[k]);
       return `<button type="button" class="pdip" data-pdipl="${esc(m)}"><span class="pdip-n"><b>${esc(shortName(m))}</b><small>${esc(j.pos||j.dem||"")}</small></span>
         <span class="pdip-s">${a?`<span class="pdib">${a} en marcha</span>`:`<span class="muted">sin objetivos</span>`}${a>2?`<span class="plvenc">demasiados</span>`:""}</span>
-        <span class="pdip-d">${debs.length?debs.map(([,t])=>`<span class="rc">${t}</span>`).join(""):`<span class="muted">sin debilidades</span>`}</span></button>`;}).join("")}</div>`;}
+        <span class="pdip-d">${debs.length?debs.map(([,t])=>`<span class="rc">${t}</span>`).join(""):`<span class="muted">sin debilidades</span>`}</span></button>`;}).join("")}</div>`;})()}`;}
 
 function renderPlantilla(){const box=$("#viewPlantilla");if(!box)return;
   if(!JUG||!DATA||DATA.source!=="excel"){box.innerHTML=`<div class="banner"><b>Todavía no hay plantilla.</b><span>Carga el Excel de plantilla (Jugadores_Plantilla) para importar a los jugadores con sus atributos, roles y debilidades. A partir de ahí se edita aquí.</span><label class="btn primary" for="fileIn">Cargar el Excel de plantilla</label></div>`;return;}
@@ -257,7 +260,7 @@ function renderPlantilla(){const box=$("#viewPlantilla");if(!box)return;
   const nOut=typeof unavailable!=="undefined"?JUG.order.filter(m=>unavailable.has(m)).length:0;
   box.innerHTML=top+`<div class="pltool card"><div class="seg" role="group" aria-label="Línea">${PL_LINES.map(([k,t])=>`<button type="button" data-pline="${k}" aria-pressed="${plLine===k}">${t}</button>`).join("")}</div>
       <input class="txtin plq" type="search" placeholder="Buscar jugador" value="${esc(plQ)}" aria-label="Buscar jugador" data-plact="q">
-      <label class="lbl">Ordenar <select data-plact="sort">${[["orden","Como en el Excel"],["glob","Media global"],["tt","Técnico-táctica"],["fi","Física"],["me","Mental"],["edad","Edad"],["alt","Altura"]].map(([k,t])=>`<option value="${k}"${plSort===k?" selected":""}>${t}</option>`).join("")}</select></label>
+      <label class="lbl">Ordenar <select data-plact="sort">${[["orden","Orden de la plantilla"],["glob","Media global"],["tt","Técnico-táctica"],["fi","Física"],["me","Mental"],["edad","Edad"],["alt","Altura"]].map(([k,t])=>`<option value="${k}"${plSort===k?" selected":""}>${t}</option>`).join("")}</select></label>
       <span class="muted plcount">${JUG.order.length} jugadores${nOut?` · ${nOut} no disponible${nOut>1?"s":""}`:""}</span>
       <button type="button" class="btn" data-plact="xlsx">Exportar a Excel</button></div>
     <section class="card pllist" aria-label="Jugadores"><div class="plr hdr" aria-hidden="true"><span class="plr-n">Jugador</span><span class="plr-dem">Dem.</span><span class="plr-m"><i>T-T</i><i>FÍS</i><i>MEN</i><i>GLOB</i></span><span class="plr-r">Roles naturales</span></div>${ms.map(plRow).join("")||`<p class="muted" style="padding:12px">Nadie con ese filtro.</p>`}</section>`;

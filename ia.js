@@ -130,7 +130,7 @@ function iaPaint(){let m=$("#iaModal");if(!m){m=document.createElement("div");m.
       ${hasKey?`<button type="button" class="btn" data-ia="forget">Olvidar la clave en este dispositivo</button>`:""}</details></div>`;}
 // en Ajustes: cómo se usa con la suscripción y, plegada, la clave de la API (pago por uso)
 function iaCfgHtml(){const hasKey=!!IAS.key;
-  return `<p class="ajn" style="margin:0">Con tu suscripción, sin gastar créditos: en Entrenamiento › sesión de un día › «Pedir uno nuevo a Claude», pulsa «Copiar la petición», pégala en Claude (mejor en el proyecto del equipo) y pega aquí la respuesta con «Pegar la respuesta de Claude». La app la convierte en fichas.</p>
+  return `<p class="ajn" style="margin:0">Con tu suscripción, sin gastar créditos.${hlp("En Entrenamiento › sesión de un día › «Pedir uno nuevo a Claude», pulsa «Copiar la petición», pégala en Claude (mejor en el proyecto del equipo) y pega aquí la respuesta con «Pegar la respuesta de Claude». La app la convierte en fichas.","Cómo pedir ejercicios a Claude")}</p>
     <details class="iacfg"${hasKey?" open":""}><summary>Clave de la API (de pago por uso, opcional)${hasKey?" · puesta":""}</summary>
       <p class="muted">Solo si quieres que la app pida los ejercicios sola. Se cobra aparte de la suscripción, por uso. La clave se guarda solo en este dispositivo: no se sube a la nube ni va en las copias.</p>
       <div class="iactx"><label class="f wide">Clave de la API<input class="txtin" type="password" autocomplete="off" spellcheck="false" data-iaset="key" value="${esc(IAS.key)}" placeholder="sk-ant-…"></label>

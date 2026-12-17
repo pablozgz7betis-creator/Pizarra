@@ -5,6 +5,9 @@ function loadEnt(){const g=(k,d)=>{try{const s=JSON.parse(localStorage.getItem(k
   SEM=g(LSS,{w:{},ses:{}});SEM.w=SEM.w||{};SEM.ses=SEM.ses||{};AUS=g(LSAU,{reg:{}});AUS.reg=AUS.reg||{};DIB=g(LSD,{});
   // plantón del martes 15-dic (Pablo, 15-dic): las faltas sin avisar de ese día pasan a «Plantón» (una sola vez)
   if(!AUS.mig){const r=AUS.reg["2026-12-15"];if(r)Object.keys(r).forEach(m=>{if(r[m]==="F")r[m]="P";});AUS.mig=1;if(localStorage.getItem(LSAU))saveAus();}}
+// nota única de la semana: la del día a día; si aún no se han juntado, lleva delante la de planificación
+function wkNota(n){const o=SEM.w[n]||{};const g=typeof mcGet==="function"?mcGet(n):null;const pn=(g&&g.notas)||"";const dn=o.notas||"";
+  if(o.nj)return dn;if(pn&&dn&&!dn.includes(pn))return pn+"\n"+dn;return dn||pn;}
 const saveSem=()=>{try{localStorage.setItem(LSS,JSON.stringify(SEM));}catch(e){}};
 const saveAus=()=>{try{localStorage.setItem(LSAU,JSON.stringify(AUS));}catch(e){}};
 const saveDib=()=>{try{localStorage.setItem(LSD,JSON.stringify(DIB));}catch(e){}};
@@ -302,7 +305,8 @@ let sesMsg="";
 (()=>{const wk=$("#wk");if(wk){wk.addEventListener("change",e=>{const t=e.target;const n=wkSel??todayWeek();
     if(t.id==="wkDia"){(SEM.w[n]=SEM.w[n]||{}).dia=+t.value;saveSem();renderWeek();}
     if(t.id==="wkHora"){(SEM.w[n]=SEM.w[n]||{}).hora=t.value;saveSem();}
-    if(t.id==="wkNotas"){(SEM.w[n]=SEM.w[n]||{}).notas=t.value.trim();saveSem();}
+    if(t.id==="wkNotas"){const v=t.value.trim();(SEM.w[n]=SEM.w[n]||{}).notas=v;SEM.w[n].nj=1;saveSem();
+      if(typeof mcSet==="function"){const W=PLN.cal.weeks.find(w=>w.n===n);mcSet(n,"notas",v===(W&&W.notas||"")?undefined:v);}}
     if(t.dataset&&t.dataset.amhora&&typeof ANA!=="undefined"&&ANA.partidos[t.dataset.amhora]){ANA.partidos[t.dataset.amhora].hora=t.value;saveAna();}});}
   const au=$("#aus");if(au){au.addEventListener("click",e=>{const b=e.target.closest("[data-au]");if(b){const [d,m]=b.dataset.au.split("|");const r=AUS.reg[d]=AUS.reg[d]||{};const c=auNext(r[m]);
       if(c)r[m]=c;else delete r[m];if(!Object.keys(r).length)delete AUS.reg[d];saveAus();const n=wkSel??todayWeek();renderAus(n,PLN.cal.weeks.find(w=>w.n===n));

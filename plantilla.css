@@ -151,3 +151,9 @@
 .pdirev td:first-child{white-space:nowrap;text-align:center}
 .pdirev td:last-child{white-space:nowrap;text-align:center}
 .pdirev .linkbtn{color:var(--ink);text-decoration:none}
+/* Desarrollo: los que no tienen plan, en una línea; revisiones apiladas en el móvil (17-dic) */
+.pdivac{margin:0 0 10px;font-size:14px;line-height:1.7}.pdivac .pname{font:inherit;font-weight:600}
+@media(max-width:640px){.pdirev thead{display:none}.pdirev,.pdirev tbody{display:block;width:100%}
+  .pdirev tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:9px 2px;border-bottom:1px solid var(--line,#0001)}
+  .pdirev td,.pdirev th{display:block;border:0!important;padding:0;text-align:left;white-space:normal;background:none!important;box-shadow:none!important}
+  .pdirev .pdiplan{flex-basis:100%;order:5}.pdirev td:nth-child(5){order:6;font-size:12px;color:var(--muted)}}

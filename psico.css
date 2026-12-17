@@ -117,3 +117,4 @@ button.psc:hover{border-color:var(--muted)}
   .psrr-c{display:flex;flex-wrap:wrap;gap:2px 10px;color:var(--muted)}
   .psrr-c .psflag{order:-1}
 }
+.psvac{margin:10px 2px 0;font-size:14px;line-height:1.6}

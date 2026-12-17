@@ -62,3 +62,10 @@ table.rvt thead th{font-weight:700;color:var(--muted);font-size:11.5px}
 .rvcrest:hover,.rvcrest:focus-within{background:var(--line)}
 .rvcrest .tcrest{height:40px;max-width:40px;margin:0;vertical-align:0}
 .rvcrest0{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border:1.5px dashed var(--muted);border-radius:10px;color:var(--muted);font-size:20px}
+/* guía plegada dentro de la ficha y listas del plan con «Ver más» (17-dic) */
+.rvguiaf{padding:0}.rvguiaf>summary{cursor:pointer;padding:14px 18px;font-weight:600;list-style:none}
+.rvguiaf>summary::-webkit-details-marker{display:none}.rvguiaf>summary::before{content:"▸ ";color:var(--muted)}.rvguiaf[open]>summary::before{content:"▾ "}
+.rvguiaf>.card{box-shadow:none;border:0;margin:0}
+.rvmore>summary{cursor:pointer;font-size:13px;color:var(--muted);padding:4px 0;list-style:none}
+.rvmore>summary::-webkit-details-marker{display:none}.rvmore>summary::before{content:"+ "}.rvmore[open]>summary::before{content:"− "}
+.rvclaves ol li{font-weight:500}

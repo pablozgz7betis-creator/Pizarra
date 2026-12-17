@@ -129,7 +129,8 @@ button.cd:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .secbar{flex-wrap:wrap;row-gap:8px}
 #sysSeg button{white-space:nowrap}
 @media (max-width:620px){
-  .secbar .jsub{margin-left:0;flex-basis:100%;display:flex}.secbar .jsub button{flex:1}
+  .secbar .jsub{margin-left:0;flex-basis:100%;display:flex}.secbar .jsub button{flex:1 1 auto;min-width:0;padding-inline:6px;white-space:nowrap}
+  .secbar .jsub:has(> :nth-child(4)) button{font-size:13px;padding-inline:4px}
   #sysSeg{max-width:100%;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}#sysSeg::-webkit-scrollbar{display:none}
 }
 .cm.match.am{background:#4E6A2E}
@@ -243,3 +244,12 @@ button.cd:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .ajs .iacfg>summary{cursor:pointer;font-weight:600;font-size:13.5px;padding:4px 0}
 .ajs .iacfg{display:grid;gap:8px}
 #viewHome{grid-template-columns:minmax(0,1fr)}#viewHome>.hm-pages,.hm-p1,.hm-hz{min-width:0}
+
+/* ayuda «?»: casi una marca de agua; el texto sale al pulsar y se va al tocar fuera (17-dic) */
+.hlp{position:relative;display:inline-flex;vertical-align:middle;margin-left:6px;line-height:1}
+.hlpb{position:relative;width:20px;height:20px;padding:0;border-radius:50%;border:1.5px solid currentColor;background:none;color:inherit;font:700 11.5px/1 var(--f-body,system-ui);opacity:.38;cursor:pointer}
+.hlpb::after{content:"";position:absolute;inset:-12px}
+.hlpb:hover,.hlpb:focus-visible,.hlp.open .hlpb{opacity:.9}
+.hlpt{display:none;position:fixed;z-index:60;top:0;left:12px;width:min(320px,calc(100vw - 24px));background:#fbfcf8;color:#17231c;border:1px solid #0001;border-radius:12px;padding:10px 12px;box-shadow:0 10px 28px #0004;font:400 13px/1.45 var(--f-body,system-ui);text-align:left;white-space:normal;letter-spacing:0;text-transform:none}
+.hlp.open .hlpt{display:block}
+.phint.hq{text-align:right;margin:4px 0 0}

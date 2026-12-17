@@ -349,7 +349,7 @@ svg.pitch.dragmode .node{touch-action:none;cursor:grab}
   <section class="card squad">
     <div class="squadhead">
       <h2>Plantilla</h2>
-      <span class="muted" style="font-size:12.5px">Pulsa un jugador para marcarlo como no disponible: sale de las propuestas y de los desplegables.</span>
+      <span class="muted" style="font-size:12.5px">Toca un jugador para marcarlo como no disponible para el partido.</span>
     </div>
     <div class="chips" id="squad"></div>
   </section>
@@ -1027,8 +1027,10 @@ function render(){
   {const PT0=phasePoints();const lab={dibujo:"Dibujo",ataque:"Con balón",bloque:"Sin balón (bloque medio)",presion:"Presión alta"}[phase];
    const shp=phase==="dibujo"&&!S.pos.some(p=>p.flex)?sys:lineShape(PT0,phase);hint=`${lab}: ${shp}${phase==="dibujo"&&shp!==sys?` (sistema base ${sys})`:""}. `+hint;}
   $("#phaseHint").textContent=hint;
-  {const rs=rivSystem();const rb=$("#rivBar");const opts=[`<option value=""${!ph.rivSys?" selected":""}>${rs.s?`Ficha: ${esc(rs.s)}`:"Ficha: sin sistema"}</option>`].concat(RIV_SYS.map(k=>`<option${ph.rivSys===k?" selected":""}>${k}</option>`)).join("");
-   rb.innerHTML=`<button type="button" class="btn${ph.showRiv?" primary":""}" id="btnRiv" aria-pressed="${!!ph.showRiv}">Ver rival</button><label class="lbl" for="rivSel">Su sistema <select id="rivSel" title="${rs.s?(ph.rivSys?"Elegido a mano":`De la ficha de ${esc(rs.src)}`):"Sin sistema en la ficha del próximo rival: elígelo a mano"}">${opts}</select></label>`;}
+  // un solo desplegable «Sistema rival» (Pablo, 17-dic): no mostrar, el de la ficha o uno elegido a mano
+  {const rb=$("#rivBar");const cur=!ph.showRiv?"off":ph.rivSys||"";const fich=(()=>{const t=ph.rivSys;ph.rivSys="";const r=rivSystem();ph.rivSys=t;return r;})();
+   const opts=[["off","No mostrar"],["",fich.s?`El de la ficha: ${fich.s}`:"El de la ficha (sin sistema)"]].concat(RIV_SYS.map(k=>[k,k])).map(([v,t])=>`<option value="${esc(v)}"${cur===v?" selected":""}>${esc(t)}</option>`).join("");
+   rb.innerHTML=`<label class="lbl${ph.showRiv?" on":""}" for="rivSel">Sistema rival <select id="rivSel" title="${fich.s?`De la ficha de ${esc(fich.src)}`:"Sin sistema en la ficha del próximo rival: elígelo a mano"}">${opts}</select></label>`;}
   drawPitch();
   if(ph.showRiv){const rp=rivPoints(rivSystem().s);if(rp){const gr=el("g",{class:"rival","aria-hidden":"true"},$("#pitch"));
     rp.forEach(q=>{el("circle",{cx:q.x,cy:q.y,r:2.3,fill:"rgba(214,64,52,.28)",stroke:"#ff7a6b","stroke-width":.6},gr);});
@@ -1216,8 +1218,7 @@ async function openImg(){
 $("#sysSel").addEventListener("change",e=>{const k=e.target.value;if(!k||!SYS[k])return;sys=k;selPos=null;const fresh=!lineups[sys];lu();if(fresh)propose();else{save();render();}});
 $("#btnAuto").addEventListener("click",()=>{if(typeof recShow==="function"&&DATA&&DATA.source==="excel")recShow();else propose();});
 $("#phaseSeg").addEventListener("click",e=>{const k=e.target.closest("button")?.dataset.ph;if(!k)return;phase=k;render();});
-$("#rivBar").addEventListener("click",e=>{if(e.target.closest("#btnRiv")){ph.showRiv=!ph.showRiv;savePh();render();}});
-$("#rivBar").addEventListener("change",e=>{if(e.target.id==="rivSel"){ph.rivSys=e.target.value;ph.showRiv=true;savePh();render();}});
+$("#rivBar").addEventListener("change",e=>{if(e.target.id==="rivSel"){const v=e.target.value;if(v==="off")ph.showRiv=false;else{ph.rivSys=v;ph.showRiv=true;}savePh();render();}});
 $("#btnResetPos").addEventListener("click",()=>{if(ph.pos[sys])delete ph.pos[sys][posKey()];savePh();render();});
 $("#shapeBar").addEventListener("click",e=>{const k=e.target.closest("button")?.dataset.shape;if(!k)return;ph.shape433=k;savePh();render();});
 $("#shapeBar").addEventListener("change",e=>{if(e.target.id!=="upSel")return;ph.up433=e.target.value;savePh();render();});
@@ -1322,6 +1323,8 @@ function fit(x,n){
     if(espera)return {c:"ok",t:"Caben (esperan turno)"};
     const g=Math.ceil(n/x.jmax);
     if(x.jmax>0&&n>=g*(x.jmin||x.jmax))return {c:"ok",t:`En ${g} grupos a la vez`};
+    // tarea pequeña: tantos grupos como quepan y el resto de comodín (Pablo, 17-dic: «Sobran 13» en un rondo de 6 no tenía sentido)
+    const gm=Math.floor(n/(x.jmin||x.jmax));if(gm>=2){const s=n-gm*x.jmax;return {c:s>0?"warn":"ok",t:`En ${gm} grupos${s>0?` · sobra${s>1?"n":""} ${s}: ${s>1?"comodines":"comodín"}`:""}`};}
     const d=n-x.jmax;return {c:"warn",t:`Sobran ${d}: ${d>1?"comodines":"comodín"}`};}
   return {c:"ok",t:"Caben"};
 }
@@ -1616,15 +1619,16 @@ function renderWeek(){
       <div class="wkrival">${rest?`${esc(W.jor)} · Descanso <span class="muted">(${esc(W.rival.replace(/\s*\((Casa|Fuera)\)\s*$/i,""))}, retirado)</span>`:W.jor&&W.jor!=="—"?`${stcCrest(W.rival)}${esc(W.jor)} · ${esc(W.rival)}`:esc(W.rival||MESO_N[W.meso]||W.meso)}</div>
       <div class="muted wkmeta" style="font-size:12.5px">${g?mcChip(g.micro)+" ":""}${esc(MI?MI.n:(MESO_N[W.meso]||W.meso))}${g&&MC_T[g.micro]?` · microciclo de ${esc(MC_T[g.micro].n.toLowerCase())}`:""}${MI&&MI.carga?` · carga ${esc(MI.carga)}`:meso?` · carga ${esc(meso.carga)}`:""}${g&&g.imp?` · partido ${esc(g.imp)}`:""}${pw&&pw.res?` · resultado: ${esc(pw.res)}`:""}</div>${typeof wkMatchHtml==="function"?wkMatchHtml(n,W):""}</div>
     <div class="wknav"><button type="button" class="btn" id="wkPrev" aria-label="Semana anterior">◀</button><button type="button" class="btn" id="wkNow"${n===cur?" disabled":""}>Hoy</button><button type="button" class="btn" id="wkNext" aria-label="Semana siguiente">▶</button></div></div>
-    ${(()=>{const P=g?g.pri:W.pri,S2=g?g.sec:W.sec,N=g?g.notas:W.notas,SB=g?g.sub:"";return `<div class="wkfocus">${P?`<span class="tag mom">Principal: ${esc(lab(P))}</span>`:`<span class="tag">Sin principio principal</span>`}${S2?`<span class="tag">Secundario: ${esc(lab(S2))}</span>`:""}${SB?`<span class="tag rev">A corregir: ${esc(lab(SB))}</span>`:""}${N?`<span class="muted">${esc(N)}</span>`:""}${g?`<button type="button" class="btn" data-tp-edit="${n}">Editar la semana</button>`:""}</div>`;})()}
+    ${(()=>{const P=g?g.pri:W.pri,S2=g?g.sec:W.sec,N=g?g.notas:W.notas,SB=g?g.sub:"";return `<div class="wkfocus">${P?`<span class="tag mom">Principal: ${esc(lab(P))}</span>`:`<span class="tag">Sin principio principal</span>`}${S2?`<span class="tag">Secundario: ${esc(lab(S2))}</span>`:""}${SB?`<span class="tag rev">A corregir: ${esc(lab(SB))}</span>`:""}${""}${g?`<button type="button" class="btn${typeof wkEdOpen!=="undefined"&&wkEdOpen?" primary":""}" data-tp-edit="${n}" aria-expanded="${typeof wkEdOpen!=="undefined"&&wkEdOpen}">${typeof wkEdOpen!=="undefined"&&wkEdOpen?"Cerrar la edición":"Editar la semana"}</button>`:""}</div>`;})()}
+    ${g&&typeof wkEdOpen!=="undefined"&&wkEdOpen?`<div id="wkEd">${tpEditorHtml(n)}</div>`:""}
     ${days.length?`<div class="wkgrid">${days.map(dayCard).join("")}</div>`:`<p class="note" style="margin:0">Semana sin entrenos fijos${/navidad|vacac/i.test(W.meso||"")?" (vacaciones)":""}. Elige abajo el día, o pulsa la fecha en el calendario de la portada.</p>`}
     ${otros.length?`<label class="wkotro" for="sesOtro"><span>Entreno otro día</span><select id="sesOtro"><option value="">Elige el día</option>${otros.map(d=>`<option value="${d}">${esc(entFmt(d))}</option>`).join("")}</select></label>`:""}
-    <label class="aunotes"><span>Notas de la semana</span><textarea class="txtin" id="wkNotas" rows="2" placeholder="Lo que pase esta semana: quién llega tocado, avisos, cambios de horario…">${esc(wo.notas||"")}</textarea></label>
+    <label class="aunotes"><span>Notas de la semana</span><textarea class="txtin" id="wkNotas" rows="2" placeholder="Lo que pase esta semana: qué toca corregir, quién llega tocado, avisos, cambios de horario…">${esc(wkNota(n))}</textarea></label>
     <details class="wkbox wkfold" data-wk="rival"${wkOpen.has("rival")?" open":""}><summary>${rest?"Semana de descanso":`Rival${sc?` · ${esc(sc.rival)} · ${ida?"ida":"vuelta"}`:amis?` · amistoso contra ${esc(amis.rival)}`:""}`}</summary>${rest?`<p class="note" style="margin:0">El rival de esta jornada está retirado: no hay partido de liga.${amis?` Juegas un amistoso contra ${esc(amis.rival)} y el MD de la semana se cuenta desde él.`:""}</p>`:""}${amis&&!rest?`<p class="note" style="margin:0">Amistoso: el MD de la semana se cuenta desde él.</p>`:""}${sc?`<dl class="scout">${row("Sistema",sc.sistema)}${row("Su última línea",sc.linea,"E")}${row("Su presión",sc.presion,"F")}${row("Cómo construyen",sc.construyen,"G")}${row("Su pivote",sc.pivote,"H")}${row("Atacan por",sc.atacan,"I")}${row("ABP",sc.abp)}${row("Jugadores clave",sc.clave)}${row("Les hacemos daño",sc.dano)}${row("Nos puede doler",sc.duele)}${row("Notas",sc.notas)}${!ida&&sc.resIda?row("Resultado ida",sc.resIda):""}</dl>`:rest||amis?"":`<span class="muted" style="font-size:13px">${W.jor&&W.jor!=="—"?"Sin ficha de scouting para este rival.":"Semana sin partido."}</span>`}</details>
     <details class="wkbox wkfold" data-wk="prin"${wkOpen.has("prin")?" open":""}><summary>Principios a ${n===cur?"hoy":"esa semana"}${nToca?` <small class="plvenc">${nToca} toca trabajarlo</small>`:""}</summary>
         ${[["toca","Toca trabajarlo"],["revisar","Revisar"],["ok","Al día"]].map(([k,t])=>{const L=grp(k);if(!L.length)return "";const body=`<div class="pchips">${L.map(chip).join("")}</div>`;
           return k==="ok"?`<details class="pgrp"${L.some(p=>p.n===filt.cal)?" open":""}><summary>${t} (${L.length})</summary>${body}</details>`:`<div class="pgrp"><h4>${t} (${L.length})</h4>${body}</div>`;}).join("")}
-        <p class="phint">Pulsa un principio para ver en Ejercicios los de la BBDD que lo trabajan.</p>
+        <p class="phint hq">${hlp("Pulsa un principio para ver en Ejercicios los de la BBDD que lo trabajan.")}</p>
         ${MI&&MI.obj?`<div><h3>Mesociclo · ${esc(MI.n)}</h3><p class="note" style="margin:4px 0 0">${esc(MI.obj)}${MI.enf?`<br><span class="muted">${esc(MI.enf)}</span>`:""}</p></div>`:""}
         ${(()=>{const mv=typeof MAC!=="undefined"&&MAC.modelo!=null?MAC.modelo:PLN.plan&&PLN.plan.modelo;return mv?`<details><summary class="muted" style="font-size:12.5px;cursor:pointer">Modelo vigente</summary><p class="note" style="margin:6px 0 0">${esc(mv)}</p></details>`:"";})()}</details>`;
   $("#wkPrev").addEventListener("click",()=>{wkSel=Math.max(C.weeks[0].n,n-1);savePl();renderEj();});
@@ -1879,7 +1883,7 @@ function renderAbp(){if(!DATA)return;const pl=PL();const A=AS();
   if(DATA.source==="ejemplo"){b.className="banner";b.innerHTML=`<b>Plantilla de ejemplo.</b><span>Carga tu Excel de plantilla desde Inicio › «Cargar documentos» para rellenar las jugadas con tus jugadores.</span>`;}
   else if(!DATA.players.some(p=>p.alt)){b.className="banner";b.innerHTML=`<b>Vuelve a cargar el Excel de plantilla.</b><span>La versión guardada no tiene la altura ni las cualidades nuevas para el balón parado.</span>`;}
   else if(!hasQ){b.className="banner";b.innerHTML=`<b>Vuelve a cargar el Excel de plantilla.</b><span>La versión guardada no tiene las cualidades para el balón parado: ahora sugiero con los índices de rol.</span>`;}
-  else{b.className="banner ok";b.innerHTML=`<b>Sugerencias por cualidades del Excel.</b><span>Pesan las cualidades del Excel y la altura, se mantiene a cada uno en el mismo papel entre jugadas, el lanzador se elige por el pie que pide la jugada y en vigilancia solo entra quien tenga 6,5 o más. Con «Fijar» dejas a un jugador en su puesto y «Sugerir» reparte el resto. Si eliges a uno que ya está en la jugada, se intercambian.</span>`;}
+  else{b.className="banner ok";b.innerHTML=`<b>Sugerencias por cualidades</b><span>${hlp(`Pesan las cualidades de cada jugador y la altura, se mantiene a cada uno en el mismo papel entre jugadas, el lanzador se elige por el pie que pide la jugada y en vigilancia solo entra quien tenga 6,5 o más. Con «Fijar» dejas a un jugador en su puesto y «Sugerir» reparte el resto. Si eliges a uno que ya está en la jugada, se intercambian.`,"Cómo se sugieren")}</span>`;}
   if(abpMsg){b.insertAdjacentHTML("beforeend",`<span class="err">${esc(abpMsg)}</span>`);abpMsg="";}
   // panel
   const xi=abp.xi?xiNames():null;

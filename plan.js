@@ -1,7 +1,7 @@
 // ================================================================ PLANIFICACIÓN: modelo de juego (catálogo de principios), temporada editable y recomendador de ejercicios
 // Lo que se edita aquí se guarda en pizarraMacro.v1 (se comparte con el cuerpo técnico). Lo que no se toca sale de los Excel de calendario y planificación.
 const LSMAC="pizarraMacro.v1";
-let MAC={sem:{},meso:{},prin:null,modelo:null},tpSel=null;
+let MAC={sem:{},meso:{},prin:null,modelo:null},tpSel=null,wkEdOpen=false; // la semana se edita solo desde «Semana» (Pablo, 17-dic)
 function loadMac(){try{const s=JSON.parse(localStorage.getItem(LSMAC)||"null");MAC=s&&typeof s==="object"?s:{};}catch(e){MAC={};}
   MAC.sem=MAC.sem||{};MAC.meso=MAC.meso||{};if(!Array.isArray(MAC.prin))MAC.prin=null;}
 const saveMac=()=>{try{localStorage.setItem(LSMAC,JSON.stringify(MAC));}catch(e){}};
@@ -247,21 +247,20 @@ function renderTemporada(){const box=$("#temporada");if(!box)return;const C=PLN.
   rows.push(`<span class="tpl">Carga de los entrenos</span>${G.map((g,i)=>`<span class="${cc(g)} tpldc" data-tpw="${g.n}">${ldCell(L[i],g)}</span>`).join("")}`);
   PT_MOM.forEach(([m,mn])=>{const ps=ptActive().filter(p=>p.mom===m);if(!ps.length)return;rows.push(`<span class="tpgrp">${esc(m)} · ${esc(mn)}</span>`);
     ps.forEach(p=>{rows.push(`<span class="tpl tpp" title="Prioridad ${p.p}">${p.p>=1&&p.p<=3?`<b class="pp p${p.p}">P${p.p}</b> `:""}${esc(p.n)}</span>${G.map(g=>{const k=marks[g.n]||{};const v=k.pri===p.id?`<i class="mk pri" title="Principal"></i>`:k.sec===p.id?`<i class="mk sec" title="Secundario"></i>`:k.ses&&k.ses.has(p.id)?`<i class="mk ses" title="Trabajado en sesiones"></i>`:"";return `<span class="${cc(g)}" data-tpw="${g.n}">${v}</span>`;}).join("")}`);});});
-  box.innerHTML=`<div class="wkhead"><div><h2>Temporada 2026/27</h2><div class="muted" style="font-size:12.5px">${NW} semanas · pulsa una semana para editarla</div></div></div>
+  box.innerHTML=`<div class="wkhead"><div><h2>Temporada 2026/27</h2><div class="muted" style="font-size:12.5px">${NW} semanas · pulsa una semana para abrirla y editarla</div></div></div>
     <div class="tpwrap" id="tpWrap"><div class="tpmap" style="--nw:${NW}" role="grid" aria-label="Mapa de la temporada por semanas">${rows.join("")}</div></div>
     <div class="tpleg"><span><i class="mk pri"></i>Principal</span><span><i class="mk sec"></i>Secundario</span><span><i class="mk ses"></i>Trabajado en sesiones</span>
       <span class="fsleg"><span class="band">Carga objetivo</span><span class="plan">Planificada</span><span class="real">Real (RPE)</span></span>
       <span><span class="tpres G">V</span>Victoria</span><span><span class="tpres E">E</span>Empate</span><span><span class="tpres P">D</span>Derrota</span>${MC_ORD.map(k=>`<span>${mcChip(k)} ${esc(MC_T[k].n)}</span>`).join("")}</div>
-    <div id="tpEd">${tpEditorHtml(tpSel)}</div>
     <details class="tplist"><summary>Semanas por mesociclo</summary>${groups.map(gr=>{const I=mcMesoInfo(gr.k);return `<section class="tmeso"><header><h3>${esc(I.n)}</h3>${I.obj?`<p>${esc(I.obj)}${I.carga?` · <b>carga ${esc(I.carga)}</b>`:""}</p>`:""}</header>
       <div class="tweeks">${gr.w.map(g=>`<button type="button" class="tw${g.n===cur?" cur":""}" data-tpw="${g.n}"><span class="twn">S${g.n} <small>${esc(g.W.rango)}</small> ${mcChip(g.micro)}</span><span class="twr">${/^J\d+$/.test(g.W.jor||"")?(stcRetirado(g.W.rival)?"Descanso":`${stcCrest(g.W.rival)}${esc(g.W.jor)} · ${esc(g.W.rival.replace(/-.*$|\s*\((Casa|Fuera)\)\s*$/i,""))}`):esc(g.W.rival||I.n)}</span>${g.pri?`<span class="twp">${esc(ptLabel(g.pri))}</span>`:""}</button>`).join("")}</div></section>`;}).join("")}</details>`;
   const wr=$("#tpWrap"),cw=wr&&wr.querySelector(".tpn.tpsel");if(wr&&cw)wr.scrollLeft=Math.max(0,cw.offsetLeft-wr.clientWidth/2);}
 function tpEditorHtml(n){const g=mcGet(n);if(!g)return "";const W=g.W;const T=MC_T[g.micro];const I=mcMesoInfo(g.meso);const days=trainDays(W);const o=mcObj(n);
   const cap=v=>v?`<small class="tpcap">${esc(ptLabel(v))}</small>`:"";const sel=(k,inner,lab,extra,c)=>`<label class="f">${lab}<select data-mc="${k}"${extra||""}>${inner}</select>${c||""}</label>`;
   const riv=/^J\d+$/.test(W.jor||"")?(stcRetirado(W.rival)?`${esc(W.jor)} · descanso (rival retirado)`:`${stcCrest(W.rival)}${esc(W.jor)} · ${esc(W.rival)}`):esc(W.rival||I.n);
-  return `<section class="tped" aria-label="Editar la semana ${n}"><div class="tped-h"><div><div class="kicker">Semana ${n} · ${esc(W.rango)}</div><h3>${riv}</h3>
-      <div class="muted" style="font-size:12.5px">${esc(I.n)}${I.carga?` · carga ${esc(I.carga)}`:""}${o?` · objetivo de los entrenos ${o[0]}-${o[1]} UA`:""}${g.ed?` · <b>editada en la app</b>`:" · como en el Excel"}</div></div>
-    <div class="dibacts"><button type="button" class="btn" data-tpprev aria-label="Semana anterior">◀</button><button type="button" class="btn" data-tpnext aria-label="Semana siguiente">▶</button><button type="button" class="btn primary" data-tp-open="${n}">Abrir la semana</button>${g.ed?`<button type="button" class="btn" data-tp-reset="${n}">Volver a lo del Excel</button>`:""}</div></div>
+  return `<section class="tped" data-tpn="${n}" aria-label="Editar la semana ${n}"><div class="tped-h"><div><div class="kicker">Semana ${n} · ${esc(W.rango)}</div><h3>${riv}</h3>
+      <div class="muted" style="font-size:12.5px">${esc(I.n)}${I.carga?` · carga ${esc(I.carga)}`:""}${o?` · objetivo de los entrenos ${o[0]}-${o[1]} UA`:""}${g.ed?` · <b>editada</b>`:""}</div></div>
+    <div class="dibacts">${g.ed?`<button type="button" class="btn" data-tp-reset="${n}">Deshacer los cambios</button>`:""}</div></div>
     <div class="tpedgrid">
       ${sel("meso",mcMesoKeys().map(k=>`<option value="${esc(k)}"${k===g.meso?" selected":""}>${esc(mcMesoInfo(k).n)}</option>`).join(""),"Mesociclo")}
       ${sel("micro",`<option value=""${g.microAuto?" selected":""}>Automático (${esc(MC_T[mcMicroDef(n,W,g.meso,g.imp)].n)})</option>`+MC_ORD.map(k=>`<option value="${k}"${!g.microAuto&&k===g.micro?" selected":""}>${esc(MC_T[k].n)}</option>`).join(""),"Tipo de microciclo")}
@@ -272,7 +271,7 @@ function tpEditorHtml(n){const g=mcGet(n);if(!g)return "";const W=g.W;const T=MC
     </div>
     ${T?`<div class="tpmc">${mcChip(g.micro,{big:true})}<span>${esc(T.txt)}</span>${mcDist(T.d)}</div>`:""}
     ${days.length?`<div class="tpdays">${days.map(d=>{const md=mdFor(n,mcDow(d))||"";return `<label class="f"><span>${esc(entFmt(d))}${md?` · ${esc(md)}${MD_TEN[md]?` · ${esc(MD_TEN[md])}`:""}`:""}</span><select data-mc="foco" data-d="${d}">${ptOptions(g.foco[d],{blank:"Foco: el principal de la semana"})}</select>${cap(g.foco[d])}</label>`;}).join("")}</div>`:`<p class="muted" style="margin:0;font-size:13px">Semana sin entrenos.</p>`}
-    <label class="f">Notas de la planificación<textarea class="txtin" data-mc="notas" rows="2" placeholder="Por qué este principio, qué pasó el domingo, qué toca corregir…">${esc(g.notas||"")}</textarea></label></section>`;}
+    </section>`;}
 
 const mcRuns=ws=>{const r=[];ws.forEach(w=>{const l=r[r.length-1];if(l&&w===l[1]+1)l[1]=w;else r.push([w,w]);});return r.map(([a,b])=>a===b?`S${a}`:`S${a}–S${b}`).join(", ");};
 // ---------------------------------------------------------------- MODELO: catálogo de principios, biblioteca, mesociclos y microciclos
@@ -305,18 +304,17 @@ function renderModelo(){const box=$("#modelo");if(!box)return;const all=ptAll();
 
 // ---------------------------------------------------------------- eventos
 function tpRefocus(sel){setTimeout(()=>{const e=document.querySelector(sel);if(e)e.focus();},0);}
+// cambios del editor de la semana (vive dentro de «Semana»)
+function tpEdChange(e){const t=e.target;const k=t.dataset&&t.dataset.mc;if(!k)return false;const box=t.closest(".tped");if(!box)return false;const n=+box.dataset.tpn;
+  if(k==="foco"){const g=mcGet(n);const f={...g.foco};if(t.value)f[t.dataset.d]=t.value;else delete f[t.dataset.d];mcSet(n,"foco",Object.keys(f).length?f:undefined);}
+  else if(k==="micro"||k==="imp"||k==="sub")mcSet(n,k,t.value||undefined);
+  else if(k==="notas"){const W=PLN.cal.weeks.find(w=>w.n===n);mcSet(n,"notas",t.value.trim()===(W.notas||"")?undefined:t.value.trim());}
+  else{const W=PLN.cal.weeks.find(w=>w.n===n);mcSet(n,k,t.value===(W[k]||"")?undefined:t.value);}
+  renderEj();tpRefocus(`[data-mc="${k}"]${t.dataset.d?`[data-d="${t.dataset.d}"]`:""}`);return true;}
 (()=>{const tp=$("#temporada");if(tp){
-    tp.addEventListener("click",e=>{const w=e.target.closest("[data-tpw]");if(w){tpSel=+w.dataset.tpw;renderTemporada();const ed=$("#tpEd");if(ed&&w.closest(".tplist"))ed.scrollIntoView({behavior:"smooth",block:"start"});tpRefocus(`.tpn[data-tpw="${tpSel}"]`);return;}
-      if(e.target.closest("[data-tpprev],[data-tpnext]")){const C=PLN.cal;const nx=e.target.closest("[data-tpnext]")?1:-1;const ns=Math.min(C.weeks[C.weeks.length-1].n,Math.max(C.weeks[0].n,tpSel+nx));tpSel=ns;renderTemporada();tpRefocus(nx>0?"[data-tpnext]":"[data-tpprev]");return;}
-      const op=e.target.closest("[data-tp-open]");if(op){wkSel=+op.dataset.tpOpen;savePl();ejSub="semana";ejWin=null;if(typeof hmSecbar==="function")hmSecbar();renderEj();window.scrollTo({top:0});return;}
-      const rs=e.target.closest("[data-tp-reset]");if(rs){delete MAC.sem[+rs.dataset.tpReset];saveMac();ptCache=null;renderTemporada();return;}
-      const go=e.target.closest("[data-esub-go]");if(go){ejSub=go.dataset.esubGo;if(typeof hmSecbar==="function")hmSecbar();ejApplySub();window.scrollTo({top:0});}});
-    tp.addEventListener("change",e=>{const t=e.target;const k=t.dataset&&t.dataset.mc;if(!k)return;const n=tpSel;
-      if(k==="foco"){const g=mcGet(n);const f={...g.foco};if(t.value)f[t.dataset.d]=t.value;else delete f[t.dataset.d];mcSet(n,"foco",Object.keys(f).length?f:undefined);}
-      else if(k==="micro"||k==="imp"||k==="sub")mcSet(n,k,t.value||undefined);
-      else if(k==="notas"){const W=PLN.cal.weeks.find(w=>w.n===n);mcSet(n,"notas",t.value.trim()===(W.notas||"")?undefined:t.value.trim());}
-      else{const W=PLN.cal.weeks.find(w=>w.n===n);mcSet(n,k,t.value===(W[k]||"")?undefined:t.value);}
-      renderTemporada();tpRefocus(`[data-mc="${k}"]${t.dataset.d?`[data-d="${t.dataset.d}"]`:""}`);});}
+    // pulsar una semana del mapa la abre en «Semana» (allí se edita)
+    tp.addEventListener("click",e=>{const w=e.target.closest("[data-tpw]");if(w){tpSel=+w.dataset.tpw;wkSel=tpSel;savePl();wkEdOpen=false;ejSub="semana";ejWin=null;if(typeof hmSecbar==="function")hmSecbar();renderEj();window.scrollTo({top:0});return;}
+      const go=e.target.closest("[data-esub-go]");if(go){ejSub=go.dataset.esubGo;if(typeof hmSecbar==="function")hmSecbar();ejApplySub();window.scrollTo({top:0});}});}
   const mo=$("#modelo");if(mo){const P=id=>ptAll().find(p=>p.id===id);const done=(sel)=>{saveMac();ptCache=null;renderModelo();if(sel)tpRefocus(sel);};
     mo.addEventListener("click",e=>{const t=e.target;
       const go=t.closest("[data-esub-go]");if(go){ejSub=go.dataset.esubGo;if(typeof hmSecbar==="function")hmSecbar();ejApplySub();window.scrollTo({top:0});return;}
@@ -338,8 +336,9 @@ function tpRefocus(sel){setTimeout(()=>{const e=document.querySelector(sel);if(e
   const onRec=e=>{const a=e.target.closest("[data-prec-add]");if(a){toggleSess(a.dataset.precAdd);return true;}
     const u=e.target.closest("[data-prec-use]");if(u){const ids=u.dataset.precUse.split("|").filter(id=>EJ.items.some(x=>x.id===id));if(u.dataset.precMd)sess.day=u.dataset.precMd;sess.items=ids;saveEj();renderEj();
       const s=$("#sess");if(s&&u.dataset.precMd)s.scrollIntoView({behavior:"smooth",block:"start"});return true;}
-    const ed=e.target.closest("[data-tp-edit]");if(ed){tpSel=+ed.dataset.tpEdit;ejSub="temporada";ejWin=null;if(typeof hmSecbar==="function")hmSecbar();ejApplySub();setTimeout(()=>{const x=$("#tpEd");if(x)x.scrollIntoView({block:"start"});},0);return true;}
+    const ed=e.target.closest("[data-tp-edit]");if(ed){wkEdOpen=!wkEdOpen;renderEj();if(wkEdOpen)setTimeout(()=>{const x=$("#wkEd");if(x)x.scrollIntoView({behavior:"smooth",block:"start"});},0);return true;}
+    const rs=e.target.closest("[data-tp-reset]");if(rs){delete MAC.sem[+rs.dataset.tpReset];saveMac();ptCache=null;renderEj();return true;}
     return false;};
-  const ss=$("#sess");if(ss)ss.addEventListener("click",onRec);const wk=$("#wk");if(wk)wk.addEventListener("click",onRec);
+  const ss=$("#sess");if(ss)ss.addEventListener("click",onRec);const wk=$("#wk");if(wk){wk.addEventListener("click",onRec);wk.addEventListener("change",tpEdChange);}
 })();
 loadMac();

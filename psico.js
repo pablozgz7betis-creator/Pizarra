@@ -108,7 +108,10 @@ function psResHtml(){const ord=psOrdered();const hecha=c=>c.estado==="Hecha"||c.
       <span class="psrr-d">${des?esc(des):`<span class="muted">sin incidencias</span>`}</span>
       <span class="psrr-c">${pts<=-6&&!o.h?`<span class="psflag">${o.p?"Sin charla hecha":"Sin charlas"}</span>`:""}${chs?`<span>Charlas: ${chs}</span>`:pts<=-6?"":`<span class="muted">Sin charlas</span>`}${acs?`<span>Acuerdos: ${acs}</span>`:""}</span></div>`;};
   return `<div class="adh"><div><h2>Resumen</h2><p class="muted">${pl(neg,"jugador","jugadores")} con puntos negativos${sinInt?` · <b class="plvenc">${sinInt} con −6 o menos y sin charla hecha</b>`:""} · charlas de grupo: ${gh} hecha${gh===1?"":"s"}, ${gp} pendiente${gp===1?"":"s"}</p></div></div>
-    <div class="psres"><div class="psrr hdr" aria-hidden="true"><span class="psrr-n">Jugador</span><span class="psrr-b">Conducta</span><span class="psrr-d">Desglose</span><span class="psrr-c">Charlas y acuerdos</span></div>${R.map(row).join("")}</div>`;}
+    <div class="psres"><div class="psrr hdr" aria-hidden="true"><span class="psrr-n">Jugador</span><span class="psrr-b">Conducta</span><span class="psrr-d">Desglose</span><span class="psrr-c">Charlas y acuerdos</span></div>${R.filter(o=>!psVacio(o)).map(row).join("")}</div>
+    ${R.some(psVacio)?`<p class="psvac"><span class="muted">Sin incidencias ni charlas:</span> ${R.filter(psVacio).map(o=>esc(shortName(o.m))).join(", ")}</p>`:""}`;}
+// sin nada que contar: van todos en una línea; en cuanto tienen algo, salen como los demás (Pablo, 17-dic)
+const psVacio=o=>o.C.pts>=0&&!PS_COND.some(([k])=>o.C.t[k])&&!o.h&&!o.p&&!o.ac.length;
 // pestaña Seguimiento: próximas revisiones y avisos de cada jugador
 function psSegHtml(){const ms=psOrdered();const hoy=psHoy();
   const fd=d=>new Date(d+"T12:00:00").toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"});
@@ -160,7 +163,7 @@ function psJugHtml(m){const A=psAvisos(m);const C=psCond(m);const j=(typeof JUG!
       <div class="pscs">${ch.map(c=>psCharlaHtml(c,false)).join("")||`<p class="muted" style="margin:0">Ninguna todavía.</p>`}</div></div>
     <div class="ablk"><h3>Conducta <span class="pspts big ${C.pts<=-6?"lo":C.pts<0?"mid":"ok"}">${C.pts}</span> <span class="muted">· aparte del rendimiento: la actitud no se compensa jugando</span></h3>
       <div class="pscond">${PS_COND.map(([k,n,w])=>PS_DE_AUS.has(k)?`<div class="actr ro"><span>${esc(n)} <small class="muted">−${w} · desde Ausencias</small></span><span></span><b>${C.t[k]}</b><span></span></div>`:`<div class="actr"><span>${esc(n)} <small class="muted">−${w}</small></span><button type="button" data-cd="${k}:-1" aria-label="Quitar uno">−</button><b>${C.t[k]}</b><button type="button" data-cd="${k}:1" aria-label="Apuntar uno hoy">+</button></div>`).join("")}</div>
-      <p class="muted" style="margin:0;font-size:12px">«+» lo apunta con fecha de hoy. Las faltas sin avisar salen también de las ausencias (F).${PSI.cond.base[m]?" Incluye lo que traía tu Excel.":""}</p>
+      <p class="muted" style="margin:0;font-size:12px">«+» lo apunta con fecha de hoy. Las faltas sin avisar salen también de las ausencias (F).${PSI.cond.base[m]?" Incluye lo importado al empezar.":""}</p>
       ${rec.length?`<ul class="psrec">${rec.map(r=>`<li><span>${anaFecha(r.fecha)} · <b>${esc((PS_COND.find(x=>x[0]===r.t)||[0,r.t])[1])}</b></span><input class="txtin" data-rnota="${esc(r.id)}" value="${esc(r.nota||"")}" placeholder="${PS_COND_YA.has(r.t)?"Qué pasó y con quién (compañero, cuerpo técnico, árbitro, rival)":"Qué pasó (opcional)"}" aria-label="Qué pasó"></li>`).join("")}</ul>`:""}
       <label class="plf wide"><span>Decisión o consecuencia</span><input class="txtin" data-cons="${esc(m)}" value="${esc(PSI.cond.cons[m]||"")}" placeholder="Lo que has decidido y se lo has dicho (minutos, convocatoria, una charla…)"></label></div>`;}
 function psGrupoHtml(){const ch=PSI.charlas.filter(c=>c.tipo==="grp").sort((a,b)=>(b.fecha||"9")>(a.fecha||"9")?1:-1);

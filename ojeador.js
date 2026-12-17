@@ -27,7 +27,7 @@ function ojRivalesHtml(){const now=Date.now();const rows=rvRows().filter(r=>!stc
     const days=l&&!l.past?Math.round((l.d.getTime()-now)/864e5):null;return {r,f,l,c,days,lg:ojLiga(r.rival)};})
     .sort((a,b)=>(a.days==null?999:a.days)-(b.days==null?999:b.days));
   const pend=rows.filter(o=>o.days!=null&&o.days<=21&&o.c<60);
-  return `<section class="card rvcard"><div class="squadhead"><h2>Rivales</h2><span class="muted" style="font-size:12.5px">Por orden de partido · la barra es lo que tiene rellenado su ficha de ojeo</span></div>
+  return `<section class="card rvcard"><div class="squadhead"><h2>Rivales${hlp("Por orden de partido. La barra es lo que tiene rellenado su ficha de ojeo; pulsa un rival para abrir su ficha.")}</h2></div>
     ${pend.length?`<div class="banner"><b>Por ojear antes de jugar:</b><span>${pend.map(o=>`${esc(o.r.rival)} (${o.l.txt}, ficha al ${o.c}%)`).join(" · ")}</span></div>`:""}
     <div class="ojtbl" role="table"><div class="ojrow hdr" role="row"><span>Rival</span><span>Próximo</span><span>Liga</span><span>Resultados</span><span>Ficha</span></div>
     ${rows.map(o=>`<button type="button" class="ojrow" role="row" data-oj="${esc(o.r.rival)}"><span class="ojn">${stcCrest(o.r.rival)}<b>${esc(o.r.rival)}</b>${o.f.sistema?`<small>${esc(o.f.sistema)}</small>`:""}</span>

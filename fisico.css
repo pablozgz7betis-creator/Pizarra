@@ -102,3 +102,16 @@
 .fsfl.pico::before{content:"▲ "}.fsfl.bajo::before{content:"▼ "}.fsfl.comp::before{content:"● "}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.fssum small.hi,.fsratio.hi){color:#ff8a7a}:root:not([data-theme="light"]) :is(.fssum small.lo,.fsratio.lo){color:#8fb4ff}:root:not([data-theme="light"]) .fsfl.bajo{background:#22365e;color:#cfe0fb}}
 :root[data-theme="dark"] :is(.fssum small.hi,.fsratio.hi){color:#ff8a7a}:root[data-theme="dark"] :is(.fssum small.lo,.fsratio.lo){color:#8fb4ff}:root[data-theme="dark"] .fsfl.bajo{background:#22365e;color:#cfe0fb}
+/* móvil: una sola columna (la prueba o el día elegidos) junto al nombre (Pablo, 17-dic) */
+.fscolsel{display:none}
+@media(max-width:640px){
+  .fscolsel{display:flex;align-items:center;gap:8px;margin:6px 0 10px;font-weight:600;font-size:14px}
+  .fscolsel select{flex:1;min-width:0;font-size:16px}
+  .fstbl[data-show] [data-fk]{display:none}
+  .fstbl[data-show] .fsr{grid-template-columns:minmax(96px,1fr) minmax(0,1.3fr)!important}
+  .fstbl.fsrt[data-show] .fsr{grid-template-columns:minmax(96px,1fr) minmax(0,1fr) minmax(0,1.4fr)!important}
+  .fstbl[data-show]{min-width:0!important;width:100%}
+  .fstbl.fsrt[data-show] .fsflags{white-space:normal;min-width:0;overflow-wrap:anywhere}
+  .fstbl.fsrt[data-show] .fsflags .fsfl{white-space:normal}
+  .fsfill{flex-wrap:wrap}
+}

@@ -134,7 +134,7 @@ const RV_GLIVE=[
 ];
 
 // ---------------------------------------------------------------- estado
-let RVS={sub:"guia",sel:"",selFor:"",fichas:{},live:null},rvMsg="",rvArm=0;
+let RVS={sub:"rivales",sel:"",selFor:"",fichas:{},live:null},rvMsg="",rvArm=0;
 function rvNewLive(r){return {rival:r||"",half:1,running:false,t0:0,acc:0,ev:[],notes:[],conf:{}};}
 function saveRival(){try{localStorage.setItem(RV_LS,JSON.stringify(RVS));}catch(e){}}
 function loadRival(){try{const s=JSON.parse(localStorage.getItem(RV_LS)||"null");if(s&&typeof s==="object")RVS={...RVS,...s,fichas:s.fichas||{}};}catch(e){}if(!RVS.live)RVS.live=rvNewLive("");}
@@ -346,29 +346,31 @@ function rvAltLines(k,cur){const def=RV_XL.find(x=>x[1]===k)||RV_EX.find(x=>x[0]
 function rvCopy(text,btn){const ok=()=>{if(!btn)return;const o=btn.dataset.lbl||btn.textContent;btn.dataset.lbl=o;btn.textContent="Copiado";setTimeout(()=>{btn.textContent=o;},1600);};
   const fb=()=>{try{const t=document.createElement("textarea");t.value=text;t.setAttribute("readonly","");t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();ok();}catch(e){rvMsg="No se ha podido copiar: selecciona el texto a mano.";renderRival();}};
   try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(ok,fb);else fb();}catch(e){fb();}}
-function rvList(items,cls){return `<ul class="rvl">${items.map(x=>`<li><span class="dotw ${cls}"></span><span>${x.html||esc(x.t)}${x.src?`<small>${esc(x.src)}${x.xl?" · tu tabla del Excel":""}</small>`:""}</span></li>`).join("")}</ul>`;}
+function rvList(items,cls){return `<ul class="rvl">${items.map(x=>`<li><span class="dotw ${cls}"></span><span>${x.html||esc(x.t)}${x.src?`<small>${esc(x.src)}</small>`:""}</span></li>`).join("")}</ul>`;}
 function rvOpts(k,vals,cur){return `<div class="rvo" role="group" aria-label="${esc(RV_LAB[k]||k)}">${vals.map(v=>`<button type="button" data-opt="${k}" data-val="${esc(v)}" aria-pressed="${v===cur}">${esc(v)}</button>`).join("")}</div>`;}
 function renderRival(){
   const box=$("#viewRival");if(!box)return;
   try{rvRender();}catch(err){box.innerHTML=`<div class="banner"><b>Error en la pestaña Rival.</b><span>${esc(err&&err.message||String(err))}</span></div>`;}
 }
+const RV_SUBS=[["rivales","Rivales"],["ficha","Ficha"],["plan","Plan de partido"],["live","En el partido"]];
 function rvRender(){
   const name=rvCur();const f=rvFicha(name);const lg=rvNextLeg(f);const auto=rvAutoNext();const fromXl=!!rvCalScout();
   const rows=rvRows();
   const selOpts=rows.map(r=>{const l=rvNextLeg(r);return `<option value="${esc(r.rival)}"${r.rival===name?" selected":""}>${esc(r.rival)}${stcRetirado(r.rival)?" · retirado":l?` · ${esc(l.txt)}${l.casa?" (C)":" (F)"}`:""}${r.rival===auto?" · próximo":""}</option>`;}).join("");
-  const subs=[["rivales","Rivales"],["guia","Guía"],["ficha","Ficha de ojeo"],["plan","Plan de partido"],["live","En el partido"]];
+  if(RVS.sub==="guia")RVS.sub="ficha"; // la guía vive plegada dentro de la ficha (Pablo, 17-dic)
   const res=(typeof ojResTxt==="function"&&ojResTxt(name))||[f.resIda?`Ida: ${esc(f.resIda)}`:"",f.resVuelta?`Vuelta: ${esc(f.resVuelta)}`:""].filter(Boolean).join(" · ");
-  let h=`${rvMsg?`<div class="banner"><b>Aviso.</b><span>${esc(rvMsg)}</span></div>`:""}
+  const rvMsgH=rvMsg?`<div class="banner"><b>Aviso.</b><span>${esc(rvMsg)}</span></div>`:"";
+  let h=`${rvMsgH}
   <section class="card rvcard"><div class="rvbar">
     <label class="f" for="rvSel">Rival<select id="rvSel">${selOpts}</select></label>
-    <div class="seg" role="group" aria-label="Apartado" id="rvSub">${subs.map(([k,t])=>`<button type="button" data-sub="${k}" aria-pressed="${RVS.sub===k}">${t}</button>`).join("")}</div></div>
+    </div>
     <div class="rvhead"><label class="rvcrest" title="${stcCrestSrc(name)?"Cambiar el escudo":"Poner el escudo"}">${stcCrest(name)||`<span class="rvcrest0" aria-hidden="true">＋</span><span class="vh">Poner el escudo de ${esc(name)}</span>`}<input type="file" accept="image/*" data-crest="${esc(name)}" hidden></label><h2>${esc(name)}</h2>${stcRetirado(name)?`<span class="tag">Retirado · esa jornada descansamos</span>`:""}<span class="muted">${lg?`${lg.past?"Último partido":lg.k==="Ida"?"Ida":"Vuelta"} · ${esc(lg.txt)} · ${lg.casa?"en casa":"fuera"}`:""}${name===auto?" · próximo rival":""}</span>${res?`<span class="tag">${res}</span>`:""}${f.sistema?`<span class="tag mom">${esc(f.sistema)}</span>`:""}</div>
   </section>`;
   rvMsg="";
   if(typeof ojLigaLine==="function")h=h.replace("</section>",`${ojLigaLine(name)}</section>`);
-  if(RVS.sub==="rivales"&&typeof ojRivalesHtml==="function")h+=ojRivalesHtml();
-  else if(RVS.sub==="guia")h+=rvGuia();
-  else if(RVS.sub==="ficha")h+=rvFichaHtml(f,fromXl);
+  // en «Rivales» la lista hace de selector: sin la cabecera del rival
+  if(RVS.sub==="rivales"&&typeof ojRivalesHtml==="function")h=(rvMsgH||"")+ojRivalesHtml();
+  else if(RVS.sub==="ficha")h+=rvFichaHtml(f,fromXl)+`<details class="card rvguiaf"><summary>Cómo ojear a un rival · guía</summary>${rvGuia()}</details>`;
   else if(RVS.sub==="plan"){const lg=rvNextLeg(f);h+=(lg&&lg.k==="Vuelta"&&typeof ojIdaHtml==="function"?ojIdaHtml(name):"")+rvPlanHtml(f);}
   else h+=rvLiveHtml(f);
   $("#viewRival").innerHTML=h;
@@ -380,13 +382,13 @@ function rvGuia(){const sec=(g,open)=>`<details class="rvg"${open?" open":""}><s
    <section class="card rvcard"><div class="squadhead"><h2>Durante el partido</h2><span class="muted" style="font-size:12.5px">Qué mirar en cada tramo</span></div>${RV_GLIVE.map((g,i)=>sec(g,i===0)).join("")}
     <button type="button" class="btn primary" data-sub="live" style="justify-self:start">Abrir el registro del partido</button></section></div>`;}
 function rvFichaHtml(f,fromXl){const local=!!RVS.fichas[f.rival];const inXl=fromXl&&rvCalScout().some(r=>r.rival===f.rival);
-  const fld=(k,lab,vals,hint,L)=>{const tr=L?rvTrad(L,f[k]):"";return `<div class="rvf"><div class="k"><span>${esc(lab)}${L?` <small>col. ${L}</small>`:""}</span>${hint?`<small>${esc(hint)}</small>`:""}</div>${rvOpts(k,vals,f[k])}${tr?`<p class="tr">→ ${esc(tr)}</p>`:""}</div>`;};
+  const fld=(k,lab,vals,hint,L)=>{const tr=L?rvTrad(L,f[k]):"";return `<div class="rvf"><div class="k"><span>${esc(lab)}</span>${hint?`<small>${esc(hint)}</small>`:""}</div>${rvOpts(k,vals,f[k])}${tr?`<p class="tr">→ ${esc(tr)}</p>`:""}</div>`;};
   const pun=rvPuntas(f);
   const ta=(k,lab,ph)=>`<label class="f" for="rvT_${k}">${esc(lab)}<textarea class="rvta" id="rvT_${k}" data-txt="${k}" placeholder="${esc(ph)}">${esc(f[k]||"")}</textarea></label>`;
   return `<section class="card rvcard">
-   <div class="squadhead"><h2>Ficha de ojeo</h2><span class="muted" style="font-size:12.5px">${local?"Con cambios hechos aquí":inXl?"Del Excel cargado":"Sin datos: carga el calendario o rellénala aquí"} · se guarda en la nube del equipo</span></div>
+   <div class="squadhead"><h2>Ficha de ojeo</h2>${local||inXl?"":`<span class="muted" style="font-size:12.5px">Sin datos todavía: rellénala aquí</span>`}</div>
    <div class="rvgrid">
-    <div class="wkbox"><h3>Como en tu Excel (hoja SCOUTING)</h3>
+    <div class="wkbox"><h3>Lo básico</h3>
      <div class="rvf"><div class="k"><span>Sistema <small>col. D</small></span></div><div class="ojsisrow"><input class="txtin" id="rvSis" list="rvSisL" value="${esc(f.sistema||"")}" placeholder="1-4-3-3" autocomplete="off"><datalist id="rvSisL">${RV_SIS.map(s=>`<option value="${s}">`).join("")}</datalist>${typeof ojSisSvg==="function"?ojSisSvg(f.sistema):""}</div></div>
      ${RV_XL.map(([L,k,lab,vals])=>fld(k,lab,vals,"",L)).join("")}</div>
     <div class="wkbox"><h3>Para afinar el plan</h3>
@@ -397,8 +399,10 @@ function rvFichaHtml(f,fromXl){const local=!!RVS.fichas[f.rival];const inXl=from
     <button type="button" class="btn" data-act="copyrow">Copiar fila para el Excel</button>
     ${inXl&&local?`<button type="button" class="btn" data-act="import">Traer lo del Excel</button>`:""}
     ${local?`<button type="button" class="btn" data-act="revert">${rvArm===1?"Pulsa otra vez para deshacer":"Deshacer mis cambios"}</button>`:""}</div>
-   <p class="phint">«Copiar fila para el Excel» copia de Sistema a Notas: pégala en la columna D de la fila de ${esc(f.rival)} en SCOUTING. Lo de «Para afinar el plan» va al final de Notas tras «|| Web:» y vuelve a la ficha cuando cargas el Excel.</p>
+   <p class="phint hq">${hlp(`«Copiar fila para el Excel» copia de Sistema a Notas: pégala en la columna D de la fila de ${esc(f.rival)} en SCOUTING. Lo de «Para afinar el plan» va al final de Notas tras «|| Web:» y vuelve a la ficha cuando cargas el Excel.`)}</p>
   </section>`;}
+// lista con 3 a la vista y el resto plegado (Pablo, 17-dic)
+function rvListFold(L,c){return L.length<=3?rvList(L,c):rvList(L.slice(0,3),c)+`<details class="rvmore"><summary>Ver ${L.length-3} más</summary>${rvList(L.slice(3),c)}</details>`;}
 function rvPlanHtml(f){const P=rvPlan(f);
   const A=[...(f.dano?[{html:`<b>Tu ojeo:</b> ${esc(f.dano)}`}]:[]),...P.A];const C=[...(f.duele?[{html:`<b>Tu ojeo:</b> ${esc(f.duele)}`}]:[]),...P.C];
   const mk=RV_MODK.filter(([k])=>P.M[k]);
@@ -407,17 +411,16 @@ function rvPlanHtml(f){const P=rvPlan(f);
    <div class="squadhead"><h2>Plan contra ${esc(f.rival)}</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-sub="ficha">Editar la ficha</button><button type="button" class="btn primary" data-act="copyplan">Copiar el plan</button></div></div>
    ${P.AL.length?`<ul class="warn">${P.AL.map(w=>`<li><span class="dotw ${w.l}"></span><span>${w.t}</span></li>`).join("")}</ul>`:""}
    ${f.clave?`<p class="note" style="margin:0"><b>Jugadores clave:</b> ${esc(f.clave)}</p>`:""}
+   <div class="wkbox rvclaves"><h3>Charla · 3 ideas</h3>${P.ch.length?`<ol style="margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px">${P.ch.map(c=>`<li>${esc(c)}</li>`).join("")}</ol>`:`<p class="empty">Rellena la ficha para ver las claves.</p>`}</div>
    <div class="rvgrid">
-    <div class="wkbox"><h3>Aprovechar · dónde les hacemos daño</h3>${A.length?rvList(A,"ok"):`<p class="empty">Rellena la ficha para ver propuestas.</p>`}</div>
-    <div class="wkbox"><h3>Contrarrestar · qué nos puede doler</h3>${C.length?rvList(C,"err"):`<p class="empty">Rellena la ficha para ver propuestas.</p>`}</div>
+    <div class="wkbox"><h3>Aprovechar · dónde les hacemos daño</h3>${A.length?rvListFold(A,"ok"):`<p class="empty">Rellena la ficha para ver propuestas.</p>`}</div>
+    <div class="wkbox"><h3>Contrarrestar · qué nos puede doler</h3>${C.length?rvListFold(C,"err"):`<p class="empty">Rellena la ficha para ver propuestas.</p>`}</div>
    </div>
    <div class="wkbox"><h3>Qué modificamos</h3>${mk.length?`<dl class="rvmod">${mk.map(([k,lab])=>`<dt>${lab}</dt><dd>${P.M[k].map(x=>`<div>${esc(x.t)}<small class="muted" style="display:block;font-size:12px">${esc(x.src)}</small></div>`).join("")}</dd>`).join("")}</dl>`:`<p class="empty">Sin cambios propuestos: nuestro plan de siempre.</p>`}
-    <p class="phint">Sin datos del ojeo, se mantiene el modelo: salida de 3, «¡BLOQUE!» con «¡ARRIBA!» por gatillo y 5″ de presión tras pérdida.</p></div>
+    <p class="phint hq">${hlp(`Sin datos del ojeo, se mantiene el modelo: salida de 3, «¡BLOQUE!» con «¡ARRIBA!» por gatillo y 5″ de presión tras pérdida.`)}</p></div>
    <div class="rvgrid">
     <div class="wkbox"><h3>Semana · ejercicios de la BBDD</h3>${RV_MDS.map(([k,lab])=>P.W[k]&&P.W[k].length?`<div><h4 style="margin:0 0 4px;font:700 12px var(--f-body)">${lab}</h4><ul class="rvl">${P.W[k].map(ej).join("")}</ul></div>`:"").join("")||`<p class="empty">Rellena la ficha para ver ejercicios.</p>`}
-     <p class="phint">Si jugáis en sábado, el viernes es MD-1: de aquí, solo activación y balón parado. ${rvEjHave("EJ052")?"Pulsa un ejercicio para abrir su ficha.":"Carga la BBDD en Inicio › «Cargar documentos» para abrir cada ficha desde aquí."}</p></div>
-    <div class="wkbox"><h3>Charla · 3 ideas</h3>${P.ch.length?`<ol style="margin:0;padding-left:18px;display:grid;gap:6px;font-size:13.5px">${P.ch.map(c=>`<li>${esc(c)}</li>`).join("")}</ol>`:`<p class="empty">Sin datos todavía.</p>`}
-     <p class="phint">Tres ideas como máximo, en positivo (qué hacemos, no qué no hacemos) y una de proceso para cerrar: «ganar las segundas jugadas», no «ganar el partido».</p></div>
+     <p class="phint hq">${hlp(`Si jugáis en sábado, el viernes es MD-1: de aquí, solo activación y balón parado. ${rvEjHave("EJ052")?"Pulsa un ejercicio para abrir su ficha.":"Carga la BBDD en Inicio › «Cargar documentos» para abrir cada ficha desde aquí."}`)}</p></div>
    </div></section>`;}
 function rvLiveHtml(f){const L=RVS.live;const name=f.rival;
   if(L.rival&&L.rival!==name&&(L.ev.length||L.notes.length))return `<section class="card rvcard"><div class="banner"><b>Hay un partido apuntado contra ${esc(L.rival)}</b><span>(${L.ev.length} acciones).</span>
@@ -457,10 +460,10 @@ function rvReadHtml(f){return `<ul class="rvl">${rvReadings(f).map(o=>`<li><span
 // ---------------------------------------------------------------- eventos
 function rvArmSet(n){rvArm=n;clearTimeout(rvArmSet.t);if(n)rvArmSet.t=setTimeout(()=>{rvArm=0;if(tab==="rival")renderRival();},4000);}
 $("#viewRival").addEventListener("click",e=>{
-  const oj=e.target.closest("[data-oj]");if(oj){RVS.sel=oj.dataset.oj;RVS.selFor=rvAutoNext();RVS.sub="ficha";saveRival();renderRival();window.scrollTo({top:0});return;}
+  const oj=e.target.closest("[data-oj]");if(oj){RVS.sel=oj.dataset.oj;RVS.selFor=rvAutoNext();RVS.sub="ficha";saveRival();if(typeof hmSecbar==="function")hmSecbar();renderRival();window.scrollTo({top:0});return;}
   if(e.target.closest('[data-act="toana"]')&&typeof ojLiveToAna==="function"){rvMsg=ojLiveToAna();renderRival();window.scrollTo({top:0});return;}
   const b=e.target.closest("button");if(!b||!$("#viewRival").contains(b))return;const L=RVS.live;
-  if(b.dataset.sub){RVS.sub=b.dataset.sub;rvArmSet(0);saveRival();renderRival();window.scrollTo({top:0,behavior:"smooth"});return;}
+  if(b.dataset.sub){RVS.sub=b.dataset.sub;rvArmSet(0);saveRival();if(typeof hmSecbar==="function")hmSecbar();renderRival();window.scrollTo({top:0,behavior:"smooth"});return;}
   if(b.dataset.opt){const k=b.dataset.opt,v=b.dataset.val;const f=rvFicha(rvCur());rvSet(k,f[k]===v?"":v);renderRival();return;}
   if(b.dataset.ej){try{ejSel=b.dataset.ej;setTab("ej");const d=$("#ejDetail");if(d)d.scrollIntoView({behavior:"smooth",block:"start"});}catch(err){}return;}
   if(b.dataset.ev){L.ev.push({k:b.dataset.ev,h:L.half,m:rvMinNow()});saveRival();renderRival();return;}

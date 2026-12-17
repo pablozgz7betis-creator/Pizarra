@@ -1,7 +1,7 @@
 // ================================================================ PREPARADOR FÍSICO: tests en tres tomas y carga real (RPE de sesión) frente a la planificada
 // Datos en «pizarraFis.v1» (se sincroniza con el equipo). Solo motes, como el resto de la app.
 const LSF="pizarraFis.v1";
-let FIS=null,fisSub="tests",fisToma="",fisSel="",fisWk=null,fisMsg="",fisProto=false,fisSeeded=false;
+let FIS=null,fisColT="t10",fisColD="",fisSub="tests",fisToma="",fisSel="",fisWk=null,fisMsg="",fisProto=false,fisSeeded=false;
 const fisEmpty=()=>({v:1,tomas:{ini:{fecha:""},nav:{fecha:""},abr:{fecha:""}},tests:{},rpe:{}});
 function loadFis(){FIS=fisEmpty();fisSeeded=false;
   try{const s=JSON.parse(localStorage.getItem(LSF)||"null");if(s&&typeof s==="object"){FIS.tomas={...FIS.tomas,...(s.tomas||{})};FIS.tests=s.tests||{};FIS.rpe=s.rpe||{};}}catch(e){}
@@ -125,7 +125,11 @@ function fisBars(G,opt){const n=G.length;if(!n)return "";const gw=opt.gw||72,H=o
 const fisLegend=band=>`<div class="fsleg" aria-hidden="true"><span class="plan">Planificada</span><span class="real">Real (RPE × minutos)</span>${band===false?"":`<span class="band">Objetivo orientativo del día</span>`}</div>`;
 
 // ---------------------------------------------------------------- pintar
-function renderFisico(){const box=$("#viewFisico");if(!box)return;if(!FIS)loadFis();
+// enseña en el móvil solo la columna elegida (data-show) — regla por cada clave presente
+function fisColCss(){let st=document.getElementById("fisColCss");if(!st){st=document.createElement("style");st.id="fisColCss";document.head.appendChild(st);}
+  const ks=new Set();document.querySelectorAll("#viewFisico [data-fk]").forEach(e=>ks.add(e.dataset.fk));
+  st.textContent="@media(max-width:640px){"+[...ks].filter(k=>/^[\w-]+$/.test(k)).map(k=>`.fstbl[data-show="${k}"] [data-fk="${k}"]`).join(",")+(ks.size?"{display:grid!important}":"")+"}";}
+function renderFisico(){const box=$("#viewFisico");if(!box)return;if(!FIS)loadFis();setTimeout(fisColCss,0);
   const head=fisMsg?`<div class="banner"><b>Aviso.</b><span>${esc(fisMsg)}</span></div>`:"";fisMsg="";
   if(!fisPlayers().length){box.innerHTML=head+`<div class="banner"><b>Falta la plantilla.</b><span>Carga el Excel de plantilla para traer los tests y pasar la RPE.</span></div>`;return;}
   box.innerHTML=head+(fisSub==="carga"?fisCargaHtml():fisTestsHtml());}
@@ -133,7 +137,7 @@ function renderFisico(){const box=$("#viewFisico");if(!box)return;if(!FIS)loadFi
 function fisTestsHtml(){const ms=fisPlayers();if(fisSel&&!ms.includes(fisSel))fisSel="";const t=fisToma||fisDefToma();const tn=FIS_TOMAS.find(x=>x[0]===t);
   const lines=[["POR","Porteros"],["DEF","Defensas"],["MED","Centrocampistas"],["DEL","Delanteros"]];const cols=`minmax(var(--fsnw),1.1fr) repeat(${FIS_T.length},minmax(var(--fscw),1fr))`;
   const field=ms.filter(m=>!fisGK(m));
-  const foot=(lab,fn)=>`<div class="fsr ft" role="row" style="grid-template-columns:${cols}"><span role="cell" class="fsn">${lab}</span>${FIS_T.map(T=>`<span role="cell">${fn(T)}</span>`).join("")}</div>`;
+  const foot=(lab,fn)=>`<div class="fsr ft" role="row" style="grid-template-columns:${cols}"><span role="cell" class="fsn">${lab}</span>${FIS_T.map(T=>`<span role="cell" data-fk="${T.k}">${fn(T)}</span>`).join("")}</div>`;
   const mean=(T,tt)=>{const v=field.map(m=>fisV(m,T.k,tt)).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;};
   const best=T=>{const v=field.map(m=>[m,fisV(m,T.k,t)]).filter(([,x])=>x!=null).sort((a,b)=>(a[1]-b[1])*T.dir*-1);return v.length?`${esc(shortName(v[0][0]))} <small class="muted">${fisF(v[0][1],T.dec)}</small>`:"–";};
   const prevT=t==="nav"?"ini":t==="abr"?(fisTomaHas("nav")?"nav":"ini"):"";
@@ -144,15 +148,16 @@ function fisTestsHtml(){const ms=fisPlayers();if(fisSel&&!ms.includes(fisSel))fi
       <p class="muted">${esc(tn[2])}.${fisTomaHas(t)?"":" Apunta los resultados directamente en la tabla: se guardan al salir de cada casilla."}</p>
       <button type="button" class="btn" data-fa="proto" aria-expanded="${fisProto}">${fisProto?"Ocultar el protocolo":"Ver el protocolo"}</button></div>
     ${fisProto?`<div class="fsproto"><p><b>Para que las tres tomas se puedan comparar.</b> ${esc(FIS_PROTO_GEN)}</p><dl>${FIS_T.map(T=>`<dt>${esc(T.n)}</dt><dd>${esc(FIS_PROTO[T.k])}</dd>`).join("")}</dl></div>`:""}
-    <div class="fstw"><div class="fstbl" role="table" aria-label="Tests físicos, toma ${esc(tn[3])}">
-      <div class="fsr hdr" role="row" style="grid-template-columns:${cols}"><span role="columnheader" class="fsn">Jugador</span>${FIS_T.map(T=>`<span role="columnheader" title="${esc(T.q)}: ${T.dir<0?"menos es mejor":"más es mejor"}">${esc(T.n)}<small>${esc(T.u)} ${T.dir<0?"↓":"↑"}</small></span>`).join("")}</div>
+    <label class="fscolsel">Prueba <select data-fcol="t">${FIS_T.map(T=>`<option value="${T.k}"${fisColT===T.k?" selected":""}>${esc(T.n)} (${esc(T.u)} ${T.dir<0?"↓":"↑"})</option>`).join("")}</select></label>
+    <div class="fstw"><div class="fstbl" data-show="${fisColT}" role="table" aria-label="Tests físicos, toma ${esc(tn[3])}">
+      <div class="fsr hdr" role="row" style="grid-template-columns:${cols}"><span role="columnheader" class="fsn">Jugador</span>${FIS_T.map(T=>`<span role="columnheader" data-fk="${T.k}" title="${esc(T.q)}: ${T.dir<0?"menos es mejor":"más es mejor"}">${esc(T.n)}<small>${esc(T.u)} ${T.dir<0?"↓":"↑"}</small></span>`).join("")}</div>
       ${lines.map(([L,ln])=>{const g=ms.filter(m=>(fisGK(m)?"POR":PL_LINE(fisDem(m)))===L);if(!g.length)return "";
         return `<div class="fsg" role="row"><span role="cell">${ln}</span></div>`+g.map(m=>`<div class="fsr${fisSel===m?" sel":""}" role="row" style="grid-template-columns:${cols}"><span role="cell" class="fsn"><button type="button" class="pname" data-fsel="${esc(m)}">${esc(shortName(m))}</button></span>${FIS_T.map(T=>{const v=fisV(m,T.k,t);
-          return `<span role="cell" class="fsc"><input class="fsin" type="number" step="any" inputmode="decimal" data-tv="${esc(m)}|${T.k}" value="${v??""}" aria-label="${esc(shortName(m))}, ${esc(T.n)} (${T.u}), toma ${esc(tn[3])}">${fisChip(fisDelta(m,T.k,t),T)}</span>`;}).join("")}</div>`).join("");}).join("")}
+          return `<span role="cell" class="fsc" data-fk="${T.k}"><input class="fsin" type="number" step="any" inputmode="decimal" data-tv="${esc(m)}|${T.k}" value="${v??""}" aria-label="${esc(shortName(m))}, ${esc(T.n)} (${T.u}), toma ${esc(tn[3])}">${fisChip(fisDelta(m,T.k,t),T)}</span>`;}).join("")}</div>`).join("");}).join("")}
       ${foot("Media de campo",T=>{const a=mean(T,t),b=prevT?mean(T,prevT):null;return `${fisF(a,T.dec)}${a!=null&&b!=null?` <small class="muted">(${FIS_TN[prevT]} ${fisF(b,T.dec)})</small>`:""}`;})}
       ${foot("Mejor de campo",best)}
     </div></div>
-    <p class="muted fsnote">✓ mejora real · ≈ igual (dentro del margen de error de la prueba) · ! empeora. Cada casilla se compara con la toma anterior del mismo jugador.</p></section>
+    <p class="muted fsnote">✓ mejora · ≈ igual · ! empeora${hlp("«Igual» es un cambio dentro del margen de error de la prueba. Cada casilla se compara con la toma anterior del mismo jugador.")}</p></section>
   ${fisLecturaHtml(t)}
   ${fisVamHtml()}`;}
 
@@ -224,21 +229,22 @@ function fisCargaHtml(){const C=PLN.cal;if(!C)return `<div class="banner"><b>Fal
     ${days.length?`${fisLegend()}<div class="fschart">${fisBars(G,{label:`Carga planificada y real de la semana ${n}`,gw:92})}</div>
     <div class="fssum"><span><small>Entrenos planificados</small><b>${sp?`${sp} UA`:"–"}</b></span><span><small>Entrenos reales</small><b>${sr?`${sr} UA`:"–"}</b>${bp?`<small class="${br>bp*1.1?"hi":br<bp*0.9?"lo":""}">${br>=bp?"+":"−"}${Math.abs(Math.round((br-bp)/bp*100))} % en los días con las dos</small>`:""}</span>${par?`<span><small>Partido</small><b>${par.T.ua!=null?`${par.T.ua} UA`:"–"}</b><small>${par.T.ua!=null?"media de los que jugaron":"sin RPE"}</small></span>`:""}</div>
     ${lec.length?`<ul class="fslec">${lec.join("")}</ul>`:""}`:`<p class="muted">Semana sin entrenamientos en el calendario. Si entrenáis, añade la sesión abajo.</p>`}</section>
-  <section class="card fsrpe"><div class="adh"><div><div class="kicker">RPE de sesión · 0-10</div><h2>Lo que dicen los jugadores</h2></div></div>
-    <p class="muted fsnote">Pregúntalo a cada uno a solas, 20-30′ después de acabar: «¿Cómo de dura ha sido la sesión?». Si lo dicen en voz alta delante del grupo, copian al primero. 1 muy fácil · 3 moderada · 5 dura · 7 muy dura · 10 máxima.</p>
+  <section class="card fsrpe"><div class="adh"><div><div class="kicker">RPE de sesión · 0-10</div><h2>Lo que dicen los jugadores${hlp("Pregúntalo a cada uno a solas, 20-30′ después de acabar: «¿Cómo de dura ha sido la sesión?». Si lo dicen en voz alta delante del grupo, copian al primero. 1 muy fácil · 3 moderada · 5 dura · 7 muy dura · 10 máxima.","Cómo preguntar la RPE")}</h2></div></div>
     ${days.length?`<div class="arow fsfill"><label>Rellenar los vacíos del <select id="fsFillD">${days.map(x=>`<option value="${x.d}"${x.d===hoy?" selected":""}>${esc(entFmt(x.d))}</option>`).join("")}</select></label>
       <label>con <input id="fsFillV" class="txtin" type="number" min="0" max="10" step="1" value="5" style="width:64px"></label><button type="button" class="btn" data-fa="fill">Rellenar</button>
       <span class="muted">(se saltan los que tienen ausencia)</span></div>
-    <div class="fstw"><div class="fstbl fsrt" role="table" aria-label="RPE de la semana ${n}">
+    ${(()=>{const hoyD=entIso(new Date());if(!days.some(x=>x.d===fisColD)){const p=days.filter(x=>x.d<=hoyD);fisColD=(p.length?p[p.length-1]:days[0]).d;}
+      return `<label class="fscolsel">Día <select data-fcol="d">${days.map(x=>`<option value="${x.d}"${fisColD===x.d?" selected":""}>${esc(entFmt(x.d))} · ${x.t==="par"?"partido":esc(x.md||"sesión")}</option>`).join("")}</select></label>`;})()}
+    <div class="fstw"><div class="fstbl fsrt" data-show="${fisColD}" role="table" aria-label="RPE de la semana ${n}">
       <div class="fsr hdr" role="row" style="grid-template-columns:${cols}"><span role="columnheader" class="fsn">Jugador</span>${T.map(({x,T:t})=>{const M=t.M;
-        return `<span role="columnheader"><span>${esc(entFmt(x.d))}</span><small>${x.t==="par"?"Partido":esc(x.md||"Sesión")}</small>
+        return `<span role="columnheader" data-fk="${x.d}"><span>${esc(entFmt(x.d))}</span><small>${x.t==="par"?"Partido":esc(x.md||"Sesión")}</small>
           ${x.t==="par"&&M.src==="ana"?`<small class="muted">min del Analista</small>`:`<label class="fsmin"><input type="number" class="fsin" min="0" step="5" data-dmin="${x.d}" value="${M.def}" aria-label="Duración real del ${esc(entFmt(x.d))} en minutos">′</label>`}
           ${t.n?`<small>RPE ${fisF(t.rpe,1)}${t.plan?` · prev. ${fisF(t.plan.ua/t.plan.min,1)}`:""}</small>`:""}${x.t==="extra"?`<button type="button" class="btn sm" data-fa="delday:${x.d}">Quitar</button>`:""}</span>`;}).join("")}
-        <span role="columnheader">Semana<small>UA</small></span><span role="columnheader" title="Carga de esta semana frente a la media de sus 4 semanas anteriores con datos">vs 4 sem.</span><span role="columnheader">Aviso</span></div>
+        <span role="columnheader" data-fk="sem">Semana<small>UA</small></span><span role="columnheader" data-fk="r4" title="Carga de esta semana frente a la media de sus 4 semanas anteriores con datos">vs 4 sem.</span><span role="columnheader">Aviso</span></div>
       ${rows.map(o=>`<div class="fsr" role="row" style="grid-template-columns:${cols}"><span role="cell" class="fsn"><button type="button" class="pname" data-fsel="${esc(o.m)}" data-fsgo="1">${esc(shortName(o.m))}</button></span>
         ${days.map((x,i)=>{const R=FIS.rpe[x.d];const v=R&&R.r?R.r[o.m]:null;const u=fisUA(x.d,x.t,o.m);const a=o.au[i];
-          return `<span role="cell" class="fsc${a?" aus":""}"><input class="fsin" type="number" min="0" max="10" step="0.5" inputmode="decimal" data-rp="${x.d}|${esc(o.m)}" value="${v??""}" placeholder="${a||""}" aria-label="${esc(shortName(o.m))}, RPE del ${esc(entFmt(x.d))}${a?` (ausencia ${a})`:""}">${u!=null?`<small class="muted">${u}</small>`:""}</span>`;}).join("")}
-        <span role="cell" class="fstot">${o.L!=null?o.L:""}</span><span role="cell" class="fsratio${o.r!=null&&o.r>=1.3?" hi":o.r!=null&&o.r<=0.7?" lo":""}">${o.r!=null?`${Math.round(o.r*100)} %`:""}</span>
+          return `<span role="cell" class="fsc${a?" aus":""}" data-fk="${x.d}"><input class="fsin" type="number" min="0" max="10" step="0.5" inputmode="decimal" data-rp="${x.d}|${esc(o.m)}" value="${v??""}" placeholder="${a||""}" aria-label="${esc(shortName(o.m))}, RPE del ${esc(entFmt(x.d))}${a?` (ausencia ${a})`:""}">${u!=null?`<small class="muted">${u}</small>`:""}</span>`;}).join("")}
+        <span role="cell" class="fstot" data-fk="sem">${o.L!=null?o.L:""}</span><span role="cell" data-fk="r4" class="fsratio${o.r!=null&&o.r>=1.3?" hi":o.r!=null&&o.r<=0.7?" lo":""}">${o.r!=null?`${Math.round(o.r*100)} %`:""}</span>
         <span role="cell" class="fsflags">${o.f.map(([c,t])=>`<i class="fsfl ${c}">${esc(t)}</i>`).join("")}</span></div>`).join("")}
     </div></div>`:""}
     <div class="arow fsadd"><label>Otra sesión esta semana <input id="fsAddD" class="txtin" type="date" min="${W.lunes}" max="${entDay(W.lunes,6)}"></label><button type="button" class="btn" data-fa="addday">Añadir</button></div>
@@ -285,6 +291,7 @@ function fisExportSheets(){const ms=fisPlayers();const out=[];
     if(a==="addday"){const i=$("#fsAddD");const d=i&&i.value;if(!d)return;FIS.rpe[d]=FIS.rpe[d]||{r:{},tipo:"extra"};saveFis();renderFisico();return;}
     if(a.startsWith("delday:")){const d=a.slice(7);const R=FIS.rpe[d];if(R&&R.r&&Object.keys(R.r).length){fisMsg="Ese día tiene RPE apuntadas: bórralas primero.";renderFisico();return;}delete FIS.rpe[d];saveFis();renderFisico();return;}});
   box.addEventListener("change",e=>{const t=e.target;
+    if(t.dataset&&t.dataset.fcol){if(t.dataset.fcol==="t")fisColT=t.value;else fisColD=t.value;const tb=t.closest("section").querySelector(".fstbl");if(tb)tb.dataset.show=t.value;return;}
     if(t.dataset.tf){(FIS.tomas[t.dataset.tf]=FIS.tomas[t.dataset.tf]||{}).fecha=t.value||"";saveFis();return;}
     if(t.dataset.tv){const [m,k]=t.dataset.tv.split("|");const v=val(t);if(v===undefined){t.value="";return;}const tt=fisToma||fisDefToma();if(!fisToma)fisToma=tt;
       fisSet(m,k,tt,v);rer();return;}

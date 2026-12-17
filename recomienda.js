@@ -104,10 +104,10 @@ function renderRec(){const box=$("#recBox");if(!box)return;box.hidden=!recOpen;i
   const R=recCompute();const C=R.C;const nx=C.next;
   const sinNota=!C.conNota.length||(C.prev&&C.conNota[0].id!==C.prev.id);
   const avAll=R.rows.filter(r=>r.av.length);
-  box.innerHTML=`<div class="adh"><div><div class="kicker">${nx?`${esc(nx.j)} · ${esc(nx.rival)} · ${esc(entFmt(nx.fecha))}`:"Sin próximo partido"} · ${esc(sys)}</div><h2>Once recomendado</h2></div>
+  box.innerHTML=`<div class="adh"><div><div class="kicker">${nx?`${esc(nx.j)} · ${esc(nx.rival)} · ${esc(entFmt(nx.fecha))}`:"Sin próximo partido"} · ${esc(sys)}</div><h2>Once recomendado${hlp("Pesan el rol, la semana, la nota del último partido, la temporada, el rival y la continuidad. La conducta y el físico solo avisan. Los roles son los que tienes elegidos en el campo.","Cómo se recomienda")}</h2></div>
       <div class="arow"><button type="button" class="btn primary" data-rec="apply">Ponerlo en el campo</button><button type="button" class="btn" data-rec="close">Cerrar</button></div></div>
     ${recMsg?`<p class="rcmsg">${esc(recMsg)}</p>`:""}
-    <p class="muted rcnote">Pesan el rol, la semana${C.prev?` desde el partido con ${esc(C.prev.rival.split(/[-·]/)[0].trim())}`:""} (${C.days.length} entreno${C.days.length===1?"":"s"} hasta hoy), la nota del último partido, la temporada, el rival${C.riv.length?"":" (sin rasgos en su scouting)"} y la continuidad. La conducta y el físico solo avisan. Los roles son los que tienes elegidos en el campo.</p>
+    <p class="muted rcnote">${C.days.length} entreno${C.days.length===1?"":"s"} desde ${C.prev?`el partido con ${esc(C.prev.rival.split(/[-·]/)[0].trim())}`:"el último partido"}${C.riv.length?"":" · el rival no tiene rasgos en su scouting"}.</p>
     ${sinNota?`<p class="rcwarn">El último partido no tiene notas: ponlas en Analista para que cuente la forma.</p>`:""}
     ${C.riv.length?`<p class="rcriv"><b>Del rival:</b> ${recRivTxt(C.riv)}.</p>`:""}
     <div class="rctbl" role="table" aria-label="Once recomendado por puesto">
