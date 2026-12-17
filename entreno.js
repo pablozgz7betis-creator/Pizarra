@@ -101,6 +101,41 @@ const dibZgap=d=>Math.max(2,Math.round(Math.max(d.w||40,d.h||30)*.08));
 function dibDims(d){if(d.bg==="medio")return [52.5,68];if(d.bg==="zona"){const w=Math.max(8,d.w||40),h=Math.max(8,d.h||30),g=dibZgap(d);return d.split==="x"?[2*w+g,h]:d.split==="y"?[w,2*h+g]:[w,h];}return [105,68];}
 // zona de espera (Pablo, 16-dic): franja debajo del campo para los que esperan turno; se enciende con su casilla
 function dibEsp(d){if(!d||!d.esp)return null;const [Wd,Hd]=dibDims(d);const Mx=Math.max(Wd,Hd);const m=Math.max(1,Mx*.045);const r=Mx*(Mx<40?.026:.019);return {y:Hd+m*1.3,h:Math.max(r*5,Hd*.16)};}
+// medidas automáticas (Pablo, 17-dic): con los jugadores ya metidos en una zona, la app calcula su tamaño según el día (MD) y el tipo de tarea,
+// la redimensiona (el dibujo va a escala) y le pone la medida como texto. m² por jugador de campo (sin porteros), según la referencia del morfociclo
+// (MD-5/MD-3 duración, espacio grande; MD-4 tensión, espacio reducido; MD-2 velocidad; MD-1 activación) y las referencias habituales de juegos reducidos.
+const MED_MD=[["MD-5","duración","dur"],["MD-4","tensión","ten"],["MD-3","duración","dur"],["MD-2","velocidad","vel"],["MD-1","activación","act"]];
+const MED_RAP={dur:{rondo:28,pos:120,par:200},ten:{rondo:18,pos:60,par:80},vel:{rondo:24,pos:90,par:160},act:{rondo:18,pos:60,par:90}};
+const MED_FAM={rondo:"rondo",pos:"posesión",par:"partido"};
+function medMdDef(x){const m=x&&String(x.md||"").match(/MD-[1-5]/);return m?m[0]:"MD-4";}
+const medIn=(a,r,tol)=>a.x>=r.x-tol&&a.x<=r.x+r.w+tol&&a.y>=r.y-tol&&a.y<=r.y+r.h+tol;
+const medRect=o=>({x:Math.min(o.x,o.x+o.w),y:Math.min(o.y,o.y+o.h),w:Math.abs(o.w),h:Math.abs(o.h)});
+// cuenta lo que hay dentro de un rectángulo y propone su tamaño
+function medCalc(d,R,skip,x){const st=(MED_MD.find(m=>m[0]===d.md)||MED_MD[1])[2];const tm={a:0,b:0,d:0,e:0};let com=0,gk=0,gol=false;
+  d.it.forEach((o,i)=>{if(i===skip)return;const a=dibAnchor(o);if((o.t==="port"||o.t==="mini")&&medIn(a,R,2.5))gol=true;if(!medIn(a,R,.3))return;
+    if(o.t==="c")com++;else if(o.t==="g")gk++;else if(tm[o.t]!=null)tm[o.t]++;});
+  const cs=Object.values(tm).filter(Boolean).sort((p,q)=>q-p);const n=cs.reduce((p,q)=>p+q,0)+com;if(n<2)return null;
+  const c1=cs[0]||0,c2=cs[1]||0;const fam=gol||gk?"par":(/rondo/i.test(x&&x.tipo||"")||(c2>0&&c1>=2*c2&&n<=12))?"rondo":"pos";
+  const rap=MED_RAP[st][fam];const A=rap*n;const r=Math.min(2.5,Math.max(1,Math.max(R.w,R.h)/Math.max(.1,Math.min(R.w,R.h))));
+  let L=Math.max(5,Math.round(Math.sqrt(A*r))),S=Math.max(5,Math.round(A/Math.sqrt(A*r)));
+  const horiz=R.w>=R.h;const W=horiz?L:S,H=horiz?S:L;
+  const lab=`${W}×${H} m · ${MED_FAM[fam]} ${cs.length>1?cs.join("v"):c1}${com?"+"+com:""} · ${d.md} (${rap} m²/jug.)`;return {W,H,lab,fam,rap,n};}
+// escala lo que hay dentro de R para que quepa en el rectángulo nuevo N
+function medScale(d,R,N,skip){const kx=N.w/R.w,ky=N.h/R.h;const mv=(px,py)=>[N.x+(px-R.x)*kx,N.y+(py-R.y)*ky];
+  d.it.forEach((o,i)=>{if(i===skip)return;const a=dibAnchor(o);if(!medIn(a,R,.3)&&!((o.t==="port"||o.t==="mini")&&medIn(a,R,2.5)))return;
+    if(o.x1!=null){[o.x1,o.y1]=mv(o.x1,o.y1);[o.x2,o.y2]=mv(o.x2,o.y2);}else if(o.t==="zona"){const q=medRect(o);const [nx,ny]=mv(q.x,q.y);o.x=nx;o.y=ny;o.w=q.w*kx;o.h=q.h*ky;}else{[o.x,o.y]=mv(o.x,o.y);}});}
+function medApply(){const d=DE.d;const [Wd,Hd]=dibDims(d);const msg=[];let hecho=0;
+  d.it.forEach((o,i)=>{if(o.t!=="zona")return;const R=medRect(o);if(R.w<1||R.h<1)return;const c=medCalc(d,R,i,DE.x);if(!c)return;
+    let nw=c.W,nh=c.H,no="";if(nw>Wd||nh>Hd){no=` No cabe en el fondo elegido: queda en ${Math.round(Math.min(nw,Wd))}×${Math.round(Math.min(nh,Hd))} m.`;nw=Math.min(nw,Wd);nh=Math.min(nh,Hd);}
+    const cx=R.x+R.w/2,cy=R.y+R.h/2;const N={x:Math.min(Math.max(0,cx-nw/2),Wd-nw),y:Math.min(Math.max(0,cy-nh/2),Hd-nh),w:nw,h:nh};
+    medScale(d,R,N,i);o.x=N.x;o.y=N.y;o.w=N.w;o.h=N.h;o.lab=c.lab;hecho++;msg.push(c.lab+"."+no);});
+  // sin zonas con jugadores: en «Espacio del ejercicio» se mide el espacio entero
+  if(!hecho&&d.bg==="zona"&&!d.split){const R={x:0,y:0,w:Wd,h:Hd};const c=medCalc(d,R,-1,DE.x);
+    if(c){const inS=d.it.map(o=>{const a=dibAnchor(o);return medIn(a,R,.3);});const kx=c.W/Wd,ky=c.H/Hd;
+      dibKeepEsp(d,()=>{d.w=c.W;d.h=c.H;});d.it.forEach((o,i)=>{if(!inS[i])return;if(o.x1!=null){o.x1*=kx;o.x2*=kx;o.y1*=ky;o.y2*=ky;}else if(o.t==="zona"){o.x*=kx;o.y*=ky;o.w*=kx;o.h*=ky;}else{o.x*=kx;o.y*=ky;}});
+      d.medLab=c.lab.replace(/^\S+ m · /,"");hecho++;msg.push(c.lab+".");
+      const m=$("#dibModal");if(m){const iw=m.querySelector('[data-de="w"]'),ih=m.querySelector('[data-de="h"]');if(iw)iw.value=c.W;if(ih)ih.value=c.H;}}}
+  DE.note=hecho?msg.join(" "):"Dibuja una zona y mete dentro a todos los jugadores (o usa «Espacio del ejercicio»), y vuelve a pulsar.";return hecho;}
 // ticket (Pablo, 17-dic): franja con el texto corto del ejercicio (principio, explicación, objetivo), debajo del campo y de la espera; sale también en la imagen
 function dibTk(d){if(!d||!d.tk||!String(d.tk).trim())return null;const [Wd,Hd]=dibDims(d);const Mx=Math.max(Wd,Hd);const m=Math.max(1,Mx*.045);const fs=Mx*.03;const e=dibEsp(d);
   const max=Math.max(12,Math.floor(Wd/(fs*.52)));const lines=[];String(d.tk).split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(l=>{let r=l;while(r.length>max){let i=r.lastIndexOf(" ",max);if(i<max*.5)i=max;lines.push(r.slice(0,i));r=r.slice(i).trim();}lines.push(r);});
@@ -121,7 +156,7 @@ function dibSvg(d,opt){opt=opt||{};const [Wd,Hd]=dibDims(d);const TH=dibTotH(d);
   for(let i=0;i<Wd;i+=Wd/10)s+=`<rect x="${i}" y="0" width="${Wd/20}" height="${Hd}" fill="#fff" fill-opacity=".045"/>`;
   const L=`fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${sw}"`;
   if(d.bg==="zona"){const w=Math.max(8,d.w||40),h=Math.max(8,d.h||30),g=dibZgap(d);
-    (d.split==="x"?[[0,0],[w+g,0]]:d.split==="y"?[[0,0],[0,h+g]]:[[0,0]]).forEach(([zx,zy])=>{s+=`<rect x="${zx}" y="${zy}" width="${w}" height="${h}" ${L} stroke-dasharray="${sw*5} ${sw*3.5}"/><text x="${zx+w/2}" y="${zy-m*.3}" text-anchor="middle" font-size="${fs*.75}" fill="#fff" fill-opacity=".8">${Math.round(w)} × ${Math.round(h)} m</text>`;});}
+    (d.split==="x"?[[0,0],[w+g,0]]:d.split==="y"?[[0,0],[0,h+g]]:[[0,0]]).forEach(([zx,zy])=>{s+=`<rect x="${zx}" y="${zy}" width="${w}" height="${h}" ${L} stroke-dasharray="${sw*5} ${sw*3.5}"/><text x="${zx+w/2}" y="${zy-m*.3}" text-anchor="middle" font-size="${fs*.75}" fill="#fff" fill-opacity=".8">${Math.round(w)} × ${Math.round(h)} m${d.medLab&&!d.split?` · ${esc(d.medLab)}`:""}</text>`;});}
   else{s+=`<rect x="0" y="0" width="${Wd}" height="${Hd}" ${L}/>`;const half=d.bg==="medio";
     const area=(x0,dir)=>`<rect x="${dir>0?x0:x0-16.5}" y="${(Hd-40.3)/2}" width="16.5" height="40.3" ${L}/><rect x="${dir>0?x0:x0-5.5}" y="${(Hd-18.3)/2}" width="5.5" height="18.3" ${L}/><circle cx="${x0+dir*11}" cy="${Hd/2}" r=".3" fill="#fff"/>`;
     if(!half){s+=`<line x1="${Wd/2}" y1="0" x2="${Wd/2}" y2="${Hd}" ${L}/><circle cx="${Wd/2}" cy="${Hd/2}" r="9.15" ${L}/>`+area(0,1)+area(Wd,-1);}
@@ -134,7 +169,10 @@ function dibSvg(d,opt){opt=opt||{};const [Wd,Hd]=dibDims(d);const TH=dibTotH(d);
     else if(o.t==="bal")s+=`<circle${di}${sel} cx="${o.x}" cy="${o.y}" r="${r*.55}" fill="#fff" stroke="#111" stroke-width="${sw*.6}"/>`;
     else if(o.t==="port"||o.t==="mini"){const h=o.t==="port"?7.32:3;const vert=o.v!==false;s+=`<rect${di}${sel} x="${vert?o.x-.6:o.x-h/2}" y="${vert?o.y-h/2:o.y-.6}" width="${vert?1.2:h}" height="${vert?h:1.2}" fill="#fff" stroke="#111" stroke-width="${sw*.4}"/>`;}
     else if(o.t==="txt")s+=`<text${di}${sel} x="${o.x}" y="${o.y}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#fff" stroke="#16231B" stroke-width="${sw*.9}" paint-order="stroke">${esc(o.s||"")}</text>`;
-    else if(o.t==="zona")s+=`<rect${di}${sel} x="${Math.min(o.x,o.x+o.w)}" y="${Math.min(o.y,o.y+o.h)}" width="${Math.abs(o.w)}" height="${Math.abs(o.h)}" fill="${o.c||"#F2C230"}" fill-opacity=".22" stroke="${o.c||"#F2C230"}" stroke-width="${sw}" stroke-dasharray="${sw*4} ${sw*2.5}"/>`;
+    else if(o.t==="zona"){s+=`<rect${di}${sel} x="${Math.min(o.x,o.x+o.w)}" y="${Math.min(o.y,o.y+o.h)}" width="${Math.abs(o.w)}" height="${Math.abs(o.h)}" fill="${o.c||"#F2C230"}" fill-opacity=".22" stroke="${o.c||"#F2C230"}" stroke-width="${sw}" stroke-dasharray="${sw*4} ${sw*2.5}"/>`;
+      // medida en grande y, debajo, tarea y día (se lee también en zonas pequeñas sobre el campo entero)
+      if(o.lab){const q=medRect(o);const [l1,...rest]=o.lab.split(" · ");const l2=rest.join(" · ");const f1=fs*.8,f2=fs*.55;const T=(y,f,t,w)=>`<text x="${q.x+q.w/2}" y="${y}" text-anchor="middle" font-size="${f}" font-weight="${w}" fill="#fff" stroke="#16231B" stroke-width="${sw*1.1}" paint-order="stroke">${esc(t)}</text>`;
+        s+=T(q.y-f2*.5-f2*1.15,f1,l1,800)+T(q.y-f2*.5,f2,l2,600);}}
     else if(o.t==="lin"){s+=`<path${di}${sel} d="M${o.x1} ${o.y1}L${o.x2} ${o.y2}" fill="none" stroke="#F2C230" stroke-width="${sw*1.2}" stroke-dasharray="${sw*4} ${sw*2.5}" stroke-linecap="round"/>`;
       if(opt.edit)s+=`<path data-i="${i}" d="M${o.x1} ${o.y1}L${o.x2} ${o.y2}" stroke="transparent" stroke-width="${r*1.6}"/>`;}
     else if(o.t==="pase"||o.t==="mov"||o.t==="cond"){let dpath;
@@ -175,6 +213,7 @@ function dibPaint(full){const m=$("#dibModal");if(!m||!DE)return;const d=DE.d;
       <span class="dibzona"${d.bg==="zona"?"":" hidden"}><label>Largo <input type="number" min="8" max="105" data-de="w" value="${d.w||40}"> m</label> <label>Ancho <input type="number" min="8" max="68" data-de="h" value="${d.h||30}"> m</label></span>
       <label class="dibchk"><input type="checkbox" data-de="esp"${d.esp?" checked":""}> Zona de espera</label>
       <label class="dibchk"><input type="checkbox" data-de="tk"${d.tk?" checked":""}> Ticket</label>
+      <span class="dibmed"><label>Día <select data-de="md">${MED_MD.map(([k,t])=>`<option value="${k}"${(d.md||medMdDef(DE.x))===k?" selected":""}>${k} · ${t}</option>`).join("")}</select></label><button type="button" class="btn" data-de="medir">Medidas automáticas</button>${typeof hlp==="function"?hlp("Mete a todos los jugadores en la zona y pulsa. La app cuenta los jugadores de campo (sin porteros), mira si es rondo, posesión o partido (con porterías) y el día, y le da a la zona su tamaño con la medida escrita encima. m² por jugador: duración (MD-5, MD-3) rondo 28 · posesión 120 · partido 200; tensión (MD-4) 18 · 60 · 80; velocidad (MD-2) 24 · 90 · 160; activación (MD-1) 18 · 60 · 90. Si cambias el día, se recalcula. «Deshacer» lo devuelve como estaba.","Cómo se calculan las medidas"):""}</span>
       <label class="dibtkw"${d.tk?"":" hidden"}>Texto del ticket <textarea class="txtin" data-de="tkt" rows="3" placeholder="Una línea por dato: principio, explicación para los jugadores, objetivo">${esc(d.tk||"")}</textarea></label>
       <label class="dibtxt">Texto <input type="text" maxlength="30" data-de="txt" value="${esc(DE.txt)}" placeholder="Escribe y pulsa en el campo"></label>
       <button type="button" class="btn" data-de="undo">Deshacer</button><button type="button" class="btn" data-de="rot">Girar portería</button><button type="button" class="btn" data-de="del">Borrar lo seleccionado</button><button type="button" class="btn" data-de="clear">Vaciar</button></div>
@@ -244,6 +283,7 @@ document.addEventListener("click",async e=>{
   const a=e.target.closest("button[data-de]");if(!a)return;const k=a.dataset.de;
   if(k==="cancel"){dibClose();return;}
   if(k==="save"){const id=DE.id;if(DE.d.it.some(o=>!o.auto))DIB[id]=DE.d;else delete DIB[id];saveDib();dibClose();if(typeof renderEj==="function")renderEj();return;}
+  if(k==="medir"){const d=DE.d;if(!d.md)d.md=medMdDef(DE.x);dibPush();if(!medApply())DE.hist.pop();DE.ms=null;dibPaint();return;}
   if(k==="undo"){const h=DE.hist.pop();if(h){DE.d=JSON.parse(h);DE.sel=-1;DE.ms=null;dibPaint();}return;}
   if(k==="all"){DE.ms=DE.d.it.length?new Set(DE.d.it.map((_,i)=>i)):null;dibPaint();return;}
   if(k==="mir"){dibMirror();dibPaint();return;}
@@ -254,6 +294,7 @@ document.addEventListener("click",async e=>{
   if(k==="clear"){if(DE.d.it.some(o=>!o.auto)){dibPush();DE.d.it=DE.d.it.filter(o=>o.auto);DE.sel=-1;DE.ms=null;dibPaint();}return;}});
 document.addEventListener("change",e=>{if(!DE)return;const k=e.target.dataset&&e.target.dataset.de;if(!k)return;
   if(k==="pl"){const it=DE.d.it[DE.sel];if(it){dibPush();if(e.target.value)it.p=e.target.value;else delete it.p;dibPaint();}return;}
+  if(k==="md"){const d=DE.d;d.md=e.target.value;if(d.it.some(o=>o.t==="zona"&&o.lab)||d.medLab){dibPush();medApply();}dibPaint();return;}
   if(k==="tk"){dibPush();const d=DE.d;if(e.target.checked)d.tk=dibTkDef(DE.x)||"Principio: \nObjetivo: ";else delete d.tk;const w=$("#dibModal .dibtkw");if(w){w.hidden=!d.tk;const ta=w.querySelector("textarea");if(ta)ta.value=d.tk||"";}dibPaint();return;}
   if(k==="esp"){dibPush();const d=DE.d;if(e.target.checked)d.esp=true;else{const E=dibEsp(d);const n0=d.it.length;if(E)d.it=d.it.filter(o=>dibAnchor(o).y<E.y-.01);d.esp=false;const q=n0-d.it.length;if(q)DE.note=`Quitado${q===1?"":"s"} ${q} de la zona de espera. «Deshacer» los recupera.`;}DE.ms=null;dibPaint();return;}
   if(k==="bg"){dibPush();const d=DE.d;dibKeepEsp(d,()=>{d.bg=e.target.value;if(d.bg!=="zona")delete d.split;dibAutoGoals(d);});DE.ms=null;DE.ax=null;dibPaint();}
@@ -261,7 +302,7 @@ document.addEventListener("change",e=>{if(!DE)return;const k=e.target.dataset&&e
     // con el espacio desdoblado, lo del segundo espacio se mueve con él
     const ax=d.split==="x"&&k==="w"?"x":d.split==="y"&&k==="h"?"y":null;const o0=ax?(ax==="x"?Math.max(8,d.w||40):Math.max(8,d.h||30))+dibZgap(d):0;const E0=dibEsp(d);
     const in2=ax?d.it.map(o=>{const a=dibAnchor(o);return !(E0&&a.y>=E0.y-.01)&&(ax==="x"?a.x:a.y)>o0-dibZgap(d)/2;}):[];
-    dibKeepEsp(d,()=>{d[k]=v;});
+    dibKeepEsp(d,()=>{d[k]=v;});delete d.medLab;
     if(ax){const o1=(ax==="x"?Math.max(8,d.w||40):Math.max(8,d.h||30))+dibZgap(d);const dv=o1-o0;if(dv)d.it.forEach((o,i)=>{if(!in2[i])return;if(ax==="x"){if(o.x1!=null){o.x1+=dv;o.x2+=dv;}else o.x+=dv;}else{if(o.y1!=null){o.y1+=dv;o.y2+=dv;}else o.y+=dv;}});}
     dibPaint();}});
 document.addEventListener("input",e=>{if(DE&&e.target.dataset&&e.target.dataset.de==="tkt"){DE.d.tk=e.target.value;dibPaint();return;}
