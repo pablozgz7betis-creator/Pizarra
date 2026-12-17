@@ -49,7 +49,8 @@ function saveSesTo(d,md){const old=SEM.ses[d];if(!sess.items.length){delete SEM.
 
 // ---------------------------------------------------------------- ausencias
 // el plantón va al final del ciclo para no añadir un toque a lo de siempre
-const AU_COD=[["","Presente"],["F","Falta sin avisar"],["J","Justificada (avisó)"],["L","Lesión o enfermedad"],["A","Sin clasificar"],["P","Plantón"],["R","Retraso"]];
+// orden del ciclo de toques por uso (Pablo, 17-dic): retraso, lesión, justificada, sin avisar; luego plantón y sin clasificar
+const AU_COD=[["","Presente"],["R","Retraso"],["L","Lesión o enfermedad"],["J","Justificada (avisó)"],["F","Falta sin avisar"],["P","Plantón"],["A","Sin clasificar"]];
 // el retraso se apunta aquí y cuenta solo en la conducta (Pablo, 17-dic); el jugador sí entrenó: no es ausencia
 const auAus=c=>!!c&&c!=="R";
 const auNext=c=>{const i=AU_COD.findIndex(x=>x[0]===(c||""));return AU_COD[(i+1)%AU_COD.length][0];};
