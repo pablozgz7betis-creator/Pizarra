@@ -10,10 +10,18 @@ const saveIa=()=>{try{localStorage.setItem(LSIA,JSON.stringify(IAS));}catch(e){}
 function loadEjx(){try{const s=JSON.parse(localStorage.getItem(LSEX)||"null");EJX=s&&Array.isArray(s.items)?s:{items:[]};}catch(e){EJX={items:[]};}}
 const saveEjx=()=>{try{localStorage.setItem(LSEX,JSON.stringify(EJX));}catch(e){}};
 // los de la app se suman a la BBDD; si el Excel ya trae uno con el mismo nombre (ya lo pegaste), manda el del Excel y el de la app se retira
-function ejxMerge(){if(!EJ||!EJ.items)return;EJ.items=EJ.items.filter(x=>!x.app);const names=new Set(EJ.items.map(x=>norm(x.nombre)));
-  if(EJ.source==="excel"){const keep=EJX.items.filter(x=>!names.has(norm(x.nombre)));if(keep.length!==EJX.items.length){EJX.items=keep;saveEjx();}}
+function ejxMerge(){if(!EJ||!EJ.items)return;EJ.items=EJ.items.filter(x=>!x.app);const byName=new Map(EJ.items.map(x=>[norm(x.nombre),x.id]));
+  if(EJ.source==="excel"){const gone=EJX.items.filter(x=>byName.has(norm(x.nombre)));
+    if(gone.length){ejxRemap(new Map(gone.map(x=>[x.id,byName.get(norm(x.nombre))])));EJX.items=EJX.items.filter(x=>!byName.has(norm(x.nombre)));saveEjx();}}
   EJX.items.forEach(x=>{if(!EJ.items.some(y=>y.id===x.id))EJ.items.push({...x,app:true,usos:x.usos||[]});});}
 function ejxReload(){loadEjx();ejxMerge();}
+// el ejercicio de la app que el Excel ya trae (mismo nombre) se retira: sus sesiones, borradores y dibujo pasan al ID del Excel (17-dic)
+function ejxRemap(M){if(!M||!M.size)return;const sw=a=>Array.isArray(a)?a.map(i=>M.get(i)||i):a;let cs=false,cd=false;
+  if(typeof SEM!=="undefined"&&SEM&&SEM.ses)Object.values(SEM.ses).forEach(x=>{if(x&&Array.isArray(x.items)&&x.items.some(i=>M.has(i))){x.items=sw(x.items);cs=true;}});
+  if(typeof sess!=="undefined"&&sess){if(Array.isArray(sess.items))sess.items=sw(sess.items);Object.values(sess.drafts||{}).forEach(d=>{if(d&&Array.isArray(d.items))d.items=sw(d.items);});}
+  if(typeof DIB!=="undefined"&&DIB)M.forEach((to,from)=>{if(DIB[from]){if(!DIB[to])DIB[to]=DIB[from];delete DIB[from];cd=true;}});
+  if(typeof ejSel!=="undefined"&&M.has(ejSel))ejSel=M.get(ejSel);
+  if(cs&&typeof saveSem==="function")saveSem();if(cd&&typeof saveDib==="function")saveDib();}
 function ejxNextId(){const ids=new Set((EJ&&EJ.items||[]).map(x=>x.id).concat(EJX.items.map(x=>x.id)));let i=1;while(ids.has("IA"+String(i).padStart(3,"0")))i++;return "IA"+String(i).padStart(3,"0");}
 function ejxAdd(x){const it={...x,id:ejxNextId(),estado:"Revisar",fuente:"IA · Claude",fecha:entIso(new Date()),tags:["ia",x.tags].filter(Boolean).join("; "),usos:[]};delete it.app;
   EJX.items.push(it);saveEjx();ejxMerge();saveEj();return it.id;}
@@ -167,7 +175,8 @@ const EJX_COLS=["ID","Nombre del ejercicio","Fecha creación","Fuente / Autor","
 function ejxNextEj(){let mx=0;(EJ&&EJ.items||[]).forEach(x=>{const m=/^EJ(\d+)$/.exec(x.id||"");if(m)mx=Math.max(mx,+m[1]);});return "EJ"+String(mx+1).padStart(3,"0");}
 function ejxRow(x){const id=ejxNextEj();return {id,row:EJX_COLS.map(h=>{const k=EJ_HEAD[h];let v=k==="id"?id:["fechas","ultima","veces","eficacia","notas"].includes(k)?"":x[k];v=v==null?"":String(v);
   return /[\t\n"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join("\t")};}
-function ejxDetailHtml(x){if(!x||!x.app)return "";return `<div class="banner ok iadet"><b>Creado en la app${x.fuente?` · ${esc(x.fuente)}`:""}.</b><span>No está en el Excel de la BBDD. Cópialo como fila y pégalo al final de la hoja «Base de Datos»: cuando vuelvas a cargar el Excel, este se retira solo.</span>
+function ejxDetailHtml(x){if(!x||!x.app)return "";const vb=(String(x.nombre||"").match(/\(variante de ([A-Z]{2}\d{3})\)/)||[])[1];
+  return `<div class="banner ok iadet"><b>Creado en la app${x.fuente?` · ${esc(x.fuente)}`:""}.</b><span>${vb?`Es una variante de ${esc(vb)}: en el Excel va en la columna «Variantes» de ese ejercicio. Aquí se queda como ejercicio propio para poder ponerlo en las sesiones.`:`No está en el Excel de la BBDD. Cópialo como fila y pégalo al final de la hoja «Base de Datos»: cuando vuelvas a cargar el Excel, este se retira solo y sus sesiones y su dibujo pasan al del Excel.`}</span>
   <span class="dibacts">${x.estado==="Revisar"?`<button type="button" class="btn" data-ejx-ok="${esc(x.id)}">Dar por revisado</button>`:""}<button type="button" class="btn" data-ejx-row="${esc(x.id)}">Copiar fila para el Excel</button><button type="button" class="btn" data-ejx-del="${esc(x.id)}">Borrar de la app</button></span><span class="toast" id="ejxToast"></span></div>`;}
 (()=>{const dt=$("#ejDetail");if(!dt)return;dt.addEventListener("click",e=>{
   const ok=e.target.closest("[data-ejx-ok]");if(ok){const it=EJX.items.find(x=>x.id===ok.dataset.ejxOk);if(it){it.estado="Completa";saveEjx();ejxMerge();saveEj();renderEj();}return;}
