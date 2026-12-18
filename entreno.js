@@ -164,7 +164,7 @@ function dibSvg(d,opt){opt=opt||{};const [Wd,Hd]=dibDims(d);const TH=dibTotH(d);
   const E=dibEsp(d);if(E)s+=`<rect x="0" y="${E.y}" width="${Wd}" height="${E.h}" fill="#000" fill-opacity=".16" stroke="#fff" stroke-opacity=".55" stroke-width="${sw}" stroke-dasharray="${sw*2} ${sw*2}"/><text x="${sw*6}" y="${E.y+fs*.95}" font-size="${fs*.8}" font-weight="700" fill="#fff" fill-opacity=".75">Espera</text>`;
   const TK=dibTk(d);if(TK)s+=`<g class="dibtk"><rect x="0" y="${TK.y}" width="${Wd}" height="${TK.h}" rx="${TK.fs*.4}" fill="#0c1a12" fill-opacity=".88"/>${TK.lines.map((l,i)=>{const c=l.indexOf(":");const lab=c>0&&c<22?l.slice(0,c+1):"";return `<text x="${TK.fs*.7}" y="${TK.y+TK.fs*.55+TK.lh*(i+.78)}" font-size="${TK.fs}" fill="#fff">${lab?`<tspan font-weight="700" fill="#cfe8a9">${esc(lab)}</tspan>${esc(l.slice(c+1))}`:esc(l)}</text>`;}).join("")}</g>`;
   (d.it||[]).forEach((o,i)=>{const sel=(opt.sel===i||(opt.msel&&opt.msel.has(i)))?` class="dsel"`:"";const di=opt.edit?` data-i="${i}"`:"";
-    if(DB_TEAM.includes(o.t)){const col=dbCol(d,o.t),lt=dbLight(col);s+=`<g${di}${sel} transform="translate(${o.x} ${o.y})"><circle r="${r}" fill="${col}" stroke="${lt?"#16231B":"#fff"}" stroke-width="${sw*.8}"/>${o.n?`<text y="${r*.38}" text-anchor="middle" font-size="${r*1.05}" font-weight="700" fill="${lt?"#16231B":"#fff"}">${esc(o.n)}</text>`:""}${o.p?`<text y="${r*2.25}" text-anchor="middle" font-size="${r*1.15}" font-weight="700" fill="#fff" stroke="#16231B" stroke-width="${sw*.8}" paint-order="stroke">${esc(typeof shortName==="function"?shortName(o.p):o.p)}</text>`:""}</g>`;}
+    if(DB_TEAM.includes(o.t)){const col=dbCol(d,o.t),lt=dbLight(col);s+=`<g${di}${sel} transform="translate(${o.x} ${o.y})"><circle r="${r}" fill="${col}" stroke="${lt?"#16231B":"#fff"}" stroke-width="${sw*.8}"/>${o.n?`<text y="${r*.38}" text-anchor="middle" font-size="${r*1.05}" font-weight="700" fill="${lt?"#16231B":"#fff"}">${esc(o.n)}</text>`:""}${o.p&&!d.nonm?`<text y="${r*2.25}" text-anchor="middle" font-size="${r*1.15}" font-weight="700" fill="#fff" stroke="#16231B" stroke-width="${sw*.8}" paint-order="stroke">${esc(typeof shortName==="function"?shortName(o.p):o.p)}</text>`:""}</g>`;}
     else if(o.t==="cono")s+=`<path${di}${sel} d="M${o.x} ${o.y-r*.8}L${o.x+r*.7} ${o.y+r*.55}H${o.x-r*.7}Z" fill="#FF8C1A" stroke="#fff" stroke-width="${sw*.5}"/>`;
     else if(o.t==="bal")s+=`<circle${di}${sel} cx="${o.x}" cy="${o.y}" r="${r*.55}" fill="#fff" stroke="#111" stroke-width="${sw*.6}"/>`;
     else if(o.t==="port"||o.t==="mini"){const h=o.t==="port"?7.32:3;const vert=o.v!==false;s+=`<rect${di}${sel} x="${vert?o.x-.6:o.x-h/2}" y="${vert?o.y-h/2:o.y-.6}" width="${vert?1.2:h}" height="${vert?h:1.2}" fill="#fff" stroke="#111" stroke-width="${sw*.4}"/>`;}
@@ -196,15 +196,16 @@ async function dibPng(d,name){const svg=dibSvg(d,{id:"x"});const vb=svg.match(/v
 let DE=null; // {id,d,tool,sel,hist,drag,txt}
 function dibPlayers(){if(typeof DATA==="undefined"||!DATA||DATA.source!=="excel")return [];const P=DATA.players.map(p=>p.name);const ord=(typeof JUG!=="undefined"&&JUG&&JUG.order)||[];
   return [...ord.filter(m=>P.includes(m)),...P.filter(m=>!ord.includes(m))];}
-function dibOpen(id){const x=EJ.items.find(e=>e.id===id);const base=DIB[id]?JSON.parse(JSON.stringify(DIB[id])):{bg:x&&x.largo&&x.ancho?"zona":"campo",w:x&&x.largo||40,h:x&&x.ancho||30,it:[]};
-  if(!DIB[id])dibAutoGoals(base);
-  DE={id,x,d:base,tool:"a",sel:-1,ms:null,ax:null,note:"",hist:[],drag:null,txt:""};
+// opt (Pizarra de Jornada, 18-dic): {board, kicker, title, base()} para dibujos que no son de un ejercicio
+function dibOpen(id,opt){opt=opt||{};const x=EJ.items.find(e=>e.id===id);const base=DIB[id]?JSON.parse(JSON.stringify(DIB[id])):opt.base?opt.base():{bg:x&&x.largo&&x.ancho?"zona":"campo",w:x&&x.largo||40,h:x&&x.ancho||30,it:[]};
+  if(!DIB[id]&&!opt.base)dibAutoGoals(base);
+  DE={id,x,opt,d:base,tool:opt.board?"sel":"a",sel:-1,ms:null,ax:null,note:"",hist:[],drag:null,txt:""};
   let m=$("#dibModal");if(!m){m=document.createElement("div");m.id="dibModal";m.className="dibm";m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");document.body.appendChild(m);}
   m.hidden=false;document.body.classList.add("noscroll");dibPaint(true);}
 function dibClose(){const m=$("#dibModal");if(m)m.hidden=true;document.body.classList.remove("noscroll");DE=null;}
 function dibPush(){DE.hist.push(JSON.stringify(DE.d));if(DE.hist.length>60)DE.hist.shift();}
 function dibPaint(full){const m=$("#dibModal");if(!m||!DE)return;const d=DE.d;
-  if(full){m.innerHTML=`<div class="dibbox"><div class="dibhead"><div><div class="kicker">${esc(DE.id)}</div><h2>${esc(DE.x?DE.x.nombre:"Ejercicio")}</h2></div>
+  if(full){m.innerHTML=`<div class="dibbox"><div class="dibhead"><div><div class="kicker">${esc(DE.opt&&DE.opt.kicker||DE.id)}</div><h2>${esc(DE.opt&&DE.opt.title||(DE.x?DE.x.nombre:"Ejercicio"))}</h2></div>
       <div class="dibacts"><button type="button" class="btn" data-de="cancel">Cancelar</button><button type="button" class="btn primary" data-de="save">Guardar</button></div></div>
     <div class="dibtools" role="toolbar" aria-label="Herramientas de dibujo">${DB_TOOLS.map(([k,t])=>`<button type="button" class="dt dt-${k}" data-tool="${k}" aria-pressed="${DE.tool===k}" title="${t}"><span class="ic"></span>${t}</button>`).join("")}</div>
     <div class="dibpal" hidden></div>
@@ -212,8 +213,8 @@ function dibPaint(full){const m=$("#dibModal");if(!m||!DE)return;const d=DE.d;
     <div class="dibopts"><label>Fondo <select data-de="bg"><option value="campo"${d.bg==="campo"?" selected":""}>Campo entero</option><option value="medio"${d.bg==="medio"?" selected":""}>Medio campo</option><option value="zona"${d.bg==="zona"?" selected":""}>Espacio del ejercicio</option></select></label>
       <span class="dibzona"${d.bg==="zona"?"":" hidden"}><label>Largo <input type="number" min="8" max="105" data-de="w" value="${d.w||40}"> m</label> <label>Ancho <input type="number" min="8" max="68" data-de="h" value="${d.h||30}"> m</label></span>
       <label class="dibchk"><input type="checkbox" data-de="esp"${d.esp?" checked":""}> Zona de espera</label>
-      <label class="dibchk"><input type="checkbox" data-de="tk"${d.tk?" checked":""}> Ticket</label>
-      <span class="dibmed"><label>Día <select data-de="md">${MED_MD.map(([k,t])=>`<option value="${k}"${(d.md||medMdDef(DE.x))===k?" selected":""}>${k} · ${t}</option>`).join("")}</select></label><button type="button" class="btn" data-de="medir">Medidas automáticas</button>${typeof hlp==="function"?hlp("Mete a todos los jugadores en la zona y pulsa. La app cuenta los jugadores de campo (sin porteros), mira si es rondo, posesión o partido (con porterías) y el día, y le da a la zona su tamaño con la medida escrita encima. m² por jugador: duración (MD-5, MD-3) rondo 28 · posesión 120 · partido 200; tensión (MD-4) 18 · 60 · 80; velocidad (MD-2) 24 · 90 · 160; activación (MD-1) 18 · 60 · 90. Si cambias el día, se recalcula. «Deshacer» lo devuelve como estaba.","Cómo se calculan las medidas"):""}</span>
+      ${DE.opt&&DE.opt.board?"":`<label class="dibchk"><input type="checkbox" data-de="tk"${d.tk?" checked":""}> Ticket</label>`}
+      ${DE.opt&&DE.opt.board?"":`<span class="dibmed"><label>Día <select data-de="md">${MED_MD.map(([k,t])=>`<option value="${k}"${(d.md||medMdDef(DE.x))===k?" selected":""}>${k} · ${t}</option>`).join("")}</select></label><button type="button" class="btn" data-de="medir">Medidas automáticas</button>${typeof hlp==="function"?hlp("Mete a todos los jugadores en la zona y pulsa. La app cuenta los jugadores de campo (sin porteros), mira si es rondo, posesión o partido (con porterías) y el día, y le da a la zona su tamaño con la medida escrita encima. m² por jugador: duración (MD-5, MD-3) rondo 28 · posesión 120 · partido 200; tensión (MD-4) 18 · 60 · 80; velocidad (MD-2) 24 · 90 · 160; activación (MD-1) 18 · 60 · 90. Si cambias el día, se recalcula. «Deshacer» lo devuelve como estaba.","Cómo se calculan las medidas"):""}</span>`}
       <label class="dibtkw"${d.tk?"":" hidden"}>Texto del ticket <textarea class="txtin" data-de="tkt" rows="3" placeholder="Una línea por dato: principio, explicación para los jugadores, objetivo">${esc(d.tk||"")}</textarea></label>
       <label class="dibtxt">Texto <input type="text" maxlength="30" data-de="txt" value="${esc(DE.txt)}" placeholder="Escribe y pulsa en el campo"></label>
       <button type="button" class="btn" data-de="undo">Deshacer</button><button type="button" class="btn" data-de="rot">Girar portería</button><button type="button" class="btn" data-de="del">Borrar lo seleccionado</button><button type="button" class="btn" data-de="clear">Vaciar</button></div>
@@ -282,7 +283,7 @@ document.addEventListener("click",async e=>{
   const tb=e.target.closest("[data-tool]");if(tb){DE.tool=tb.dataset.tool;DE.sel=-1;if(DE.tool!=="msel")DE.ms=null;dibPaint();return;}
   const a=e.target.closest("button[data-de]");if(!a)return;const k=a.dataset.de;
   if(k==="cancel"){dibClose();return;}
-  if(k==="save"){const id=DE.id;if(DE.d.it.some(o=>!o.auto))DIB[id]=DE.d;else delete DIB[id];saveDib();dibClose();if(typeof renderEj==="function")renderEj();return;}
+  if(k==="save"){const id=DE.id;if(DE.d.it.some(o=>!o.auto))DIB[id]=DE.d;else delete DIB[id];saveDib();dibClose();if(String(id).startsWith("PZ:")){if(typeof renderPiz==="function")renderPiz();}else if(typeof renderEj==="function")renderEj();return;}
   if(k==="medir"){const d=DE.d;if(!d.md)d.md=medMdDef(DE.x);dibPush();if(!medApply())DE.hist.pop();DE.ms=null;dibPaint();return;}
   if(k==="undo"){const h=DE.hist.pop();if(h){DE.d=JSON.parse(h);DE.sel=-1;DE.ms=null;dibPaint();}return;}
   if(k==="all"){DE.ms=DE.d.it.length?new Set(DE.d.it.map((_,i)=>i)):null;dibPaint();return;}

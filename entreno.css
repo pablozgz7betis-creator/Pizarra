@@ -171,3 +171,9 @@ body.noscroll{overflow:hidden}
 .aub.R,.auc.R{background:#0E7C72;color:#fff;border-color:#0E7C72}
 .dibtkw{display:grid;gap:4px;flex-basis:100%;font-size:13px}.dibtkw[hidden]{display:none}.dibtkw textarea{width:100%;font:15px/1.4 var(--f-body,system-ui)}
 .dibmed{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+/* Jornada › Pizarra (18-dic) */
+.pzh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;justify-content:space-between}
+.pzh h2{margin:2px 0 0}.pzctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px}
+.pzboard{display:block;width:100%;max-width:960px;margin-inline:auto!important;padding:0;border:0;background:none;cursor:pointer;border-radius:14px;overflow:hidden;margin:12px 0 10px}
+.pzboard svg{display:block;width:100%;height:auto}
+.pzacts{gap:8px;flex-wrap:wrap;margin-bottom:6px}
