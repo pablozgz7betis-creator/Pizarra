@@ -31,8 +31,21 @@ const RV_EX=[
  ["campo","Su campo","",["Grande","Pequeño"]]
 ];
 const RV_EXK=RV_EX.map(x=>x[0]);
+// con balón y sin balón (Pablo, 18-dic): cada fase con su estructura, quién salta y su gatillo
+const RV_PH=[
+ ["sisBalon","Sistema con balón","Cómo se colocan al atacar",["Igual que el base","2-3-5","3-2-5","3-1-6","2-4-4","4-2-4"]],
+ ["salida","Cómo sacan el balón","",["Salida de 2 + pivote","Pivote entre centrales","Salida de 3 con un lateral","Portero en línea","En largo"]],
+ ["sisPres","Sistema al presionar","",["Igual que el base","1-4-4-2","1-4-2-3-1","1-4-3-3","1-4-1-4-1","1-3-4-3","1-5-3-2"]],
+ ["saltan","Quién salta a presionar","",["2 puntas","Punta y mediapunta","Punta y extremo del lado","El interior al pivote","Presionan con 3"]],
+ ["gatillo","Su gatillo de presión","El pase que no hay que dar",["Pase atrás","Pase al lateral","Control de espaldas","Balón al portero","Sin gatillo claro"]],
+ ["perdiendo","Cuando van perdiendo","",["Pasan a 2 puntas","Meten un 9 alto","Juegan directo","Suben la presión","No cambian"]]];
+// jugadores clave (máx. 3) y débiles (máx. 2)
+const RV_POS=["POR","LD","DFC","LI","MCD","MC","MCO","ED","EI","DC"];
+const RV_ROLK=["Pivote que cae entre centrales","9 de referencia aérea","9 que baja a recibir","Extremo a pierna cambiada","Lateral que llega","Mediapunta entre líneas","Central que conduce y rompe líneas","Lanzador de ABP","Rematador de ABP","Portero que juega con el pie"];
+const RV_DEB=["Lento al espacio","No defiende el 1 contra 1","Pierde la marca en los centros","Recibe de espaldas y no gira","Flojo con la pierna mala","Sube y deja la espalda","Sale mal por alto"];
+const RV_KP={claves:{max:3,lab:"Jugadores clave",ph:"Lo que defender"},debiles:{max:2,lab:"Jugadores débiles",ph:"Por dónde atacar"}};
 const RV_SIS=["1-4-3-3","1-4-2-3-1","1-4-4-2","1-4-1-4-1","1-4-4-1-1","1-3-5-2","1-5-3-2","1-3-4-3","1-5-4-1"];
-const RV_LAB={sistema:"Sistema",...Object.fromEntries(RV_XL.map(x=>[x[1],x[2]])),...Object.fromEntries(RV_EX.map(x=>[x[0],x[1]]))};
+const RV_LAB={sistema:"Sistema",...Object.fromEntries(RV_XL.map(x=>[x[1],x[2]])),...Object.fromEntries(RV_EX.map(x=>[x[0],x[1]])),...Object.fromEntries(RV_PH.map(x=>[x[0],x[1]]))};
 // ejercicios de la BBDD que salen en el plan (nombre corto y día, por si la BBDD no está cargada)
 const RV_EJ={
  EJ002:["Posesión 8v8 en 4 zonas (cambio de orientación)","MD-4"],EJ003:["Posesión 4v4 + 3 comodines (amplitud)","MD-4"],EJ004:["Posesión con porterías distribuidas (ataque a la espalda)","MD-5"],
@@ -259,6 +272,7 @@ function rvPlan(f){
   if(f.linea==="Alta y deja espalda"&&f.presion==="Esperan replegados")AL.push({l:"warn",t:"<b>Línea alta con equipo replegado es raro.</b> Revisa el ojeo: quizá era un bloque medio-alto."});
   if(f.linea==="Baja y compacta"&&f.presion==="Alta y agresiva")add(A,"Presionan arriba con la línea baja: entre su presión y su defensa queda un hueco enorme. Superada la primera línea, el pivote recibe libre.","Su presión + su última línea",["EJ029"]);
   if(f.construyen==="Corto desde portero"&&f.pivote==="Recibe de cara")AL.push({l:"warn",t:"<b>Salen en corto y su pivote recibe de cara.</b> «¡ARRIBA!» sí, pero con su pivote en la sombra y presionando al lateral; saltar al pivote nos rompe."});
+  rvPlanFases(f,A,C,M,add,mod,S);
   if(f.puntas&&f.sistema&&rvPuntas({sistema:f.sistema})!==rvPuntas({puntas:f.puntas}))AL.push({l:"warn",t:`<b>${esc(f.sistema)} con ${esc(f.puntas)}.</b> Cuenta con lo que viste en el campo (Puntas), no con el dibujo.`});
   const core=["sistema","linea","presion","construyen","pivote","atacan"].filter(k=>!f[k]);
   if(core.length)AL.push({l:core.length>=4?"err":"warn",t:`<b>Faltan ${core.length} dato${core.length>1?"s":""} del ojeo:</b> ${core.map(k=>RV_LAB[k]).join(", ")}. El plan sale genérico.`});
@@ -272,6 +286,55 @@ function rvPlan(f){
   const pr=(M.presion||[])[0];ch.push(pr?`Sin balón: ${pr.t}`:(M.abp||[])[0]?`Balón parado: ${M.abp[0].t}`:"");
   return {A,C,M,W:WK,AL,ch:ch.filter(Boolean)};
 }
+// con balón, sin balón y jugadores (Pablo, 18-dic)
+function rvKpTxt(p){return `${p.d?"su "+p.d:"su jugador"}${p.pos?` (${p.pos})`:""}`;}
+function rvPlanFases(f,A,C,M,add,mod,S){
+  const SAL={"Salida de 2 + pivote":[A,"Sacan con 2 centrales y el pivote: punta y mediapunta a los centrales y el interior tapa al pivote. Si saltamos juntos, robamos cerca de su área."],
+    "Pivote entre centrales":[A,"Su pivote cae entre centrales y salen de 3: el 9 y los extremos cierran por dentro; el que queda libre es su lateral, y ese pase es nuestro gatillo para saltar."],
+    "Salida de 3 con un lateral":[A,"Salen de 3 con un lateral que se queda: nuestro extremo de ese lado presiona al lateral-central y nuestro lateral salta a su extremo."],
+    "Portero en línea":[A,"Su portero se mete en línea con los centrales: el punta le presiona curvando para tapar un lado y les obliga a jugar largo."],
+    "En largo":[C,"Salen en largo: no presionamos alto en balde. Bloque medio, el central más fuerte al duelo y el pivote a la segunda jugada."]};
+  if(SAL[f.salida])add(SAL[f.salida][0],SAL[f.salida][1],S("salida"));
+  if(f.sisBalon&&f.sisBalon!=="Igual que el base")mod("bloque",`Con balón se ponen en ${f.sisBalon}${f.sistema?` (su base es ${f.sistema})`:""}: prepara el bloque contra ese dibujo, no contra el base.`,S("sisBalon"));
+  if(f.sisPres&&f.sisPres!=="Igual que el base"){mod("salida",`Presionan en ${f.sisPres}${f.sistema?` (su base es ${f.sistema})`:""}: la salida se prepara contra ese dibujo.`,S("sisPres"));
+    if(/4-4-2$|3-5-2$|5-3-2$/.test(f.sisPres))mod("salida","Al presionar ponen 2 puntas: salida de 3 (el lateral cierra) para tener 3 contra 2.",S("sisPres"));}
+  const SAT={"2 puntas":[A,"Saltan sus 2 puntas: salida de 3 para tener superioridad, y el pivote recibe de cara detrás de ellos."],
+    "Punta y mediapunta":[A,"Salta su mediapunta: nuestro pivote queda libre detrás; dárselo de cara y girar."],
+    "Punta y extremo del lado":[A,"Salta su extremo: nuestro lateral de ese lado queda libre; cambio de orientación hacia él."],
+    "El interior al pivote":[A,"Cuando su interior salta a nuestro pivote, deja libre el pasillo interior: pase al mediapunta o al extremo por dentro."],
+    "Presionan con 3":[A,"Presionan con 3: atraer y soltar al lateral, que queda libre, o largo a la espalda de su línea."]};
+  if(SAT[f.saltan])add(SAT[f.saltan][0],SAT[f.saltan][1],S("saltan"));
+  if(f.gatillo&&f.gatillo!=="Sin gatillo claro")add(C,`Su gatillo es «${f.gatillo.toLowerCase()}»: ese pase solo con un apoyo de cara cerca, o úsalo de cebo para atraerles y jugar a su espalda.`,S("gatillo"));
+  const PER={"Pasan a 2 puntas":"Si van perdiendo pasan a 2 puntas: ten preparada la salida de 3 (el lateral cierra) para la segunda parte.",
+    "Meten un 9 alto":"Si van perdiendo meten un 9 alto: el central más fuerte con él y el pivote a la segunda jugada; valora meter un central más.",
+    "Juegan directo":"Si van perdiendo juegan directo: baja la línea unos metros y que el pivote no se separe de los centrales.",
+    "Suben la presión":"Si van perdiendo suben la presión: con ventaja, balón largo al espacio que dejan a la espalda."};
+  if(PER[f.perdiendo])mod("cambios",PER[f.perdiendo],S("perdiendo"));
+  const KC={"Pivote que cae entre centrales":p=>`${rvKpTxt(p)} cae entre centrales para salir de 3: nuestro 9 le tapa la línea de pase y el mediapunta salta al central que recibe.`,
+    "9 de referencia aérea":p=>`${rvKpTxt(p)} es referencia aérea: el central más fuerte al duelo, el otro cubre la caída y el pivote gana la segunda jugada.`,
+    "9 que baja a recibir":p=>`${rvKpTxt(p)} baja a recibir: el central le sigue hasta medio campo, el otro cierra y el pivote cubre la espalda del que salta.`,
+    "Extremo a pierna cambiada":p=>`${rvKpTxt(p)} juega a pierna cambiada: el lateral le orienta hacia fuera, a su pierna mala, y el interior cierra el pasillo de dentro.`,
+    "Lateral que llega":p=>`${rvKpTxt(p)} llega mucho: nuestro extremo le sigue en el repliegue y, al robar, atacamos la espalda que deja.`,
+    "Mediapunta entre líneas":p=>`${rvKpTxt(p)} vive entre líneas: poca distancia entre defensa y medios; el pivote le vigila y el central salta si recibe de espaldas.`,
+    "Central que conduce y rompe líneas":p=>`${rvKpTxt(p)} conduce y rompe líneas: sin espacio para conducir; el punta le orienta hacia su pierna mala o hacia el otro central.`,
+    "Lanzador de ABP":p=>`${rvKpTxt(p)} lanza el balón parado: nada de faltas innecesarias cerca del área ni en los costados del último tercio.`,
+    "Rematador de ABP":p=>`${rvKpTxt(p)} remata el balón parado: en los córners en contra, al hombre con nuestro mejor cabeceador.`,
+    "Portero que juega con el pie":p=>`Su portero juega con el pie: solo saltamos a su pase con el gatillo; si no, bloque medio y pasillos interiores cerrados.`};
+  const KD={"Lento al espacio":p=>`${rvKpTxt(p)} es lento al espacio: desmarques a su espalda y balones al espacio por su zona.`,
+    "No defiende el 1 contra 1":p=>`${rvKpTxt(p)} sufre en el 1 contra 1: aislar a nuestro extremo con él y atacarle en conducción.`,
+    "Pierde la marca en los centros":p=>`${rvKpTxt(p)} pierde la marca en los centros: llegada de segunda línea al área por su zona.`,
+    "Recibe de espaldas y no gira":p=>`${rvKpTxt(p)} recibe de espaldas y no gira: que le llegue el balón es gatillo para saltar.`,
+    "Flojo con la pierna mala":p=>`${rvKpTxt(p)} es flojo con la pierna mala: orientar la presión hacia ella.`,
+    "Sube y deja la espalda":p=>`${rvKpTxt(p)} sube y deja la espalda: al robar, salir rápido por su lado.`,
+    "Sale mal por alto":p=>`Su portero sale mal por alto: centros tensos al área pequeña y córners cerrados al primer palo.`};
+  const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+  (f.claves||[]).forEach(p=>{if(p&&KC[p.rol])add(C,cap(KC[p.rol](p)),`Jugador clave: ${[p.d,p.pos,p.pie].filter(Boolean).join(" · ")}`);});
+  (f.debiles||[]).forEach(p=>{if(p&&KD[p.deb])add(A,cap(KD[p.deb](p)),`Jugador débil: ${[p.d,p.pos].filter(Boolean).join(" · ")}`);});}
+// filas de jugadores clave y débiles en la ficha
+function rvKpHtml(f,k){const C=RV_KP[k];const L=(f[k]||[]).slice(0,C.max);const sel=(i,fk,vals,cur,lab)=>`<select data-kp="${k}|${i}|${fk}" aria-label="${lab}"><option value="">${lab}</option>${vals.map(v=>`<option${v===cur?" selected":""}>${esc(v)}</option>`).join("")}</select>`;
+  return `<div class="wkbox rvkp"><h3>${C.lab} <small class="muted">máx. ${C.max} · ${C.ph.toLowerCase()}</small></h3>
+    ${L.map((p,i)=>`<div class="rvkpr"><input class="txtin rvkpd" type="text" inputmode="numeric" maxlength="3" placeholder="Nº" aria-label="Dorsal" data-kp="${k}|${i}|d" value="${esc(p.d||"")}">${sel(i,"pos",RV_POS,p.pos,"Puesto")}${k==="claves"?sel(i,"rol",RV_ROLK,p.rol,"Rol en su esquema")+sel(i,"pie",["Diestro","Zurdo"],p.pie,"Pie"):sel(i,"deb",RV_DEB,p.deb,"Debilidad")}<button type="button" class="btn rvkpx" data-kpdel="${k}|${i}" aria-label="Quitar">×</button></div>`).join("")}
+    ${L.length<C.max?`<button type="button" class="btn" data-kpadd="${k}">+ Añadir</button>`:""}</div>`;}
 function rvEjMd(id){try{if(EJ&&EJ.source==="excel"){const x=EJ.items.find(o=>o.id===id);if(x&&x.md)return x.md;}}catch(e){}return (RV_EJ[id]||[])[1]||"Libre";}
 function rvEjName(id){try{if(EJ&&EJ.source==="excel"){const x=EJ.items.find(o=>o.id===id);if(x)return x.nombre;}}catch(e){}return (RV_EJ[id]||[])[0]||id;}
 function rvEjHave(id){try{return !!(EJ&&EJ.items&&EJ.items.some(o=>o.id===id));}catch(e){return false;}}
@@ -394,7 +457,12 @@ function rvFichaHtml(f,fromXl){const local=!!RVS.fichas[f.rival];const inXl=from
     <div class="wkbox"><h3>Para afinar el plan</h3>
      ${RV_EX.map(([k,lab,hint,vals])=>fld(k,lab,vals,k==="puntas"&&!f.puntas&&pun?`Por el sistema: ${pun} punta${pun>1?"s":""}`:hint)).join("")}</div>
    </div>
-   <div class="rvgrid">${ta("clave","Jugadores clave (dorsal, puesto, qué hace)","10 MP rápido y habilidoso · 47 DC alto, descarga bien")}${ta("dano","Dónde les hacemos daño","Saltando su línea de 4 con un pase vertical…")}${ta("duele","Qué nos puede doler","Descargas del 9 y llegada de segunda línea…")}${ta("notas","Notas (ABP, campo, entrenador, para la vuelta)","Falta en la frontal en contra: no saltar…")}</div>
+   <div class="rvgrid">
+    <div class="wkbox"><h3>Con balón</h3>${RV_PH.slice(0,2).map(([k,lab,hint,vals])=>fld(k,lab,vals,hint)).join("")}</div>
+    <div class="wkbox"><h3>Sin balón</h3>${RV_PH.slice(2,5).map(([k,lab,hint,vals])=>fld(k,lab,vals,hint)).join("")}${fld("perdiendo",RV_PH[5][1],RV_PH[5][3],"")}</div>
+   </div>
+   <div class="rvgrid">${rvKpHtml(f,"claves")}${rvKpHtml(f,"debiles")}</div>
+   <div class="rvgrid">${String(f.clave||"").trim()?ta("clave","Jugadores (texto de antes)","10 MP rápido y habilidoso · 47 DC alto, descarga bien"):""}${ta("dano","Dónde les hacemos daño","Saltando su línea de 4 con un pase vertical…")}${ta("duele","Qué nos puede doler","Descargas del 9 y llegada de segunda línea…")}${ta("notas","Notas (ABP, campo, entrenador, para la vuelta)","Falta en la frontal en contra: no saltar…")}</div>
    <div class="sessfoot"><button type="button" class="btn primary" data-sub="plan">Ver el plan de partido</button>
     <button type="button" class="btn" data-act="copyrow">Copiar fila para el Excel</button>
     ${inXl&&local?`<button type="button" class="btn" data-act="import">Traer lo del Excel</button>`:""}
@@ -465,6 +533,8 @@ $("#viewRival").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b||!$("#viewRival").contains(b))return;const L=RVS.live;
   if(b.dataset.sub){RVS.sub=b.dataset.sub;rvArmSet(0);saveRival();if(typeof hmSecbar==="function")hmSecbar();renderRival();window.scrollTo({top:0,behavior:"smooth"});return;}
   if(b.dataset.opt){const k=b.dataset.opt,v=b.dataset.val;const f=rvFicha(rvCur());rvSet(k,f[k]===v?"":v);renderRival();return;}
+  if(b.dataset.kpadd){const k=b.dataset.kpadd;const f=rvFicha(rvCur());const L=(f[k]||[]).slice();if(L.length<RV_KP[k].max){L.push({});rvSet(k,L);}renderRival();return;}
+  if(b.dataset.kpdel){const [k,i]=b.dataset.kpdel.split("|");const f=rvFicha(rvCur());const L=(f[k]||[]).slice();L.splice(+i,1);rvSet(k,L);renderRival();return;}
   if(b.dataset.ej){try{ejSel=b.dataset.ej;setTab("ej");const d=$("#ejDetail");if(d)d.scrollIntoView({behavior:"smooth",block:"start"});}catch(err){}return;}
   if(b.dataset.ev){L.ev.push({k:b.dataset.ev,h:L.half,m:rvMinNow()});saveRival();renderRival();return;}
   if(b.dataset.conf){L.conf=L.conf||{};const v=+b.dataset.cv;L.conf[b.dataset.conf]=L.conf[b.dataset.conf]===v?undefined:v;saveRival();renderRival();return;}
@@ -494,6 +564,9 @@ $("#viewRival").addEventListener("change",async e=>{const t=e.target;
   if(t.id==="rvSel"){RVS.sel=t.value;RVS.selFor=rvAutoNext();rvArmSet(0);saveRival();renderRival();return;}
   if(t.id==="rvSis"){rvSet("sistema",t.value.trim());renderRival();return;}});
 $("#viewRival").addEventListener("input",e=>{const t=e.target.closest("textarea[data-txt]");if(!t)return;rvSet(t.dataset.txt,t.value);});
+// jugadores clave y débiles: se guardan al cambiar (el dorsal, al salir de la casilla)
+$("#viewRival").addEventListener("change",e=>{const t=e.target.closest("[data-kp]");if(!t)return;const [k,i,fk]=t.dataset.kp.split("|");const f=rvFicha(rvCur());const L=(f[k]||[]).map(o=>({...o}));if(!L[+i])return;
+  const v=fk==="d"?t.value.replace(/\D/g,"").slice(0,3):t.value;if(v)L[+i][fk]=v;else delete L[+i][fk];rvSet(k,L);});
 $("#viewRival").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="rvNote"){e.preventDefault();const b=$("#viewRival").querySelector('[data-act="note"]');if(b)b.click();}});
 let rvLastMin=0;
 setInterval(()=>{if(typeof tab==="undefined"||tab!=="rival"||RVS.sub!=="live"||!RVS.live||!RVS.live.running)return;

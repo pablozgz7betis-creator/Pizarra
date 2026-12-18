@@ -1,5 +1,5 @@
 // ================================================================ OJEADOR: vista de rivales, datos de liga, la ida y el directo al Analista
-const OJ_KEYS=()=>["sistema",...RV_XL.map(x=>x[1]),...RV_EX.map(x=>x[0]),"clave","dano","duele"];
+const OJ_KEYS=()=>["sistema",...RV_XL.map(x=>x[1]),...RV_EX.map(x=>x[0]),...RV_PH.map(x=>x[0]),"dano","duele"];
 function ojComplete(f){const K=OJ_KEYS();const n=K.filter(k=>String(f[k]||"").trim()).length;return Math.round(n/K.length*100);}
 // partido de ida o vuelta contra ese rival, tal como está en Analista
 function ojFix(name,leg){const r=rvRows().find(x=>x.rival===name);if(!r||typeof anaFixtures!=="function")return null;const l=rvLeg(leg==="Ida"?r.ida:r.vuelta);if(!l)return null;

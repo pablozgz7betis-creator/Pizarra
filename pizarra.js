@@ -10,13 +10,25 @@ let pzArm=0;
 function pzFix(){try{const hoy=entIso(new Date());const fx=(typeof anaFixtures==="function"?anaFixtures():[]).filter(f=>!f.amistoso);return fx.find(f=>f.fecha>=hoy)||null;}catch(e){return null;}}
 const pzId=f=>f?"PZ:"+f.id:"PZ:libre";
 function pzRivSys(){const r=typeof rivSystem==="function"?rivSystem():{s:""};return r.s||"1-4-4-2";}
+// su ficha de Scouting (para dorsales, jugadores clave y débiles, y sus sistemas con y sin balón)
+function pzFicha(){try{const n=typeof rvAutoNext==="function"?rvAutoNext():null;return n?rvFicha(n):null;}catch(e){return null;}}
+// a qué punto del sistema va cada jugador apuntado (su portería arriba, atacan hacia abajo: su derecha es la x pequeña)
+function pzAsignar(pts,f){const out={};if(!f||!pts)return out;const lines=[];pts.forEach((p,i)=>{if(i===0)return;let L=lines.find(l=>Math.abs(l.y-p.y)<1);if(!L){L={y:p.y,i:[]};lines.push(L);}L.i.push(i);});lines.sort((a,b)=>a.y-b.y);
+  const used=new Set();const def=lines[0]?lines[0].i:[],att=lines.length>1?lines[lines.length-1].i:[],mid=lines.slice(1,-1).flatMap(l=>l.i),nonDef=lines.slice(1).flatMap(l=>l.i);
+  const pick=(c,by)=>{const f2=c.filter(i=>!used.has(i));if(!f2.length)return null;f2.sort(by);used.add(f2[0]);return f2[0];};
+  const cx=(a,b)=>Math.abs(pts[a].x-34)-Math.abs(pts[b].x-34);
+  const W={POR:()=>used.has(0)?null:(used.add(0),0),LD:()=>pick(def,(a,b)=>pts[a].x-pts[b].x),LI:()=>pick(def,(a,b)=>pts[b].x-pts[a].x),DFC:()=>pick(def,cx),
+    MCD:()=>pick(mid.length?mid:nonDef,(a,b)=>pts[a].y-pts[b].y||cx(a,b)),MC:()=>pick(mid.length?mid:nonDef,cx),MCO:()=>pick(mid.length?mid:nonDef,(a,b)=>pts[b].y-pts[a].y||cx(a,b)),
+    ED:()=>pick(nonDef,(a,b)=>pts[a].x-pts[b].x),EI:()=>pick(nonDef,(a,b)=>pts[b].x-pts[a].x),DC:()=>pick(att.length?att:nonDef,cx)};
+  [["claves","k"],["debiles","wk"]].forEach(([key,fl])=>(f[key]||[]).forEach(p=>{if(!p||!p.pos||!W[p.pos])return;const i=W[p.pos]();if(i!=null)out[i]={n:p.d||"",fl};}));return out;}
 
 // mi once (sistema y nombres de «Alineación») atacando hacia la derecha; el rival en espejo
 function pzBase(rs){const d={bg:"campo",w:105,h:68,it:[],pz:1,rs};
   const S=SYS[sys];const L=(lineups&&lineups[sys])||{};
   if(S&&S.pos)S.pos.forEach(p=>{const pl=L[p.id]&&L[p.id].player;d.it.push({t:p.id==="POR"?"g":"a",x:+(105-p.y).toFixed(1),y:+p.x.toFixed(1),...(pl?{p:shortName(pl)}:{})});});
   // si uno de los suyos cae encima de uno de los míos, se aparta un poco para que se vean los dos
-  const mine=d.it.slice();(rivPoints(rs)||rivPoints("1-4-4-2")).forEach(p=>{let x=105-p.y,y=p.x;if(mine.some(o=>Math.hypot(o.x-x,o.y-y)<3.2))x+=3.6;d.it.push({t:"b",x:+x.toFixed(1),y:+y.toFixed(1)});});
+  const mine=d.it.slice();const pts=rivPoints(rs)||rivPoints("1-4-4-2");const as=pzAsignar(pts,pzFicha());
+  pts.forEach((p,i)=>{let x=105-p.y,y=p.x;if(mine.some(o=>Math.hypot(o.x-x,o.y-y)<3.2))x+=3.6;const a=as[i];d.it.push({t:"b",x:+x.toFixed(1),y:+y.toFixed(1),...(a?{...(a.n?{n:a.n}:{}),[a.fl]:1}:{})});});
   return d;}
 function pzCur(){const f=pzFix();const id=pzId(f);return {f,id,d:DIB[id]||pzBase(pzRivSys()),saved:!!DIB[id]};}
 
@@ -25,7 +37,8 @@ function renderPiz(){const box=$("#viewPiz");if(!box)return;const {f,id,d,saved}
   box.innerHTML=`<section class="card pzc">
     <div class="pzh"><div><div class="kicker">${f?`${esc(f.j)} · ${esc(entFmt(f.fecha))}`:"Sin partido próximo"}</div>
       <h2>${f?`${esc(f.rival)} <span class="muted" style="font-weight:500;font-size:15px">(${f.casa?"casa":"fuera"})</span>`:"Pizarra libre"}${typeof hlp==="function"?hlp("Tu once sale de «Alineación» (sistema y nombres) y el rival, del sistema de su ficha de Scouting. Toca el campo para mover a los jugadores con las herramientas de los dibujos: flechas, zonas, conos y texto. No se apunta nada: queda guardada para esta jornada y la siguiente empieza limpia.","Cómo funciona la pizarra"):""}</h2></div>
-      <div class="pzctl"><label class="lbl">Su sistema <select id="pzRs">${RIV_SYS.map(k=>`<option value="${k}"${rs===k?" selected":""}>${k}${fich.s===k?" (ficha)":""}</option>`).join("")}</select></label>
+      <div class="pzctl"><label class="lbl">Su sistema <select id="pzRs">${(()=>{const F=pzFicha()||{};const ex=[[F.sisBalon,"con balón"],[F.sisPres,"al presionar"]].filter(([s])=>s&&s!=="Igual que el base"&&rivPoints(s));
+        const L=[...new Set([...ex.map(e=>e[0]),...RIV_SYS])];return L.map(k=>{const tags=[fich.s===k?"ficha":"",...ex.filter(e=>e[0]===k).map(e=>e[1])].filter(Boolean);return `<option value="${k}"${rs===k?" selected":""}>${k}${tags.length?` (${tags.join(", ")})`:""}</option>`;}).join("");})()}</select></label>
         <label class="dibchk"><input type="checkbox" id="pzNm"${d.nonm?"":" checked"}> Nombres</label></div></div>
     <button type="button" class="pzboard" data-pz-open aria-label="Abrir la pizarra para mover a los jugadores">${dibSvg(d,{id:"pz"})}</button>
     <div class="row pzacts"><button type="button" class="btn primary" data-pz-open>Mover jugadores</button>
