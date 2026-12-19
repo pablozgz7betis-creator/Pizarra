@@ -321,8 +321,8 @@ document.addEventListener("click",async e=>{
   if(k==="del"){if(DE.ms&&DE.ms.size){dibDelSel();dibPaint();}else if(DE.sel>=0){dibPush();DE.d.it.splice(DE.sel,1);DE.sel=-1;dibPaint();}return;}
   if(k==="clear"){if(DE.d.it.some(o=>!o.auto)){dibPush();DE.d.it=DE.d.it.filter(o=>o.auto);DE.sel=-1;DE.ms=null;dibPaint();}return;}});
 document.addEventListener("change",e=>{if(!DE)return;const k=e.target.dataset&&e.target.dataset.de;if(!k)return;
-  if(k==="pl"){const it=DE.d.it[DE.sel];if(!it)return;if(e.target.value==="__new"){const sel=DE.sel;e.target.value=it.p||"";if(typeof guestAsk==="function")guestAsk(n=>{if(!DE)return;const o=DE.d.it[sel];if(!o)return;dibPush();o.p=n;dibPaint();});return;}
-    dibPush();if(e.target.value)it.p=e.target.value;else delete it.p;dibPaint();return;}
+  if(k==="pl"){const it=DE.d.it[DE.sel];if(!it)return;if(e.target.value==="__new"){const sel=DE.sel;e.target.value=it.p||"";if(typeof guestAsk==="function")guestAsk(n=>{if(!DE)return;const o=DE.d.it[sel];if(!o)return;dibPush();o.p=n;if(o.pos)o.pm=1;dibPaint();});return;}
+    dibPush();if(e.target.value)it.p=e.target.value;else delete it.p;if(it.pos)it.pm=1;dibPaint();return;}
   if(k==="md"){const d=DE.d;d.md=e.target.value;if(d.it.some(o=>o.t==="zona"&&o.lab)||d.medLab){dibPush();medApply();}dibPaint();return;}
   if(k==="tk"){dibPush();const d=DE.d;if(e.target.checked)d.tk=dibTkDef(DE.x)||"Principio: \nObjetivo: ";else delete d.tk;const w=$("#dibModal .dibtkw");if(w){w.hidden=!d.tk;const ta=w.querySelector("textarea");if(ta)ta.value=d.tk||"";}dibPaint();return;}
   if(k==="esp"){dibPush();const d=DE.d;if(e.target.checked)d.esp=true;else{const E=dibEsp(d);const n0=d.it.length;if(E)d.it=d.it.filter(o=>dibAnchor(o).y<E.y-.01);d.esp=false;const q=n0-d.it.length;if(q)DE.note=`Quitado${q===1?"":"s"} ${q} de la zona de espera. «Deshacer» los recupera.`;}DE.ms=null;dibPaint();return;}
