@@ -67,6 +67,7 @@ input[type=file]{display:none}
 .legend em{display:inline-block;width:16px;height:0;border-top:3px solid;vertical-align:3px;margin-right:4px}
 svg.pitch{width:100%;height:auto;display:block;border-radius:8px;max-height:82vh}
 .node{cursor:pointer}
+.abpimgbar{display:flex;justify-content:flex-end;margin-bottom:8px}
 .node circle.dot{stroke:var(--chalk);stroke-width:.45;transition:fill .2s}
 .node.sel circle.ring{stroke:#fff;stroke-width:.6;fill:none;stroke-dasharray:1.2 .8}
 .node text{font-family:var(--f-display);pointer-events:none}
@@ -400,6 +401,7 @@ svg.pitch.dragmode .node{touch-action:none;cursor:grab}
     </div>
     <div class="main">
       <section class="card pitchcard" aria-label="Jugada en el campo">
+        <div class="abpimgbar"><button class="btn" id="abpImg" type="button" title="Imagen de la jugada para mandar a los jugadores">Descargar imagen</button></div>
         <div class="legend" id="abpLegend"></div>
         <svg class="pitch" id="abpPitch" viewBox="-3 -5 74 67" role="img" aria-label="Medio campo con la jugada de córner"></svg>
       </section>
@@ -1247,6 +1249,7 @@ $("#btnResetPos").addEventListener("click",()=>{if(ph.pos[sys])delete ph.pos[sys
 $("#shapeBar").addEventListener("click",e=>{const k=e.target.closest("button")?.dataset.shape;if(!k)return;ph.shape433=k;savePh();render();});
 $("#shapeBar").addEventListener("change",e=>{if(e.target.id!=="upSel")return;ph.up433=e.target.value;savePh();render();});
 $("#btnImg").addEventListener("click",()=>openImg());
+$("#abpImg").addEventListener("click",()=>abpImg());
 $("#squad").addEventListener("click",e=>{if(e.target.closest("[data-gadd]")){guestAsk(()=>render());return;}const gd=e.target.closest("[data-gdel]");if(gd){removeGuest(gd.dataset.gdel);render();return;}const n=e.target.closest(".chip")?.dataset.p;if(!n)return;unavailable.has(n)?unavailable.delete(n):unavailable.add(n);save();render();});
 // libro de plantilla: roles (Jornada) + atributos, datos y debilidades (Plantilla)
 function loadPlantillaWb(wb,force){
@@ -1894,6 +1897,39 @@ function drawAbp(){const svg=$("#abpPitch");svg.innerHTML="";const pl=PL();const
     const pick=()=>{abp.sel=s.id;saveAbp();renderAbp();if(window.matchMedia("(max-width:900px)").matches){const r=document.querySelector(`.arow[data-slot="${s.id}"]`);if(r)r.scrollIntoView({behavior:"smooth",block:"center"});}};
     nd.addEventListener("click",pick);nd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}});});
   return W_;}
+// imagen de la jugada: el mismo dibujo de la pantalla, con título, leyenda y pie
+async function abpPng(){
+  const src=$("#abpPitch");const pl=PL();const cs=getComputedStyle(src);
+  const vb=(src.getAttribute("viewBox")||"-3 -5 74 67").split(/\s+/).map(Number);const [vx,vy,vw,vh]=vb;
+  const cl=src.cloneNode(true);cl.querySelectorAll("circle.ring,title").forEach(n=>n.remove());
+  cl.querySelectorAll("text").forEach(t=>{const v=t.textContent;if(PRIV.acc&&PRIV.acc[v])t.textContent=PRIV.acc[v];});
+  let inner=cl.innerHTML.replace(/var\((--[\w-]+)\)/g,(m,k)=>cs.getPropertyValue(k).trim()||"#fff");
+  const W=vw,k=W/74;const head=12*k;const used=[...new Set(pl.slots.map(x=>x.k))];
+  const lines=pl.def?[["#E8833A","1.2 .8","Sale al corto"],["#F0604C","1.2 .8","Se corre si sale al corto"],["#5CE1E6","1.2 .8","Centro rival"]]:[["#36C37A","","Va a rematar"],["#E8833A","","Arrastra"],["#5CE1E6","","Balón"]];
+  const items=[...used.map(x=>({c:KIND[x].c,t:KIND[x].n})),...lines.map(([c,d,t])=>({ln:c,d,t})),...(pl.def&&pl.slots.some(x=>x.rival)?[{rv:1,t:"Rival"}]:[])];
+  const cols=2,rowH=4.2*k,legH=Math.ceil(items.length/cols)*rowH+3*k,footH=5*k;
+  const H=head+vh+legH+footH;const o=[];
+  o.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#173d22"/>`);
+  const side=SIDE()==="R"?"Córner derecho":"Córner izquierdo";
+  o.push(`<text x="${W/2}" y="${6*k}" text-anchor="middle" font-size="${4.2*k}" font-weight="800" fill="#fff" letter-spacing=".2">${xesc((MODE()==="def"?"BALÓN PARADO EN CONTRA":"BALÓN PARADO A FAVOR"))}</text>`);
+  o.push(`<text x="${W/2}" y="${10.2*k}" text-anchor="middle" font-size="${2.5*k}" fill="#cfe3d3">${xesc(pl.n+" · "+side)}</text>`);
+  o.push(`<svg x="0" y="${head}" width="${W}" height="${vh}" viewBox="${vb.join(" ")}">${inner}</svg>`);
+  const y0=head+vh+3.4*k,cw=W/cols;
+  items.forEach((it,i)=>{const x=1.5*k+(i%cols)*cw,y=y0+Math.floor(i/cols)*rowH;
+    o.push(it.rv?`<circle cx="${x+1.2*k}" cy="${y-.8*k}" r="${1*k}" fill="rgba(255,255,255,.12)" stroke="#fff" stroke-width="${.25*k}" stroke-dasharray="${.6*k} ${.4*k}"/><text x="${x+1.2*k}" y="${y-.25*k}" text-anchor="middle" font-size="${1.5*k}" fill="#fff">×</text>`:it.c?`<circle cx="${x+1.2*k}" cy="${y-.8*k}" r="${1.2*k}" fill="${it.c}" stroke="#fff" stroke-width="${.25*k}"/>`:`<line x1="${x}" y1="${y-.8*k}" x2="${x+2.6*k}" y2="${y-.8*k}" stroke="${it.ln}" stroke-width="${.55*k}" stroke-dasharray="${it.d}"/>`);
+    o.push(`<text x="${x+3.6*k}" y="${y}" font-size="${2.3*k}" fill="#fff">${xesc(it.t)}</text>`);});
+  o.push(`<text x="${W/2}" y="${H-1.8*k}" text-anchor="middle" font-size="${1.9*k}" fill="#cfe3d3">${xesc("Stadium Casablanca · Juvenil B")}</text>`);
+  const PW=1480,PH=Math.round(PW*H/W);
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${PW}" height="${PH}" font-family="Arial, Helvetica, sans-serif">${o.join("")}</svg>`;
+  const img=new Image();img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+  await new Promise((res,rej)=>{img.onload=res;img.onerror=()=>rej(new Error("No se ha podido dibujar la imagen."));});
+  const cv=document.createElement("canvas");cv.width=PW;cv.height=PH;cv.getContext("2d").drawImage(img,0,0,PW,PH);
+  return await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error("No se ha podido crear el PNG.")),"image/png"));}
+async function abpImg(){const b=$("#abpImg");b.disabled=true;
+  try{const blob=await abpPng();const pl=PL();const fn=`STC_ABP_${MODE()==="def"?"contra":"favor"}_${String(pl.n).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\w]+/g,"_").replace(/^_|_$/g,"")}_${SIDE()==="R"?"der":"izq"}.png`;
+    const dl=await DLP;await dl.save({filename:fn,data:blob});}
+  catch(e){if(!(e&&e.code==="declined")){abpMsg=e.message||"No se ha podido crear la imagen.";renderAbp();}}
+  finally{b.disabled=false;}}
 function renderAbp(){if(!DATA)return;const pl=PL();const A=AS();
   if(!Object.keys(A).length){if(DATA.source==="excel"&&pl.slots.some(s=>P(s.orig)))abpFillOrig();else abpFillSuggest();saveAbp();}
   $("#abpPlays").innerHTML=LIST().map(p=>`<button type="button" data-play="${p.id}" aria-pressed="${p.id===pl.id}">${esc(p.n)}</button>`).join("");
