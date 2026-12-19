@@ -177,3 +177,6 @@ body.noscroll{overflow:hidden}
 .pzboard{display:block;width:100%;max-width:960px;margin-inline:auto!important;padding:0;border:0;background:none;cursor:pointer;border-radius:14px;overflow:hidden;margin:12px 0 10px}
 .pzboard svg{display:block;width:100%;height:auto}
 .pzacts{gap:8px;flex-wrap:wrap;margin-bottom:6px}
+/* dibujo del día y dibujo base (19-dic) */
+.dibsmall{max-width:420px}
+.dibbase{margin-top:10px}.dibbase>summary{cursor:pointer;font-size:13px;color:var(--muted);padding:6px 0}

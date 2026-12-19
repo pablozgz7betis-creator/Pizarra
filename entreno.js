@@ -42,7 +42,7 @@ function loadTag(L,md){const o=LOAD_OBJ[md];if(!o||!L.n)return "";const c=L.ua<o
   return `<span class="ldtag ${c}" title="Objetivo orientativo para ${md} (${MD_TEN[md]||""}): ${o[0]}-${o[1]} UA">${L.ua} UA${c==="alto"?" · por encima":c==="bajo"?" · por debajo":""}</span>`;}
 const sesOf=d=>SEM.ses[d]||null;
 function sesDayHtml(d,ap,md){const xs=ap.items.map(id=>EJ&&EJ.items?EJ.items.find(x=>x.id===id):null).filter(Boolean);const L=loadOf(ap.items);
-  return `<ol class="wkses">${xs.map(x=>`<li>${dibThumb(x.id)}<span><b>${esc(x.id)}</b> ${esc(x.nombre)}${x.total?` · ${x.total}'`:""}</span></li>`).join("")}</ol>
+  return `<ol class="wkses">${xs.map(x=>`<li>${dibThumb(x.id,d)}<span><b>${esc(x.id)}</b> ${esc(x.nombre)}${x.total?` · ${x.total}'`:""}</span></li>`).join("")}</ol>
     <div class="wkload">${L.min}' · ${loadTag(L,md)||`${L.ua} UA`}</div>${ap.notas?`<details class="wknotas"><summary>Equipos y notas</summary><p>${esc(ap.notas)}</p></details>`:""}
     <button type="button" class="btn" data-ses-open="${d}">Abrir en «Sesión»</button>`;}
 function saveSesTo(d,md){const old=SEM.ses[d];if(!sess.items.length){delete SEM.ses[d];saveSem();return;}SEM.ses[d]={items:sess.items.slice(),md,t:Date.now()};if(old&&old.notas)SEM.ses[d].notas=old.notas;saveSem();}
@@ -164,7 +164,7 @@ function dibSvg(d,opt){opt=opt||{};const [Wd,Hd]=dibDims(d);const TH=dibTotH(d);
   const E=dibEsp(d);if(E)s+=`<rect x="0" y="${E.y}" width="${Wd}" height="${E.h}" fill="#000" fill-opacity=".16" stroke="#fff" stroke-opacity=".55" stroke-width="${sw}" stroke-dasharray="${sw*2} ${sw*2}"/><text x="${sw*6}" y="${E.y+fs*.95}" font-size="${fs*.8}" font-weight="700" fill="#fff" fill-opacity=".75">Espera</text>`;
   const TK=dibTk(d);if(TK)s+=`<g class="dibtk"><rect x="0" y="${TK.y}" width="${Wd}" height="${TK.h}" rx="${TK.fs*.4}" fill="#0c1a12" fill-opacity=".88"/>${TK.lines.map((l,i)=>{const c=l.indexOf(":");const lab=c>0&&c<22?l.slice(0,c+1):"";return `<text x="${TK.fs*.7}" y="${TK.y+TK.fs*.55+TK.lh*(i+.78)}" font-size="${TK.fs}" fill="#fff">${lab?`<tspan font-weight="700" fill="#cfe8a9">${esc(lab)}</tspan>${esc(l.slice(c+1))}`:esc(l)}</text>`;}).join("")}</g>`;
   (d.it||[]).forEach((o,i)=>{const sel=(opt.sel===i||(opt.msel&&opt.msel.has(i)))?` class="dsel"`:"";const di=opt.edit?` data-i="${i}"`:"";
-    if(DB_TEAM.includes(o.t)){const col=dbCol(d,o.t),lt=dbLight(col);s+=`<g${di}${sel} transform="translate(${o.x} ${o.y})">${o.k?`<circle r="${r*1.5}" fill="none" stroke="#F2C230" stroke-width="${sw*1.1}"/>`:o.wk?`<circle r="${r*1.5}" fill="none" stroke="#fff" stroke-width="${sw*.9}" stroke-dasharray="${sw*1.6} ${sw*1.2}"/>`:""}<circle r="${r}" fill="${col}" stroke="${lt?"#16231B":"#fff"}" stroke-width="${sw*.8}"/>${o.n?`<text y="${r*.38}" text-anchor="middle" font-size="${r*1.05}" font-weight="700" fill="${lt?"#16231B":"#fff"}">${esc(o.n)}</text>`:""}${o.p&&!d.nonm?`<text y="${r*2.25}" text-anchor="middle" font-size="${r*1.15}" font-weight="700" fill="#fff" stroke="#16231B" stroke-width="${sw*.8}" paint-order="stroke">${esc(typeof shortName==="function"?shortName(o.p):o.p)}</text>`:""}</g>`;}
+    if(DB_TEAM.includes(o.t)){const col=dbCol(d,o.t),lt=dbLight(col);s+=`<g${di}${sel} transform="translate(${o.x} ${o.y})">${o.k?`<circle r="${r*1.5}" fill="none" stroke="#F2C230" stroke-width="${sw*1.1}"/>`:o.wk?`<circle r="${r*1.5}" fill="none" stroke="#fff" stroke-width="${sw*.9}" stroke-dasharray="${sw*1.6} ${sw*1.2}"/>`:""}<circle r="${r}" fill="${col}" stroke="${lt?"#16231B":"#fff"}" stroke-width="${sw*.8}"/>${o.n?`<text y="${r*.38}" text-anchor="middle" font-size="${r*1.05}" font-weight="700" fill="${lt?"#16231B":"#fff"}">${esc(o.n)}</text>`:""}${o.p&&!d.nonm&&!opt.nn?`<text y="${r*2.25}" text-anchor="middle" font-size="${r*1.15}" font-weight="700" fill="#fff" stroke="#16231B" stroke-width="${sw*.8}" paint-order="stroke">${esc(typeof shortName==="function"?shortName(o.p):o.p)}</text>`:""}</g>`;}
     else if(o.t==="cono")s+=`<path${di}${sel} d="M${o.x} ${o.y-r*.8}L${o.x+r*.7} ${o.y+r*.55}H${o.x-r*.7}Z" fill="#FF8C1A" stroke="#fff" stroke-width="${sw*.5}"/>`;
     else if(o.t==="bal")s+=`<circle${di}${sel} cx="${o.x}" cy="${o.y}" r="${r*.55}" fill="#fff" stroke="#111" stroke-width="${sw*.6}"/>`;
     else if(o.t==="port"||o.t==="mini"){const h=o.t==="port"?7.32:3;const vert=o.v!==false;s+=`<rect${di}${sel} x="${vert?o.x-.6:o.x-h/2}" y="${vert?o.y-h/2:o.y-.6}" width="${vert?1.2:h}" height="${vert?h:1.2}" fill="#fff" stroke="#111" stroke-width="${sw*.4}"/>`;}
@@ -184,11 +184,30 @@ function dibSvg(d,opt){opt=opt||{};const [Wd,Hd]=dibDims(d);const TH=dibTotH(d);
   });
   if(opt.extra)s+=opt.extra;
   return s+`</svg>`;}
-function dibThumb(id){const d=DIB[id];return d&&d.it&&d.it.length?`<span class="dibth" aria-hidden="true">${dibSvg(d,{id:"t"+id})}</span>`:"";}
-function dibDetail(x){const box=$("#dibBox");if(!box)return;const d=DIB[x.id];
-  box.innerHTML=`<h3>Dibujo</h3>${d&&d.it&&d.it.length?`<div class="dibprev">${dibSvg(d,{id:"p"+x.id,label:"Dibujo de "+x.nombre})}</div>`:`<p class="txt muted">Sin dibujo todavía.</p>`}
-    <div class="dibacts"><button type="button" class="btn${d?"":" primary"}" data-dib-ed="${esc(x.id)}">${d?"Editar el dibujo":"Dibujar el ejercicio"}</button>${d?`<button type="button" class="btn" data-dib-png="${esc(x.id)}">Descargar imagen</button>`:""}</div>`;}
-async function dibPng(d,name){const svg=dibSvg(d,{id:"x"});const vb=svg.match(/viewBox="([^"]+)"/)[1].split(" ").map(Number);const ratio=vb[3]/vb[2];const W_=1600,H_=Math.round(W_*ratio);
+// dos dibujos por ejercicio (Pablo, 19-dic): el base (la explicación, sin nombres) y el del día, que se crea copiando el base
+// al meter el ejercicio en un entreno: ahí van nombres, medidas y los jugadores que haya ese día. Clave del día: S:fecha:EJ.
+const dibDayKey=(d,id)=>`S:${d}:${id}`;
+const dibIsBase=id=>!/^(S|PZ):/.test(String(id));
+function dibThumb(id,day){const dd=day&&DIB[dibDayKey(day,id)];const d=dd||DIB[id];return d&&d.it&&d.it.length?`<span class="dibth" aria-hidden="true">${dibSvg(d,{id:"t"+(dd?day:"")+id,nn:!dd})}</span>`:"";}
+let dibDayArm="";
+function dibDetail(x){const box=$("#dibBox");if(!box)return;const d=DIB[x.id];const day=ejFrom==="ses"&&sess&&sess.date?sess.date:"";
+  const base=`<div class="dibprev${day?" dibsmall":""}">${d&&d.it&&d.it.length?dibSvg(d,{id:"p"+x.id,label:"Dibujo de "+x.nombre,nn:true}):`<p class="txt muted">Sin dibujo todavía.</p>`}</div>
+    <div class="dibacts"><button type="button" class="btn${d||day?"":" primary"}" data-dib-ed="${esc(x.id)}">${d?"Editar el dibujo base":"Dibujar el ejercicio"}</button>${d&&!day?`<button type="button" class="btn" data-dib-png="${esc(x.id)}">Descargar imagen</button>`:""}</div>`;
+  if(!day){box.innerHTML=`<h3>Dibujo${typeof hlp==="function"?hlp("Es el dibujo base: la explicación del ejercicio, sin nombres. Cuando lo metas en un día de entreno, ábrelo desde la sesión de ese día y tendrás el dibujo del día para poner nombres, medidas y quitar o añadir jugadores."):""}</h3>${base}`;return;}
+  const k=dibDayKey(day,x.id);const dd=DIB[k];const fe=typeof entFmt==="function"?entFmt(day):day;
+  box.innerHTML=`<h3>Dibujo del ${esc(fe)}</h3>
+    <div class="dibprev">${dd?dibSvg(dd,{id:"q"+x.id,label:`Dibujo de ${x.nombre} el ${fe}`}):d?dibSvg(d,{id:"q"+x.id,nn:true}):`<p class="txt muted">Sin dibujo base todavía: dibuja primero el ejercicio.</p>`}</div>
+    <div class="dibacts"><button type="button" class="btn primary" data-dib-day="${esc(x.id)}">${dd?"Editar el dibujo del día":"Preparar el dibujo del día"}</button>
+      ${dd?`<button type="button" class="btn" data-dib-daypng="${esc(x.id)}">Descargar imagen</button><button type="button" class="btn" data-dib-dayreset="${esc(x.id)}">${dibDayArm===k?"¿Seguro? Toca otra vez":"Volver a copiar el base"}</button>`:""}</div>
+    <p class="muted" style="font-size:12.5px;margin:4px 0 0">${dd?"Con nombres y medidas de este día. El dibujo base no cambia.":"Se copia el dibujo base y aquí pones nombres, medidas y los jugadores que tengas ese día."}</p>
+    <details class="dibbase"><summary>Dibujo base (la explicación, sin nombres)</summary>${base}</details>`;}
+// abre el dibujo del día (lo crea copiando el base)
+function dibOpenDay(id,day){const x=EJ.items.find(e=>e.id===id);const k=dibDayKey(day,id);const fe=typeof entFmt==="function"?entFmt(day):day;
+  dibOpen(k,{ex:id,day,kicker:`Dibujo del ${fe}`,title:x?x.nombre:id,base:()=>DIB[id]?JSON.parse(JSON.stringify(DIB[id])):(()=>{const b={bg:x&&x.largo&&x.ancho?"zona":"campo",w:x&&x.largo||40,h:x&&x.ancho||30,it:[]};dibAutoGoals(b);return b;})()});}
+// los disponibles ese día (sin los que faltan en Ausencias) y los de otras categorías
+function dibDayPlayers(day){const L=dibPlayers();const reg=(typeof AUS!=="undefined"&&AUS.reg&&AUS.reg[day])||{};const falta=m=>typeof auAus==="function"&&auAus(reg[m]);
+  return {disp:L.filter(m=>!falta(m)),fuera:L.filter(falta),guests:(typeof GUESTS!=="undefined"?GUESTS:[]).filter(g=>!L.includes(g))};}
+async function dibPng(d,name,nn){const svg=dibSvg(d,{id:"x",nn:!!nn});const vb=svg.match(/viewBox="([^"]+)"/)[1].split(" ").map(Number);const ratio=vb[3]/vb[2];const W_=1600,H_=Math.round(W_*ratio);
   const img=new Image();const url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));
   await new Promise((ok,ko)=>{img.onload=ok;img.onerror=ko;img.src=url;});const c=document.createElement("canvas");c.width=W_;c.height=H_;c.getContext("2d").drawImage(img,0,0,W_,H_);URL.revokeObjectURL(url);
   const blob=await new Promise(r=>c.toBlob(r,"image/png"));const dl=await DLP;await dl.save({filename:`${name}.png`,data:blob});}
@@ -197,9 +216,9 @@ let DE=null; // {id,d,tool,sel,hist,drag,txt}
 function dibPlayers(){if(typeof DATA==="undefined"||!DATA||DATA.source!=="excel")return [];const P=DATA.players.map(p=>p.name);const ord=(typeof JUG!=="undefined"&&JUG&&JUG.order)||[];
   return [...ord.filter(m=>P.includes(m)),...P.filter(m=>!ord.includes(m))];}
 // opt (Pizarra de Jornada, 18-dic): {board, kicker, title, base()} para dibujos que no son de un ejercicio
-function dibOpen(id,opt){opt=opt||{};const x=EJ.items.find(e=>e.id===id);const base=DIB[id]?JSON.parse(JSON.stringify(DIB[id])):opt.base?opt.base():{bg:x&&x.largo&&x.ancho?"zona":"campo",w:x&&x.largo||40,h:x&&x.ancho||30,it:[]};
+function dibOpen(id,opt){opt=opt||{};const x=EJ.items.find(e=>e.id===(opt.ex||id));const base=DIB[id]?JSON.parse(JSON.stringify(DIB[id])):opt.base?opt.base():{bg:x&&x.largo&&x.ancho?"zona":"campo",w:x&&x.largo||40,h:x&&x.ancho||30,it:[]};
   if(!DIB[id]&&!opt.base)dibAutoGoals(base);
-  DE={id,x,opt,d:base,tool:opt.board?"sel":"a",sel:-1,ms:null,ax:null,note:"",hist:[],drag:null,txt:""};
+  DE={id,x,opt,d:base,base:dibIsBase(id)&&!opt.board,tool:opt.board?"sel":"a",sel:-1,ms:null,ax:null,note:"",hist:[],drag:null,txt:""};
   let m=$("#dibModal");if(!m){m=document.createElement("div");m.id="dibModal";m.className="dibm";m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");document.body.appendChild(m);}
   m.hidden=false;document.body.classList.add("noscroll");dibPaint(true);}
 function dibClose(){const m=$("#dibModal");if(m)m.hidden=true;document.body.classList.remove("noscroll");DE=null;}
@@ -225,13 +244,17 @@ function dibPaint(full){const m=$("#dibModal");if(!m||!DE)return;const d=DE.d;
   const z=m.querySelector(".dibzona");if(z)z.hidden=d.bg!=="zona";
   const bs=m.querySelector('select[data-de="bg"]');if(bs)bs.value=d.bg;const ck=m.querySelector('input[data-de="esp"]');if(ck)ck.checked=!!d.esp;
   let ex="";if(DE.mr){const [W0,H0]=dibDims(d);const sw0=Math.max(W0,H0)*.0036;ex=`<rect x="${DE.mr.x}" y="${DE.mr.y}" width="${DE.mr.w}" height="${DE.mr.h}" fill="#fff" fill-opacity=".08" stroke="#fff" stroke-width="${sw0}" stroke-dasharray="${sw0*3} ${sw0*2}"/>`;}
-  $("#dibStage").innerHTML=dibSvg(DE.pv?{...d,it:d.it.concat([DE.pv])}:d,{id:"ed",edit:true,sel:DE.sel,msel:DE.ms,extra:ex,label:"Lienzo del dibujo"});
+  $("#dibStage").innerHTML=dibSvg(DE.pv?{...d,it:d.it.concat([DE.pv])}:d,{id:"ed",nn:DE.base,edit:true,sel:DE.sel,msel:DE.ms,extra:ex,label:"Lienzo del dibujo"});
   const sb=$("#dibSelBar");if(sb){const on=DE.tool==="msel";sb.hidden=!on;if(on){const n=DE.ms?DE.ms.size:0;const ax=dibAxis();
     sb.innerHTML=`<span>${n?`${n} seleccionado${n===1?"":"s"}`:"Nada seleccionado"}</span><button type="button" class="btn" data-de="all">Todo</button><button type="button" class="btn primary" data-de="mir"${n?"":" disabled"}>Espejo</button><button type="button" class="btn" data-de="ax" aria-label="Cambiar el eje del espejo" title="Cambiar el eje del espejo">Eje ${ax==="x"?"↔":"↕"}</button><button type="button" class="btn" data-de="mdel"${n?"":" disabled"}>Borrar</button>`;}}
-  const pk=$("#dibPick");if(pk){const it=DE.sel>=0?d.it[DE.sel]:null;const on=!!it&&DB_TEAM.includes(it.t);pk.classList.toggle("off",!on);if(on)pk.removeAttribute("aria-hidden");else{pk.setAttribute("aria-hidden","true");pk.innerHTML="";}
-    if(on){const L=dibPlayers();pk.innerHTML=`<label>¿Quién es? <select data-de="pl"><option value="">Sin nombre</option>${L.map(m=>`<option value="${esc(m)}"${it.p===m?" selected":""}>${esc(typeof shortName==="function"?shortName(m):m)}${it.p!==m&&d.it.some(o=>o.p===m)?" · ya está":""}</option>`).join("")}</select></label>`;}}
+  const pk=$("#dibPick");if(pk){const it=DE.sel>=0?d.it[DE.sel]:null;const on=!!it&&DB_TEAM.includes(it.t)&&!DE.base;pk.classList.toggle("off",!on);if(on)pk.removeAttribute("aria-hidden");else{pk.setAttribute("aria-hidden","true");pk.innerHTML="";}
+    if(on){const day=DE.opt&&DE.opt.day;const G=day?dibDayPlayers(day):{disp:dibPlayers(),fuera:[],guests:(typeof GUESTS!=="undefined"?GUESTS:[])};
+      const op=(m,t)=>`<option value="${esc(m)}"${it.p===m?" selected":""}>${esc(typeof shortName==="function"?shortName(m):m)}${it.p!==m&&d.it.some(o=>o.p===m)?" · ya está":""}${t||""}</option>`;
+      pk.innerHTML=`<label>¿Quién es? <select data-de="pl"><option value="">Sin nombre</option>${G.disp.map(m=>op(m)).join("")}${G.fuera.length?`<optgroup label="Faltan ese día">${G.fuera.map(m=>op(m," · falta")).join("")}</optgroup>`:""}${G.guests.length?`<optgroup label="Otras categorías">${G.guests.map(m=>op(m)).join("")}</optgroup>`:""}${it.p&&![...G.disp,...G.fuera,...G.guests].includes(it.p)?op(it.p):""}<option value="__new">+ Otro jugador (escribir)…</option></select></label>`;}}
   const nt=DE.note;DE.note="";
-  $("#dibHint").textContent=nt||{sel:"Pulsa un elemento para seleccionarlo y arrástralo para moverlo.",msel:"Arrastra un recuadro sobre lo que quieras reflejar, o pulsa «Todo»."+(d.bg==="zona"&&!d.split?" En el espacio del ejercicio, el espejo crea al lado un segundo espacio igual.":""),pase:"Arrastra desde el origen hasta el destino del pase.",cond:"Arrastra para dibujar la conducción.",mov:"Arrastra para dibujar el desmarque.",zona:"Arrastra para marcar la zona.",lin:"Arrastra para dibujar la línea.",txt:"Escribe el texto arriba y pulsa en el campo."}[DE.tool]||"Pulsa en el campo para colocarlo.";}
+  $("#dibHint").textContent=nt||{sel:"Pulsa un elemento para seleccionarlo y arrástralo para moverlo.",msel:"Arrastra un recuadro sobre lo que quieras reflejar, o pulsa «Todo»."+(d.bg==="zona"&&!d.split?" En el espacio del ejercicio, el espejo crea al lado un segundo espacio igual.":""),pase:"Arrastra desde el origen hasta el destino del pase.",cond:"Arrastra para dibujar la conducción.",mov:"Arrastra para dibujar el desmarque.",zona:"Arrastra para marcar la zona.",lin:"Arrastra para dibujar la línea.",txt:"Escribe el texto arriba y pulsa en el campo."}[DE.tool]||"Pulsa en el campo para colocarlo.";
+  // dibujo del día: cuántos hay ese día y cuántos hay en el dibujo
+  if(DE.opt&&DE.opt.day&&!nt){const G=dibDayPlayers(DE.opt.day);const n=d.it.filter(o=>DB_TEAM.includes(o.t)).length;const h=$("#dibHint");if(h&&G.disp.length)h.textContent+=` · Ese día: ${G.disp.length} disponibles${G.fuera.length?` (faltan ${G.fuera.map(m=>typeof shortName==="function"?shortName(m):m).join(", ")})`:""} · en el dibujo: ${n}.`;}}
 // eje del espejo: campo entero, a la otra mitad; medio campo, a la otra banda; espacio del ejercicio, el que tenga el desdoble (o a la derecha)
 function dibAxis(){return DE.ax||(DE.d.bg==="medio"?"y":DE.d.bg==="zona"&&DE.d.split?DE.d.split:"x");}
 // espejo (Pablo, 16-dic): copia simétrica de lo seleccionado; jugadores con el mismo color y número, sin nombre
@@ -278,7 +301,11 @@ document.addEventListener("pointerup",e=>{if(!DE||!DE.drag)return;const g=DE.dra
   DE.d.it.push(g.k==="zona"?{t:"zona",x:g.p0.x,y:g.p0.y,w:q.x-g.p0.x,h:q.y-g.p0.y}:{t:g.k,x1:g.p0.x,y1:g.p0.y,x2:q.x,y2:q.y});DE.sel=DE.d.it.length-1;dibPaint();});
 document.addEventListener("click",async e=>{
   const ed=e.target.closest("[data-dib-ed]");if(ed){dibOpen(ed.dataset.dibEd);return;}
-  const pn=e.target.closest("[data-dib-png]");if(pn){const id=pn.dataset.dibPng;try{await dibPng(DIB[id],`dibujo_${id}`);}catch(err){}return;}
+  const pn=e.target.closest("[data-dib-png]");if(pn){const id=pn.dataset.dibPng;try{await dibPng(DIB[id],`dibujo_${id}`,dibIsBase(id));}catch(err){}return;}
+  const dy=e.target.closest("[data-dib-day]");if(dy&&sess&&sess.date){dibOpenDay(dy.dataset.dibDay,sess.date);return;}
+  const dp=e.target.closest("[data-dib-daypng]");if(dp&&sess&&sess.date){const id=dp.dataset.dibDaypng;try{await dibPng(DIB[dibDayKey(sess.date,id)],`dibujo_${id}_${sess.date}`);}catch(err){}return;}
+  const dr=e.target.closest("[data-dib-dayreset]");if(dr&&sess&&sess.date){const k=dibDayKey(sess.date,dr.dataset.dibDayreset);
+    if(dibDayArm!==k){dibDayArm=k;renderEjDetail();setTimeout(()=>{if(dibDayArm===k){dibDayArm="";renderEjDetail();}},4000);return;}dibDayArm="";delete DIB[k];saveDib();renderEjDetail();return;}
   if(!DE)return;const sw=e.target.closest("[data-col]");if(sw&&DB_TEAM.includes(DE.tool)){dibPush();DE.d.cols={...(DE.d.cols||{}),[DE.tool]:sw.dataset.col};dibPaint();return;}
   const tb=e.target.closest("[data-tool]");if(tb){DE.tool=tb.dataset.tool;DE.sel=-1;if(DE.tool!=="msel")DE.ms=null;dibPaint();return;}
   const a=e.target.closest("button[data-de]");if(!a)return;const k=a.dataset.de;
@@ -294,7 +321,8 @@ document.addEventListener("click",async e=>{
   if(k==="del"){if(DE.ms&&DE.ms.size){dibDelSel();dibPaint();}else if(DE.sel>=0){dibPush();DE.d.it.splice(DE.sel,1);DE.sel=-1;dibPaint();}return;}
   if(k==="clear"){if(DE.d.it.some(o=>!o.auto)){dibPush();DE.d.it=DE.d.it.filter(o=>o.auto);DE.sel=-1;DE.ms=null;dibPaint();}return;}});
 document.addEventListener("change",e=>{if(!DE)return;const k=e.target.dataset&&e.target.dataset.de;if(!k)return;
-  if(k==="pl"){const it=DE.d.it[DE.sel];if(it){dibPush();if(e.target.value)it.p=e.target.value;else delete it.p;dibPaint();}return;}
+  if(k==="pl"){const it=DE.d.it[DE.sel];if(!it)return;if(e.target.value==="__new"){const sel=DE.sel;e.target.value=it.p||"";if(typeof guestAsk==="function")guestAsk(n=>{if(!DE)return;const o=DE.d.it[sel];if(!o)return;dibPush();o.p=n;dibPaint();});return;}
+    dibPush();if(e.target.value)it.p=e.target.value;else delete it.p;dibPaint();return;}
   if(k==="md"){const d=DE.d;d.md=e.target.value;if(d.it.some(o=>o.t==="zona"&&o.lab)||d.medLab){dibPush();medApply();}dibPaint();return;}
   if(k==="tk"){dibPush();const d=DE.d;if(e.target.checked)d.tk=dibTkDef(DE.x)||"Principio: \nObjetivo: ";else delete d.tk;const w=$("#dibModal .dibtkw");if(w){w.hidden=!d.tk;const ta=w.querySelector("textarea");if(ta)ta.value=d.tk||"";}dibPaint();return;}
   if(k==="esp"){dibPush();const d=DE.d;if(e.target.checked)d.esp=true;else{const E=dibEsp(d);const n0=d.it.length;if(E)d.it=d.it.filter(o=>dibAnchor(o).y<E.y-.01);d.esp=false;const q=n0-d.it.length;if(q)DE.note=`Quitado${q===1?"":"s"} ${q} de la zona de espera. «Deshacer» los recupera.`;}DE.ms=null;dibPaint();return;}
@@ -340,6 +368,7 @@ function sesMoveDay(d,d2){let n=null;try{n=weekOfDate(d);}catch(e){}const W=n!=n
   if(d2&&SEM.ses[d2]&&SEM.ses[d])return `El ${entFmt(d2)} ya tiene una sesión guardada: vacíala antes o elige otro día.`;
   const o=SEM.w[n]=SEM.w[n]||{};let dias=(Array.isArray(o.dias)?o.dias:baseDays(W)).filter(x=>x!==d);if(d2)dias.push(d2);o.dias=[...new Set(dias)].sort();
   if(SEM.ses[d]){if(d2)SEM.ses[d2]={...SEM.ses[d],md:sesMdOf(d2),t:Date.now()};delete SEM.ses[d];}
+  {let ch=false;Object.keys(DIB).filter(k=>k.startsWith(`S:${d}:`)).forEach(k=>{if(d2)DIB[`S:${d2}:`+k.slice(`S:${d}:`.length)]=DIB[k];delete DIB[k];ch=true;});if(ch)saveDib();}
   if(sess.drafts&&sess.drafts[d]){if(d2)sess.drafts[d2]=sess.drafts[d];delete sess.drafts[d];}
   if(sess.date===d){if(d2){sess.date=d2;sess.day=sesMdOf(d2);}else{sess.date=null;sess.items=[];ejWin=null;}}
   saveSem();saveEj();return "";}

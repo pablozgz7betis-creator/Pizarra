@@ -732,6 +732,22 @@ const LS="pizarraRoles.v1";
 let DATA=null, sys=SYS_KEYS[0], phase="dibujo", selPos=null;
 let PRIV={abpOrig:{},abpPref:{},acc:{},alias:{}};
 let lineups={}; // sys -> {posId:{role,player}}
+// jugadores de otras categorías (Pablo, 19-dic): nombres escritos a mano que no están en la plantilla.
+// Valen en el once, en el balón parado y en los dibujos; no tienen notas ni roles.
+let GUESTS=[];
+const isGuest=n=>!!n&&GUESTS.includes(n)&&!(DATA&&DATA.players||[]).some(p=>p.name===n);
+function addGuest(n){n=String(n||"").replace(/\s+/g," ").trim().slice(0,30);if(!n)return "";if((DATA&&DATA.players||[]).some(p=>p.name===n))return n;if(!GUESTS.includes(n)){GUESTS.push(n);save();}return n;}
+function removeGuest(n){GUESTS=GUESTS.filter(x=>x!==n);Object.values(lineups||{}).forEach(L=>Object.values(L||{}).forEach(x=>{if(x&&x.player===n)x.player=null;}));
+  try{Object.values(abp.asg||{}).forEach(A=>Object.keys(A||{}).forEach(k=>{if(A[k]===n)A[k]=null;}));saveAbp();}catch(e){}save();}
+// ventanita para escribir el nombre (sirve también donde no hay prompt)
+function guestAsk(cb){const o=document.createElement("div");o.className="gask";
+  o.innerHTML=`<form class="gaskb" role="dialog" aria-label="Jugador de otra categoría"><label for="gaskIn">Jugador de otra categoría</label><input id="gaskIn" class="txtin" maxlength="30" autocomplete="off" placeholder="Nombre o mote (p. ej. Francis 2ªJ)">
+    ${GUESTS.length?`<div class="gaskl">${GUESTS.map(g=>`<button type="button" class="chip" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>`:""}
+    <div class="gaskf"><button type="button" class="btn" data-gx>Cancelar</button><button type="submit" class="btn primary">Añadir</button></div></form>`;
+  document.body.appendChild(o);const inp=o.querySelector("input");setTimeout(()=>inp.focus(),30);
+  const close=()=>o.remove();o.addEventListener("click",e=>{if(e.target===o||e.target.closest("[data-gx]"))close();const g=e.target.closest("[data-g]");if(g){close();cb(g.dataset.g);}});
+  o.querySelector("form").addEventListener("submit",e=>{e.preventDefault();const n=addGuest(inp.value);close();if(n)cb(n);});}
+const guestOpts=(cur,tag)=>`${GUESTS.length?`<optgroup label="Otras categorías">${GUESTS.map(g=>`<option value="${esc(g)}"${g===cur?" selected":""}>${esc(g)}${tag?tag(g):""}</option>`).join("")}</optgroup>`:""}<option value="__new">+ Otro jugador (escribir)…</option>`;
 let unavailable=new Set();
 let msg="";
 let drag=null,noClick=false;
@@ -740,8 +756,8 @@ let ph={pos:{},note:{},rival:""}; // pos[sys][phase][id]=[x,y] · note[sys][phas
 function savePh(){try{localStorage.setItem(LSP,JSON.stringify(ph))}catch(e){}}
 function loadPh(){try{const s=JSON.parse(localStorage.getItem(LSP)||"null");if(s)ph={pos:s.pos||{},note:s.note||{},rival:s.rival||"",shape433:s.shape433||"442",up433:s.up433||"auto",rivSys:s.rivSys||"",showRiv:!!s.showRiv};}catch(e){}}
 loadPh();
-function save(){try{localStorage.setItem(LS,JSON.stringify({data:DATA&&DATA.source==="excel"?DATA:null,lineups,unavailable:[...unavailable],sys}))}catch(e){}}
-function load(){try{const s=JSON.parse(localStorage.getItem(LS)||"null");if(!s)return false;if(s.data){DATA=s.data;}lineups=s.lineups||{};unavailable=new Set(s.unavailable||[]);if(SYS[s.sys])sys=s.sys;return !!s.data}catch(e){return false}}
+function save(){try{localStorage.setItem(LS,JSON.stringify({data:DATA&&DATA.source==="excel"?DATA:null,lineups,unavailable:[...unavailable],sys,guests:GUESTS}))}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem(LS)||"null");if(!s)return false;if(s.data){DATA=s.data;}lineups=s.lineups||{};unavailable=new Set(s.unavailable||[]);GUESTS=Array.isArray(s.guests)?s.guests:[];if(SYS[s.sys])sys=s.sys;return !!s.data}catch(e){return false}}
 
 // ---------------------------------------------------------------- utilidades
 const $=s=>document.querySelector(s);
@@ -920,6 +936,7 @@ function warnings(){
   const out=[];const L=lu();const S=SYS[sys];
   const used={};S.pos.forEach(p=>{const n=L[p.id].player;if(n){(used[n]=used[n]||[]).push(p.lab);}});
   Object.entries(used).forEach(([n,ps])=>{if(ps.length>1)out.push({lvl:"err",t:`<b>${esc(shortName(n))}</b> está en dos puestos (${ps.join(" y ")}).`});});
+  {const gs=Object.keys(used).filter(isGuest);if(gs.length)out.push({lvl:gs.length>4?"err":"warn",t:`<b>${gs.length} de otras categorías</b> en el once (${esc(gs.join(", "))})${gs.length>4?": la norma permite 4 como máximo a la vez en el campo.":". Como mucho 4 a la vez en el campo."}`});}
   S.pos.forEach(p=>{const s=L[p.id];if(!s.player){out.push({lvl:"warn",t:`<b>${p.lab}</b> sin jugador.`});return;}const pl=P(s.player);if(!pl)return;const r=rating(pl,s.role);
     if(!avail(pl))out.push({lvl:"err",t:`<b>${esc(shortName(s.player))}</b> está marcado como no disponible.`});
     if(r<=1)out.push({lvl:r===1?"warn":"err",t:`<b>${esc(shortName(s.player))}</b> de ${esc(ROLE_NAME[s.role]||s.role)}: ${r===1?"solo de emergencia":"no tiene ese rol"}.`});});
@@ -1104,7 +1121,7 @@ function renderPanel(){
     const cand=DATA.players.filter(p=>(ps.id==="POR")===(p.dem==="POR")).sort((a,b)=>score(b,s.role)-score(a,s.role));
     const plOpts=`<option value="">— Sin jugador —</option>`+cand.map(p=>{const rv=rating(p,s.role);const iv=idx(p,s.role);
       const tag=!avail(p)?" · no disponible":inXI.has(p.name)?" · ya en el once":"";
-      return `<option value="${esc(p.name)}"${p.name===s.player?" selected":""}>${esc(shortName(p.name))} · ${rv||"–"}${iv!=null?" · "+iv.toFixed(1):""}${tag}</option>`;}).join("");
+      return `<option value="${esc(p.name)}"${p.name===s.player?" selected":""}>${esc(shortName(p.name))} · ${rv||"–"}${iv!=null?" · "+iv.toFixed(1):""}${tag}</option>`;}).join("")+guestOpts(s.player,g=>inXI.has(g)&&g!==s.player?" · ya en el once":"");
     const myRels=S.links.filter(l=>l.includes(selPos)).map(([a,b])=>{const other=a===selPos?b:a;const op=S.pos.find(p=>p.id===other);const rel=relation(a,b);const on=L[other];
       return `<li><span class="sw ${rel.type==="comp"?"comp":rel.type==="clash"?"clash":rel.type==="inc"?"inc":"neu"}"></span><span><b>${op.lab}${on.player?" · "+esc(shortName(on.player)):""}</b> (${esc(ROLE_NAME[on.role]||on.role)}): ${esc(rel.text)}</span></li>`;}).join("");
     const alts=cand.filter(p=>avail(p)&&p.name!==s.player&&!inXI.has(p.name)&&rating(p,s.role)>=1).slice(0,4).map(p=>`<li><span>${esc(shortName(p.name))} <small class="muted">${esc(p.dem)}</small></span><span><span class="pill ${rCls(rating(p,s.role))}">${rating(p,s.role)}</span> <span class="muted" style="font-variant-numeric:tabular-nums">${idx(p,s.role)!=null?idx(p,s.role).toFixed(1):""}</span></span></li>`).join("");
@@ -1128,14 +1145,16 @@ function renderPanel(){
   html+=`<div><h3>Avisos del once</h3><ul class="warn">${W_.length?W_.map(w=>`<li><span class="dotw ${w.lvl}"></span><span>${w.t}</span></li>`).join(""):'<li><span class="dotw ok"></span><span>Sin avisos: cada uno en un rol que cumple, sin choques ni incompatibilidades.</span></li>'}</ul></div>`;
   panel.innerHTML=html;
   const sr=$("#selRole");if(sr)sr.addEventListener("change",e=>{L[selPos].role=e.target.value;save();render();});
-  const sp=$("#selPlayer");if(sp)sp.addEventListener("change",e=>{L[selPos].player=e.target.value||null;save();render();});
+  const sp=$("#selPlayer");if(sp)sp.addEventListener("change",e=>{const v=e.target.value;if(v==="__new"){const pos=selPos;e.target.value=L[pos].player||"";guestAsk(n=>{lu()[pos].player=n;save();render();});return;}L[selPos].player=v||null;save();render();});
   const sn=$("#selNote");if(sn)sn.addEventListener("change",e=>{setNote(selPos,e.target.value.trim());});
 }
 function renderSquad(){
   const L=lu();const inXI=new Set(Object.values(L).map(s=>s.player).filter(Boolean));
   $("#squad").innerHTML=DATA.players.map(p=>{const sr=new Set(SYS[sys].pos.flatMap(q=>q.roles));const best=Object.entries(p.ratings).filter(([k])=>sr.has(k)).sort((a,b)=>b[1]-a[1]||((idx(p,b[0])||0)-(idx(p,a[0])||0)))[0];
     const out=!avail(p);
-    return `<button type="button" class="chip${inXI.has(p.name)?" in":""}${out?" out":""}" data-p="${esc(p.name)}" aria-pressed="${out}" title="${out?"No disponible: pulsa para volver a contar con él":"Pulsa para marcarlo como no disponible"}"><span class="b" style="background:${best?rColor(best[1]):"var(--off)"}"></span>${esc(shortName(p.name))} <small>${best?esc(best[0]):"sin rol aquí"}</small></button>`;}).join("");
+    return `<button type="button" class="chip${inXI.has(p.name)?" in":""}${out?" out":""}" data-p="${esc(p.name)}" aria-pressed="${out}" title="${out?"No disponible: pulsa para volver a contar con él":"Pulsa para marcarlo como no disponible"}"><span class="b" style="background:${best?rColor(best[1]):"var(--off)"}"></span>${esc(shortName(p.name))} <small>${best?esc(best[0]):"sin rol aquí"}</small></button>`;}).join("")
+    +GUESTS.map(g=>`<span class="chip guest${inXI.has(g)?" in":""}"><span class="b" style="background:#9AA5B1"></span>${esc(g)} <small>otra cat.</small><button type="button" class="gdel" data-gdel="${esc(g)}" aria-label="Quitar a ${esc(g)}">×</button></span>`).join("")
+    +`<button type="button" class="chip gaddc" data-gadd>+ Otro jugador</button>`;
 }
 function renderBanner(){
   const b=$("#banner");b.hidden=false;
@@ -1225,14 +1244,14 @@ $("#btnResetPos").addEventListener("click",()=>{if(ph.pos[sys])delete ph.pos[sys
 $("#shapeBar").addEventListener("click",e=>{const k=e.target.closest("button")?.dataset.shape;if(!k)return;ph.shape433=k;savePh();render();});
 $("#shapeBar").addEventListener("change",e=>{if(e.target.id!=="upSel")return;ph.up433=e.target.value;savePh();render();});
 $("#btnImg").addEventListener("click",()=>openImg());
-$("#squad").addEventListener("click",e=>{const n=e.target.closest(".chip")?.dataset.p;if(!n)return;unavailable.has(n)?unavailable.delete(n):unavailable.add(n);save();render();});
+$("#squad").addEventListener("click",e=>{if(e.target.closest("[data-gadd]")){guestAsk(()=>render());return;}const gd=e.target.closest("[data-gdel]");if(gd){removeGuest(gd.dataset.gdel);render();return;}const n=e.target.closest(".chip")?.dataset.p;if(!n)return;unavailable.has(n)?unavailable.delete(n):unavailable.add(n);save();render();});
 // libro de plantilla: roles (Jornada) + atributos, datos y debilidades (Plantilla)
 function loadPlantillaWb(wb,force){
   if(!force&&typeof JUG!=="undefined"&&JUG&&JUG.edited){plPending=wb;return false;}
   const nd=parseWorkbook(wb);
   // se conservan las alineaciones y el reparto de ABP: solo se quitan los jugadores que ya no están
   const keep=DATA&&DATA.source==="excel"&&DATA.players&&nd.players.some(p=>DATA.players.some(q=>q.name===p.name));
-  DATA=nd;selPos=null;const has=n=>DATA.players.some(p=>p.name===n);
+  DATA=nd;selPos=null;const has=n=>DATA.players.some(p=>p.name===n)||GUESTS.includes(n);
   if(keep){Object.values(lineups||{}).forEach(L=>Object.values(L||{}).forEach(x=>{if(x&&x.player&&!has(x.player))x.player=null;}));
     Object.values(abp.asg||{}).forEach(A=>Object.keys(A||{}).forEach(k=>{if(A[k]&&!has(A[k]))A[k]=null;}));saveAbp();}
   else{lineups={};abp.asg={};saveAbp();}
@@ -1892,7 +1911,7 @@ function renderAbp(){if(!DATA)return;const pl=PL();const A=AS();
   const optsFor=s=>{const isPor=s.k==="por";const cand=DATA.players.filter(p=>(p.dem==="POR")===isPor).sort((a,b)=>abpScore(b,s.k)-abpScore(a,s.k));
     return `<option value="">— Sin jugador —</option>`+cand.map(p=>{const where=pl.slots.find(o=>o.id!==s.id&&A[o.id]===p.name);
       const tag=!avail(p)?" · no disponible":where?` · ahora ${KIND[where.k].n.toLowerCase()}`:xi&&!xi.has(p.name)?" · fuera del once":"";
-      return `<option value="${esc(p.name)}"${A[s.id]===p.name?" selected":""}>${esc(shortName(p.name))} · ${abpScore(p,s.k).toFixed(1)}${tag}</option>`;}).join("");};
+      return `<option value="${esc(p.name)}"${A[s.id]===p.name?" selected":""}>${esc(shortName(p.name))} · ${abpScore(p,s.k).toFixed(1)}${tag}</option>`;}).join("")+guestOpts(A[s.id],g=>{const where=pl.slots.find(o=>o.id!==s.id&&A[o.id]===g);return where?` · ahora ${KIND[where.k].n.toLowerCase()}`:xi&&!xi.has(g)?" · fuera del once":"";});};
   const rows=pl.slots.map(s=>{const K=KIND[s.k];return `<li class="arow${abp.sel===s.id?" sel":""}" data-slot="${s.id}"><span class="kd" style="background:${K.c};color:${K.ink||"#fff"}">${K.l}</span>
     <div><div class="t">${K.n}</div><div class="s">${esc(s.t)}</div></div><select data-slot="${s.id}" aria-label="Jugador para ${esc(K.n)}">${optsFor(s)}</select><button type="button" class="lk" data-lock="${s.id}" aria-pressed="${!!(abp.lock[pl.id]&&abp.lock[pl.id][s.id])}" title="Fijar: «Sugerir» no lo cambia">${(abp.lock[pl.id]&&abp.lock[pl.id][s.id])?"Fijo":"Fijar"}</button></li>`;}).join("");
   let det="";const ss=pl.slots.find(s=>s.id===abp.sel);
@@ -1911,7 +1930,7 @@ $("#abpSuggest").addEventListener("click",()=>{abpFillSuggest();saveAbp();render
 $("#abpSuggestAll").addEventListener("click",()=>{abpFillAll();saveAbp();renderAbp();});
 $("#abpOrig").addEventListener("click",()=>{abpFillOrig();saveAbp();renderAbp();});
 $("#abpClear").addEventListener("click",()=>{const A=AS();PL().slots.forEach(s=>{A[s.id]=null;});saveAbp();renderAbp();});
-$("#abpPanel").addEventListener("change",e=>{const s=e.target.closest("select[data-slot]");if(!s)return;abp.sel=s.dataset.slot;abpAssign(s.dataset.slot,s.value);});
+$("#abpPanel").addEventListener("change",e=>{const s=e.target.closest("select[data-slot]");if(!s)return;abp.sel=s.dataset.slot;if(s.value==="__new"){const sl=s.dataset.slot;renderAbp();guestAsk(n=>abpAssign(sl,n));return;}abpAssign(s.dataset.slot,s.value);});
 $("#abpPanel").addEventListener("click",e=>{const l=e.target.closest("[data-lock]");if(l){const pid=PL().id;abp.lock[pid]=abp.lock[pid]||{};abp.lock[pid][l.dataset.lock]=!abp.lock[pid][l.dataset.lock];saveAbp();renderAbp();return;}
   const b=e.target.closest("[data-pick]");if(b){abpAssign(abp.sel,b.dataset.pick);return;}
   if(e.target.closest("select"))return;const r=e.target.closest(".arow");if(!r)return;abp.sel=r.dataset.slot;saveAbp();renderAbp();});
