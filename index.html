@@ -251,6 +251,8 @@ ul.abpslots{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .arow select{font-size:13px;padding:6px 8px}
 .lk{font:600 12px var(--f-body);padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .lk[aria-pressed="true"]{background:var(--club);border-color:var(--club);color:#fff}
+.lk.lksrc{background:transparent;color:var(--muted);border-style:dashed;font-weight:500}
+.linkb{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;font:inherit;cursor:pointer}
 @media (max-width:520px){.arow{grid-template-columns:30px minmax(0,1fr) auto}.arow select{grid-column:1/3}}
 ul.cands{list-style:none;margin:0;padding:0;display:grid}
 ul.cands li{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;border-bottom:1px solid var(--line);padding:5px 0}
@@ -1788,9 +1790,20 @@ function loadPriv(){try{const s=JSON.parse(localStorage.getItem(LSV)||"null")||{
   [...PLAYS,...DPLAYS].forEach(pl=>{const o=PRIV.abpOrig[pl.id]||{},pr=PRIV.abpPref[pl.id]||{};pl.slots.forEach(sl=>{sl.orig=o[sl.id]||"";if(pr[sl.id])sl.pref=pr[sl.id];else delete sl.pref;});});}
 loadPriv();
 const LSA="pizarraAbp.v1";
-let abp={mode:"of",play:"p1",dplay:"d1",side:"R",dside:"L",xi:true,sel:null,asg:{},lock:{}},abpMsg="";
+let abp={mode:"of",play:"p1",dplay:"d1",side:"R",dside:"L",xi:true,sel:null,asg:{},lock:{},mem:{of:{},def:{}},pos:{of:{},def:{}},src:{}},abpMsg="",abpForgetArm=false;
+// abp.lock[jugada][puesto] = lo has puesto tú (Sugerir no lo cambia). abp.mem[modo][papel] = jugadores que has puesto en ese papel, el último primero.
 function saveAbp(){try{localStorage.setItem(LSA,JSON.stringify(abp))}catch(e){}}
-function loadAbp(){try{const s=JSON.parse(localStorage.getItem(LSA)||"null");if(s)abp={...abp,...s,asg:s.asg||{},lock:s.lock||{}};}catch(e){}}
+function loadAbp(){try{const s=JSON.parse(localStorage.getItem(LSA)||"null");if(s){abp={...abp,...s,asg:s.asg||{},lock:s.lock||{},mem:s.mem||{of:{},def:{}},pos:s.pos||{of:{},def:{}},src:s.src||{}};
+    if(!s.mem)abpSeedMem();}}catch(e){}}
+// primera vez: lo que ya tenías fijado cuenta como tu costumbre
+function abpSeedMem(){[["of",PLAYS],["def",DPLAYS]].forEach(([m,L])=>L.forEach(pl=>{const A=abp.asg[pl.id]||{},LK=abp.lock[pl.id]||{};
+  pl.slots.forEach(sl=>{if(LK[sl.id]&&A[sl.id])abpRemember(m,sl,A[sl.id]);});}));}
+function abpRemember(m,sl,name){if(!name||sl.k==="por")return;const M=abp.mem[m]||(abp.mem[m]={});const P_=abp.pos[m]||(abp.pos[m]={});
+  M[sl.k]=[name,...(M[sl.k]||[]).filter(n=>n!==name)].slice(0,8);P_[name+"|"+sl.k]={x:sl.x,y:sl.y};}
+function abpMine(pid,sid,on){abp.lock[pid]=abp.lock[pid]||{};if(on)abp.lock[pid][sid]=true;else delete abp.lock[pid][sid];
+  const S_=abp.src[pid]||(abp.src[pid]={});if(on)S_[sid]="man";else if(S_[sid]==="man")delete S_[sid];}
+// ¿sigue valiendo lo que pusiste? (disponible y, si se pide, en el once)
+function abpStill(n,xi){if(!n)return false;const p=P(n);if(p)return avail(p)&&(!xi||xi.has(n));return isGuest(n)&&(!xi||xi.has(n));}
 const MODE=()=>abp.mode==="def"?"def":"of";
 const LIST=()=>MODE()==="def"?DPLAYS:PLAYS;
 const curId=()=>MODE()==="def"?abp.dplay:abp.play;
@@ -1803,36 +1816,44 @@ function xiNames(){const L=lineups[sys];if(!L)return null;const n=Object.values(
 // coste de poner a p en el puesto s: cualidades + continuidad con las otras jugadas + pie del lanzador + mínimo en vigilancia
 const DEF_MIN=6.5;
 function footOf(p){const f=p?String(p.pie||"").trim().toUpperCase().charAt(0):"";return f==="D"||f==="I"?f:"";}
-function abpCost(pl,s,p){let v=abpScore(p,s.k);
+function abpCost(pl,s,p){let v=p.guest?0:abpScore(p,s.k);
+  {const L=((abp.mem[MODE()]||{})[s.k])||[];const r=L.indexOf(p.name);
+   if(r>=0){v+=50-8*Math.min(r,5);const q=(abp.pos[MODE()]||{})[p.name+"|"+s.k];if(q)v+=Math.max(0,4-Math.hypot(q.x-s.x,q.y-s.y)/8);}}
   let bad=false;
   if(s.k==="lanz"&&pl.swing){const f=footOf(p);if(f){const inn=(SIDE()==="R")===(f==="I");if((inn?"in":"out")===pl.swing)v+=0.5;else{v-=5;bad=true;}}}
   if(s.pref&&s.pref===p.name)v+=5;
   if(!bad)LIST().forEach(o=>{if(o.id===pl.id)return;const A2=abp.asg[o.id]||{};if(o.slots.some(x=>x.k===s.k&&A2[x.id]===p.name))v+=1;});
-  if(s.k==="def"&&abpScore(p,"def")<DEF_MIN)v-=10;
+  if(s.k==="def"&&!p.guest&&abpScore(p,"def")<DEF_MIN&&!((abp.mem[MODE()]||{}).def||[]).includes(p.name))v-=10;
   return -v;}
 function abpFillSuggest(){const pl=PL();const A=AS();const xi=abp.xi?xiNames():null;
   if(abp.xi&&!xi)abpMsg="No hay un once completo en «Alineación»: sugiero con toda la plantilla disponible.";
   const LK=(abp.lock&&abp.lock[pl.id])||{};
+  pl.slots.forEach(s=>{if(LK[s.id]&&!abpStill(A[s.id],xi))abpMine(pl.id,s.id,false);});
+  const SRC=abp.src[pl.id]=abp.src[pl.id]||{};
   const fixed=new Set(pl.slots.filter(s=>LK[s.id]&&A[s.id]).map(s=>A[s.id]));
   const field=pl.slots.filter(s=>s.k!=="por"&&!(LK[s.id]&&A[s.id]));
-  const pool=DATA.players.filter(p=>avail(p)&&p.dem!=="POR"&&!fixed.has(p.name)&&(!xi||xi.has(p.name)));
-  field.forEach(s=>{A[s.id]=null;});
+  const M=abp.mem[MODE()]||{};const known=new Set(Object.values(M).flat());
+  const pool=DATA.players.filter(p=>avail(p)&&p.dem!=="POR"&&!fixed.has(p.name)&&(!xi||xi.has(p.name)))
+    .concat(GUESTS.filter(g=>known.has(g)&&isGuest(g)&&!fixed.has(g)&&(!xi||xi.has(g))).map(g=>({name:g,guest:true})));
+  field.forEach(s=>{A[s.id]=null;delete SRC[s.id];});
   if(pool.length&&field.length){const cost=field.map(s=>pool.map(p=>abpCost(pl,s,p)));
     while(cost[0].length<field.length)cost.forEach(c=>c.push(1000));
-    const a=hungarian(cost);field.forEach((s,i)=>{A[s.id]=a[i]>=0&&pool[a[i]]?pool[a[i]].name:null;});}
+    const a=hungarian(cost);field.forEach((s,i)=>{const q=a[i]>=0?pool[a[i]]:null;A[s.id]=q?q.name:null;
+      if(q)SRC[s.id]=(M[s.k]||[]).includes(q.name)?"mem":"q";});}
   const gks=DATA.players.filter(p=>avail(p)&&p.dem==="POR").sort((a,b)=>((xi&&xi.has(b.name))?1:0)-((xi&&xi.has(a.name))?1:0)||abpScore(b,"por")-abpScore(a,"por"));
-  if(!(LK.por&&A.por))A.por=gks[0]?gks[0].name:null;
-  const lowDef=field.filter(s=>s.k==="def"&&A[s.id]&&abpScore(P(A[s.id]),"def")<DEF_MIN);
+  if(!(LK.por&&A.por)){A.por=gks[0]?gks[0].name:null;if(A.por)SRC.por="q";}
+  const lowDef=field.filter(s=>s.k==="def"&&A[s.id]&&SRC[s.id]==="q"&&abpScore(P(A[s.id]),"def")<DEF_MIN);
   if(lowDef.length)abpMsg=`No hay suficientes jugadores con ${DEF_MIN} o más en vigilancia: revisa la zona defensiva.`;}
 function abpFillAll(){const cur=curId();
   LIST().forEach(p=>{const A=abp.asg[p.id]||(abp.asg[p.id]={});const LK=(abp.lock&&abp.lock[p.id])||{};p.slots.forEach(s=>{if(!LK[s.id])A[s.id]=null;});});
   for(let pass=0;pass<2;pass++)LIST().forEach(p=>{setPlay(p.id);abpFillSuggest();});
   setPlay(cur);}
-function abpFillOrig(){const A=AS();PL().slots.forEach(s=>{A[s.id]=P(s.orig)?s.orig:null;});}
-function abpAssign(slotId,name){const A=AS();const prev=A[slotId]||null;
+function abpFillOrig(){const A=AS();const pid=PL().id;abp.lock[pid]={};const S_=abp.src[pid]={};PL().slots.forEach(s=>{A[s.id]=P(s.orig)?s.orig:null;if(A[s.id])S_[s.id]="orig";});}
+function abpAssign(slotId,name){const A=AS();const pl=PL();const prev=A[slotId]||null;const sl=id=>pl.slots.find(x=>x.id===id);
   const other=Object.keys(A).find(k=>k!==slotId&&A[k]&&A[k]===name);
-  if(other)A[other]=prev; // intercambio
-  A[slotId]=name||null;saveAbp();renderAbp();}
+  if(other){A[other]=prev;abpMine(pl.id,other,!!prev);if(prev&&sl(other))abpRemember(MODE(),sl(other),prev);} // intercambio
+  A[slotId]=name||null;abpMine(pl.id,slotId,!!name);if(name&&sl(slotId))abpRemember(MODE(),sl(slotId),name);
+  saveAbp();renderAbp();}
 function abpWarnings(){const pl=PL();const A=AS();const out=[];const xi=abp.xi?xiNames():null;const seen={};
   pl.slots.forEach(s=>{const n=A[s.id];const lab=KIND[s.k].n;
     if(!n){out.push({lvl:"warn",t:`<b>${lab}</b> sin jugador.`});return;}
@@ -1943,7 +1964,7 @@ function renderAbp(){if(!DATA)return;const pl=PL();const A=AS();
   if(DATA.source==="ejemplo"){b.className="banner";b.innerHTML=`<b>Plantilla de ejemplo.</b><span>Carga tu Excel de plantilla desde Inicio › «Cargar documentos» para rellenar las jugadas con tus jugadores.</span>`;}
   else if(!DATA.players.some(p=>p.alt)){b.className="banner";b.innerHTML=`<b>Vuelve a cargar el Excel de plantilla.</b><span>La versión guardada no tiene la altura ni las cualidades nuevas para el balón parado.</span>`;}
   else if(!hasQ){b.className="banner";b.innerHTML=`<b>Vuelve a cargar el Excel de plantilla.</b><span>La versión guardada no tiene las cualidades para el balón parado: ahora sugiero con los índices de rol.</span>`;}
-  else{b.className="banner ok";b.innerHTML=`<b>Sugerencias por cualidades</b><span>${hlp(`Pesan las cualidades de cada jugador y la altura, se mantiene a cada uno en el mismo papel entre jugadas, el lanzador se elige por el pie que pide la jugada y en vigilancia solo entra quien tenga 6,5 o más. Con «Fijar» dejas a un jugador en su puesto y «Sugerir» reparte el resto. Si eliges a uno que ya está en la jugada, se intercambian.`,"Cómo se sugieren")}</span>`;}
+  else{b.className="banner ok";b.innerHTML=`<b>Sugerencias por cualidades</b><span>${hlp(`Pesan las cualidades de cada jugador y la altura, se mantiene a cada uno en el mismo papel entre jugadas, el lanzador se elige por el pie que pide la jugada y en vigilancia solo entra quien tenga 6,5 o más. Lo que pones tú a mano se queda y la app aprende qué papel le das a cada uno (mira «Cómo funciona» en Jugadores).`,"Cómo se sugieren")}</span>`;}
   if(abpMsg){b.insertAdjacentHTML("beforeend",`<span class="err">${esc(abpMsg)}</span>`);abpMsg="";}
   // panel
   const xi=abp.xi?xiNames():null;
@@ -1952,7 +1973,9 @@ function renderAbp(){if(!DATA)return;const pl=PL();const A=AS();
       const tag=!avail(p)?" · no disponible":where?` · ahora ${KIND[where.k].n.toLowerCase()}`:xi&&!xi.has(p.name)?" · fuera del once":"";
       return `<option value="${esc(p.name)}"${A[s.id]===p.name?" selected":""}>${esc(shortName(p.name))} · ${abpScore(p,s.k).toFixed(1)}${tag}</option>`;}).join("")+guestOpts(A[s.id],g=>{const where=pl.slots.find(o=>o.id!==s.id&&A[o.id]===g);return where?` · ahora ${KIND[where.k].n.toLowerCase()}`:xi&&!xi.has(g)?" · fuera del once":"";});};
   const rows=pl.slots.map(s=>{const K=KIND[s.k];return `<li class="arow${abp.sel===s.id?" sel":""}" data-slot="${s.id}"><span class="kd" style="background:${K.c};color:${K.ink||"#fff"}">${K.l}</span>
-    <div><div class="t">${K.n}</div><div class="s">${esc(s.t)}</div></div><select data-slot="${s.id}" aria-label="Jugador para ${esc(K.n)}">${optsFor(s)}</select><button type="button" class="lk" data-lock="${s.id}" aria-pressed="${!!(abp.lock[pl.id]&&abp.lock[pl.id][s.id])}" title="Fijar: «Sugerir» no lo cambia">${(abp.lock[pl.id]&&abp.lock[pl.id][s.id])?"Fijo":"Fijar"}</button></li>`;}).join("");
+    <div><div class="t">${K.n}</div><div class="s">${esc(s.t)}</div></div><select data-slot="${s.id}" aria-label="Jugador para ${esc(K.n)}">${optsFor(s)}</select>${(()=>{const mine=!!(abp.lock[pl.id]&&abp.lock[pl.id][s.id]&&A[s.id]);const src=(abp.src[pl.id]||{})[s.id];
+      const lab=mine?"Tuyo":!A[s.id]?"":src==="mem"?"Costumbre":src==="orig"?"Dibujo":"Cualidades";
+      return lab?`<button type="button" class="lk${mine?"":" lksrc"}" data-lock="${s.id}" aria-pressed="${mine}" title="${mine?"Lo has puesto tú: «Sugerir» no lo cambia. Toca para soltarlo.":src==="mem"?"Sale de lo que sueles poner tú en este papel. Toca para quedártelo.":"Sale de las cualidades. Toca para quedártelo."}">${lab}</button>`:"";})()}</li>`;}).join("");
   let det="";const ss=pl.slots.find(s=>s.id===abp.sel);
   if(ss){const K=KIND[ss.k];const pool=DATA.players.filter(p=>avail(p)&&((p.dem==="POR")===(ss.k==="por"))&&(!xi||xi.has(p.name))).sort((a,b)=>abpScore(b,ss.k)-abpScore(a,ss.k)).slice(0,5);
     det=`<div class="pcard"><div class="meta"><span class="pill" style="background:${K.c};color:${K.ink||"#fff"}">${K.n}</span>${K.q?`<span>Pesa: ${K.q}</span>`:""}</div><div class="note">${esc(ss.t)}</div>
@@ -1961,16 +1984,19 @@ function renderAbp(){if(!DATA)return;const pl=PL();const A=AS();
   $("#abpPanel").innerHTML=`<div><h2>${esc(pl.n.replace(/^\d · /,""))}</h2><div class="meta" style="margin-top:6px"><span class="pill ghost">${pl.sigLab||"Señal"}: ${esc(pl.sig)}</span><span class="pill ghost">${pl.def?"Córner en contra · ":""}${SIDE()==="R"?"desde la derecha":"desde la izquierda"}</span>${pl.def?"":`<span class="pill ghost">${(()=>{const w=abpSwing();return `Balón ${w.s==="in"?"cerrado":"abierto"}${w.f==="I"?" · zurdo":w.f==="D"?" · diestro":w.f==="A"?" · ambidiestro":""}`;})()}</span>`}</div></div>
     <p class="note" style="margin:0">${esc(pl.idea)}${pl.def?"":" Siempre uno en la frontal y dos en zona defensiva."}</p>
     ${W_.length?`<ul class="warn">${W_.map(w=>`<li><span class="dotw ${w.lvl}"></span><span>${w.t}</span></li>`).join("")}</ul>`:`<ul class="warn"><li><span class="dotw ok"></span><span>Jugada completa: cada uno en un puesto.</span></li></ul>`}
-    ${det}<div><h3>Jugadores</h3><ul class="abpslots">${rows}</ul></div>`;}
+    ${det}<div><h3>Jugadores ${hlp(`Lo que pones tú a mano queda como <b>Tuyo</b>: «Sugerir» no lo toca, salvo que ese jugador no esté disponible (o no esté en el once, si lo has marcado). Además la app lo apunta: en las demás jugadas pone a cada uno en el papel que le diste, si esa jugada lo tiene, y del mismo lado cuando hay dos iguales (dos vigilancias, dos zonas…). Si el que sueles poner no está, va el siguiente que hayas usado en ese papel; y si no has puesto a nadie, por cualidades. A favor y en contra se aprenden por separado. Pulsa «Sugerir todas» para llevarlo a todas las jugadas de una vez.`,"Cómo funciona")}</h3><ul class="abpslots">${rows}</ul>
+      ${Object.keys(abp.mem[MODE()]||{}).length?`<p class="phint" style="margin:10px 0 0"><button type="button" class="linkb" data-abp-forget>${abpForgetArm?"¿Seguro? Toca otra vez":"Olvidar los papeles aprendidos ("+(MODE()==="def"?"en contra":"a favor")+")"}</button></p>`:""}</div>`;abpForgetArm=false;}
 $("#abpPlays").addEventListener("click",e=>{const k=e.target.closest("button")?.dataset.play;if(!k)return;setPlay(k);abp.sel=null;saveAbp();renderAbp();});
 $("#abpSide").addEventListener("click",e=>{const k=e.target.closest("button")?.dataset.side;if(!k)return;if(MODE()==="def")abp.dside=k;else abp.side=k;saveAbp();renderAbp();});
 $("#abpXI").addEventListener("change",e=>{abp.xi=e.target.checked;saveAbp();renderAbp();});
 $("#abpSuggest").addEventListener("click",()=>{abpFillSuggest();saveAbp();renderAbp();});
 $("#abpSuggestAll").addEventListener("click",()=>{abpFillAll();saveAbp();renderAbp();});
 $("#abpOrig").addEventListener("click",()=>{abpFillOrig();saveAbp();renderAbp();});
-$("#abpClear").addEventListener("click",()=>{const A=AS();PL().slots.forEach(s=>{A[s.id]=null;});saveAbp();renderAbp();});
+$("#abpClear").addEventListener("click",()=>{const A=AS();const pid=PL().id;PL().slots.forEach(s=>{A[s.id]=null;});abp.lock[pid]={};abp.src[pid]={};saveAbp();renderAbp();});
 $("#abpPanel").addEventListener("change",e=>{const s=e.target.closest("select[data-slot]");if(!s)return;abp.sel=s.dataset.slot;if(s.value==="__new"){const sl=s.dataset.slot;renderAbp();guestAsk(n=>abpAssign(sl,n));return;}abpAssign(s.dataset.slot,s.value);});
-$("#abpPanel").addEventListener("click",e=>{const l=e.target.closest("[data-lock]");if(l){const pid=PL().id;abp.lock[pid]=abp.lock[pid]||{};abp.lock[pid][l.dataset.lock]=!abp.lock[pid][l.dataset.lock];saveAbp();renderAbp();return;}
+$("#abpPanel").addEventListener("click",e=>{const l=e.target.closest("[data-lock]");if(l){const pl=PL(),sid=l.dataset.lock,A=AS();const on=!(abp.lock[pl.id]&&abp.lock[pl.id][sid]);
+    abpMine(pl.id,sid,on);if(on&&A[sid]){const sl=pl.slots.find(x=>x.id===sid);if(sl)abpRemember(MODE(),sl,A[sid]);}else if(!on&&A[sid]){(abp.src[pl.id]=abp.src[pl.id]||{})[sid]="q";}saveAbp();renderAbp();return;}
+  const fg=e.target.closest("[data-abp-forget]");if(fg){if(!abpForgetArm){abpForgetArm=true;fg.textContent="¿Seguro? Toca otra vez";return;}abpForgetArm=false;abp.mem[MODE()]={};abp.pos[MODE()]={};saveAbp();renderAbp();return;}
   const b=e.target.closest("[data-pick]");if(b){abpAssign(abp.sel,b.dataset.pick);return;}
   if(e.target.closest("select"))return;const r=e.target.closest(".arow");if(!r)return;abp.sel=r.dataset.slot;saveAbp();renderAbp();});
 
