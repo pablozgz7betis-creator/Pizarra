@@ -4,7 +4,7 @@ const LSF="pizarraFis.v1";
 let FIS=null,fisColT="t10",fisColD="",fisSub="tests",fisToma="",fisSel="",fisWk=null,fisMsg="",fisProto=false,fisSeeded=false;
 const fisEmpty=()=>({v:1,tomas:{ini:{fecha:""},nav:{fecha:""},abr:{fecha:""}},tests:{},rpe:{}});
 function loadFis(){FIS=fisEmpty();fisSeeded=false;
-  try{const s=JSON.parse(localStorage.getItem(LSF)||"null");if(s&&typeof s==="object"){FIS.tomas={...FIS.tomas,...(s.tomas||{})};FIS.tests=s.tests||{};FIS.rpe=s.rpe||{};}}catch(e){}
+  try{const s=JSON.parse(localStorage.getItem(LSF)||"null");if(s&&typeof s==="object"){FIS.tomas={...FIS.tomas,...(s.tomas||{})};FIS.tests=s.tests||{};FIS.rpe=s.rpe||{};FIS.cam=s.cam||{};}}catch(e){}
   // si aún no hay tests guardados, se enseñan los de la ficha (la toma inicial del Excel) sin escribir nada hasta que se edite
   if(!Object.keys(FIS.tests).length&&typeof JUG!=="undefined"&&JUG&&JUG.players){Object.entries(JUG.players).forEach(([m,j])=>{FIS_T.forEach(T=>{const v=T.fi&&j.fi?j.fi[T.fi]:null;
     if(v!=null){((FIS.tests[m]=FIS.tests[m]||{})[T.k]={ini:v});fisSeeded=true;}});});}}
@@ -141,7 +141,7 @@ function fisTestsHtml(){const ms=fisPlayers();if(fisSel&&!ms.includes(fisSel))fi
   const mean=(T,tt)=>{const v=field.map(m=>fisV(m,T.k,tt)).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;};
   const best=T=>{const v=field.map(m=>[m,fisV(m,T.k,t)]).filter(([,x])=>x!=null).sort((a,b)=>(a[1]-b[1])*T.dir*-1);return v.length?`${esc(shortName(v[0][0]))} <small class="muted">${fisF(v[0][1],T.dec)}</small>`:"–";};
   const prevT=t==="nav"?"ini":t==="abr"?(fisTomaHas("nav")?"nav":"ini"):"";
-  return `${fisSel?fisDetHtml(fisSel):""}
+  return `${fisSel?fisDetHtml(fisSel):""}${typeof fcHtml==="function"?fcHtml(t):""}
   <section class="card fsbat"><div class="adh"><div><div class="kicker">Batería de tests</div><h2>Toma ${esc(tn[3])}</h2></div>
       <div class="seg" role="group" aria-label="Toma">${FIS_TOMAS.map(([k,n])=>`<button type="button" data-ft="${k}" aria-pressed="${t===k}"${fisTomaHas(k)?"":` class="empty" title="Sin datos todavía"`}>${n}</button>`).join("")}</div></div>
     <div class="fsmeta"><label class="plf"><span>Fecha de la toma</span><input class="txtin" type="date" data-tf="${t}" value="${esc((FIS.tomas[t]||{}).fecha||"")}"></label>
