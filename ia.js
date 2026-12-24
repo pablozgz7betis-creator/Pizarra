@@ -10,10 +10,18 @@ const saveIa=()=>{try{localStorage.setItem(LSIA,JSON.stringify(IAS));}catch(e){}
 function loadEjx(){try{const s=JSON.parse(localStorage.getItem(LSEX)||"null");EJX=s&&Array.isArray(s.items)?s:{items:[]};}catch(e){EJX={items:[]};}}
 const saveEjx=()=>{try{localStorage.setItem(LSEX,JSON.stringify(EJX));}catch(e){}};
 // los de la app se suman a la BBDD; si el Excel ya trae uno con el mismo nombre (ya lo pegaste), manda el del Excel y el de la app se retira
+// (24-dic) dos ejercicios fijos para poder apuntar esos días en la sesión (y sus ausencias): los tests físicos y el partido lúdico.
+// No están en el Excel ni se recomiendan; se añaden a la sesión con el «+» como cualquier otro.
+const EJ_FIJOS=[
+ {id:"TF01",nombre:"Tests físicos",estado:"Completa",tipo:"Test físico",escala:"Individual",formato:"Por estaciones",md:"",momento:"",principio:"",total:50,cf:"Media-Alta",cc:"Baja",ce:"Media",
+  desc:"Batería de la toma: 10 y 30 m, agilidad T, salto horizontal, Demi-Cooper 6′ y abdominales 60″. Se apuntan en Físico › Tests › «Pasar un test».",obj:"Medir la condición física y compararla con la toma anterior.",normas:"",puntos:"",material:"Conos, cinta métrica, cronómetro (el de la app)",ticket:""},
+ {id:"PL01",nombre:"Partido lúdico (con los que haya)",estado:"Completa",tipo:"Lúdico / Desconexión",escala:"Colectiva",formato:"Continuo",md:"",momento:"",principio:"",total:20,cf:"Media",cc:"Media",ce:"Baja",
+  desc:"Partido normal con los que haya, sin condiciones: equipos equilibrados, reglas de partido y a jugar.",obj:"Disfrutar y soltar, sobre todo después de una sesión exigente o de tests.",normas:"Sin condiciones.",puntos:"",material:"Petos, balones, 2 porterías",ticket:""}];
 function ejxMerge(){if(!EJ||!EJ.items)return;EJ.items=EJ.items.filter(x=>!x.app);const byName=new Map(EJ.items.map(x=>[norm(x.nombre),x.id]));
   if(EJ.source==="excel"){const gone=EJX.items.filter(x=>byName.has(norm(x.nombre)));
     if(gone.length){ejxRemap(new Map(gone.map(x=>[x.id,byName.get(norm(x.nombre))])));EJX.items=EJX.items.filter(x=>!byName.has(norm(x.nombre)));saveEjx();}}
-  EJX.items.forEach(x=>{if(!EJ.items.some(y=>y.id===x.id))EJ.items.push({...x,app:true,usos:x.usos||[]});});}
+  EJX.items.forEach(x=>{if(!EJ.items.some(y=>y.id===x.id))EJ.items.push({...x,app:true,usos:x.usos||[]});});
+  EJ_FIJOS.forEach(x=>{if(!EJ.items.some(y=>y.id===x.id))EJ.items.push({...x,app:true,fijo:true,usos:[]});});}
 function ejxReload(){loadEjx();ejxMerge();}
 // el ejercicio de la app que el Excel ya trae (mismo nombre) se retira: sus sesiones, borradores y dibujo pasan al ID del Excel (17-dic)
 function ejxRemap(M){if(!M||!M.size)return;const sw=a=>Array.isArray(a)?a.map(i=>M.get(i)||i):a;let cs=false,cd=false;
@@ -45,7 +53,7 @@ function iaPrompt(){const S=IA;const g=S.n!=null?mcGet(S.n):null;const T=g&&MC_T
   const SK={sistema:"Sistema",presion:"Su presión",construyen:"Cómo construyen",pivote:"Su pivote",atacan:"Atacan por",abp:"ABP",clave:"Jugadores clave",duele:"Nos puede doler"};
   const scout=sc?Object.keys(SK).filter(k=>sc[k]).map(k=>`${SK[k]}: ${sc[k]}`).join(" · "):"";
   const hasJ=g&&/^J\d+$/.test(g.W.jor||"")&&!stcRetirado(g.W.rival);
-  const lista=(EJ&&EJ.items||[]).map(x=>`${x.id} · ${x.nombre}`).join("\n");
+  const lista=(EJ&&EJ.items||[]).filter(x=>!x.fijo).map(x=>`${x.id} · ${x.nombre}`).join("\n");
   return `Eres el preparador físico y el entrenador asistente de un Juvenil B (sub-19, Primera Juvenil, Aragón) que trabaja con periodización táctica. Propón 3 ejercicios NUEVOS para un bloque concreto de una sesión.
 
 EQUIPO
@@ -175,10 +183,12 @@ const EJX_COLS=["ID","Nombre del ejercicio","Fecha creación","Fuente / Autor","
 function ejxNextEj(){let mx=0;(EJ&&EJ.items||[]).forEach(x=>{const m=/^EJ(\d+)$/.exec(x.id||"");if(m)mx=Math.max(mx,+m[1]);});return "EJ"+String(mx+1).padStart(3,"0");}
 function ejxRow(x){const id=ejxNextEj();return {id,row:EJX_COLS.map(h=>{const k=EJ_HEAD[h];let v=k==="id"?id:["fechas","ultima","veces","eficacia","notas"].includes(k)?"":x[k];v=v==null?"":String(v);
   return /[\t\n"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join("\t")};}
-function ejxDetailHtml(x){if(!x||!x.app)return "";const vb=(String(x.nombre||"").match(/\(variante de ([A-Z]{2}\d{3})\)/)||[])[1];
+function ejxDetailHtml(x){if(!x||!x.app)return "";
+  if(x.fijo)return `<div class="banner ok iadet"><b>Ejercicio fijo de la app.</b><span>Sirve para apuntar en la sesión ${x.id==="TF01"?"el día de tests (y quién faltó)":"el partido lúdico de final de sesión"}. No está en el Excel ni sale en las recomendaciones.</span>${x.id==="TF01"?`<span class="dibacts"><button type="button" class="btn" data-ejx-fis>Abrir Físico › Pasar un test</button></span>`:""}</div>`;const vb=(String(x.nombre||"").match(/\(variante de ([A-Z]{2}\d{3})\)/)||[])[1];
   return `<div class="banner ok iadet"><b>Creado en la app${x.fuente?` · ${esc(x.fuente)}`:""}.</b><span>${vb?`Es una variante de ${esc(vb)}: en el Excel va en la columna «Variantes» de ese ejercicio. Aquí se queda como ejercicio propio para poder ponerlo en las sesiones.`:`No está en el Excel de la BBDD. Cópialo como fila y pégalo al final de la hoja «Base de Datos»: cuando vuelvas a cargar el Excel, este se retira solo y sus sesiones y su dibujo pasan al del Excel.`}</span>
   <span class="dibacts">${x.estado==="Revisar"?`<button type="button" class="btn" data-ejx-ok="${esc(x.id)}">Dar por revisado</button>`:""}<button type="button" class="btn" data-ejx-row="${esc(x.id)}">Copiar fila para el Excel</button><button type="button" class="btn" data-ejx-del="${esc(x.id)}">Borrar de la app</button></span><span class="toast" id="ejxToast"></span></div>`;}
 (()=>{const dt=$("#ejDetail");if(!dt)return;dt.addEventListener("click",e=>{
+  if(e.target.closest("[data-ejx-fis]")){if(typeof fisSub!=="undefined")fisSub="tests";setTab("fisico");window.scrollTo({top:0});return;}
   const ok=e.target.closest("[data-ejx-ok]");if(ok){const it=EJX.items.find(x=>x.id===ok.dataset.ejxOk);if(it){it.estado="Completa";saveEjx();ejxMerge();saveEj();renderEj();}return;}
   const rw=e.target.closest("[data-ejx-row]");if(rw){const x=EJ.items.find(y=>y.id===rw.dataset.ejxRow);if(x){const r=ejxRow(x);copyText(r.row,"#ejxToast",`Copiada como ${r.id}: pégala en la primera fila libre de «Base de Datos»`);}return;}
   const dl=e.target.closest("[data-ejx-del]");if(dl){const id=dl.dataset.ejxDel;EJX.items=EJX.items.filter(x=>x.id!==id);saveEjx();ejxMerge();sess.items=sess.items.filter(i=>i!==id);if(ejSel===id)ejSel=null;saveEj();renderEj();}});})();

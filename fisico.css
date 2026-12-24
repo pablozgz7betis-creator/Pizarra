@@ -151,3 +151,6 @@
 .fcint{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 9px;border:1px solid var(--line);border-radius:999px;font-variant-numeric:tabular-nums}
 .fcint button{border:0;background:none;color:var(--muted);font-size:15px;line-height:1;padding:0 4px;cursor:pointer}
 .fcbest{margin-left:auto;font-size:13px}
+.fclast{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--nat);border-radius:10px;font-size:14px;font-variant-numeric:tabular-nums}
+.fclast .btn{font-size:13px;padding:5px 10px}
+.fcwarn{margin:0}

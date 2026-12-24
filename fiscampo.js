@@ -8,6 +8,8 @@ let fcK="",fcSel="",fcPhase="run",fcArm=false,fcClk=null,fcIv=0,fcAC=null,fcWL=n
 const FC_DUR={cooper:360,abs:60};
 const FC_MARKS={cooper:[[180,2],[300,2]],abs:[[30,1],[55,1],[56,1],[57,1],[58,1],[59,1]]};
 const FC_INT={t30:2,agi:2}; // intentos por jugador (protocolo: mejor de 2)
+// (24-dic) por debajo de esto no es un tiempo, es un toque doble o una prueba: no se guarda. Récords de élite: T ≈ 8,5″, 30 m ≈ 3,6″, 10 m ≈ 1,5″
+const FC_MIN={agi:7,t30:3.2,t10:1.2};let fcLast=null,fcMsg="",fcStopAt=0;
 const FC_TABS=[["cooper","Demi-Cooper"],["abs","Abdominales"],["agi","Agilidad"],["t30","10 y 30 m"]];
 const fcCam=()=>{const c=FIS.cam=FIS.cam||{};c.coop=c.coop||{};c.int=c.int||{};return c;};
 const fcT=()=>fisToma||fisDefToma();
@@ -71,14 +73,16 @@ function fcNext(t,cur){const k=fcK;const ms=fcOrder().filter(m=>!fcAus(m));if(!m
 function fcSwHtml(t){const k=fcK;const T=fisT(k);const ms=fcOrder();if(!fcSel||!ms.includes(fcSel))fcSel=fcNext(t,"");
   const run=fcClk&&fcClk.k==="sw";const I=fcInts(t,fcSel,k);const n=FC_INT[k]||2;const best=fisV(fcSel,k,t);const b10=k==="t30"?fisV(fcSel,"t10",t):null;
   const opt=m=>{const L=fcInts(t,m,k).length;return `<option value="${esc(m)}"${m===fcSel?" selected":""}>${esc(shortName(m))}${L?` · ${L} de ${n}`:""}${fcAus(m)?" · falta hoy":""}</option>`;};
-  return `<div class="fcrow"><label class="plf"><span>Jugador</span><select class="txtin" data-fcsel${run?" disabled":""}>${ms.map(opt).join("")}</select></label>
+  const last=fcLast&&fcLast.k===k?`<div class="fclast"><span>Guardado: <b>${esc(shortName(fcLast.m))}</b> ${fisF(fcLast.t,2)} s${fcLast.s!=null?` · 10 m ${fisF(fcLast.s,2)}`:""}</span><button type="button" class="btn" data-fclastdel>Borrar este tiempo</button></div>`:"";
+  const warn=fcMsg?`<div class="banner warn fcwarn">${fcMsg}</div>`:"";
+  return `${warn}${last}<div class="fcrow"><label class="plf"><span>Jugador</span><select class="txtin" data-fcsel${run?" disabled":""}>${ms.map(opt).join("")}</select></label>
       <button type="button" class="btn" data-fcnext${run?" disabled":""}>Siguiente</button></div>
     <div class="fcsww"><div class="fcbig" id="fcClock">${fcClockText("sw")}</div><div class="muted fcsub" id="fcClockSub">${fcClockSub("sw")}</div></div>
     <button type="button" class="fcsw${run?" on":""}" data-fcsw>${run?"Llegada":`Salida · ${esc(shortName(fcSel))}`}</button>
     ${run?`<div class="row fcacts">${k==="t30"?`<button type="button" class="btn" data-fcsplit>Paso por 10 m</button>`:""}<button type="button" class="btn" data-fcnulo>Nulo (no cuenta)</button></div>`:""}
     <div class="fcints"><b>${esc(shortName(fcSel))}</b> · ${I.length?I.map((a,i)=>`<span class="fcint">${i+1}º ${fisF(a.t,2)} s${a.s!=null?` <small>(10 m ${fisF(a.s,2)})</small>`:""}<button type="button" data-fcdel="${i}" aria-label="Borrar el intento ${i+1}" title="Borrar este intento">×</button></span>`).join(""):`<span class="muted">sin intentos</span>`}
       ${best!=null?`<span class="fcbest">En la tabla: <b>${fisF(best,T.dec)} s</b>${b10!=null?` · 10 m ${fisF(b10,2)} s`:""}</span>`:""}</div>
-    <p class="muted fcnote">Mejor de ${n}: en la tabla va el mejor intento. Al parar pasa solo al siguiente que le falten intentos.${k==="t30"?" «Paso por 10 m» toma el parcial del mismo esprint.":""} Con el cronómetro del móvil el margen es de 0,1-0,2 s: que cronometre siempre la misma persona, desde la llegada.</p>`;}
+    <p class="muted fcnote">Mejor de ${n}: en la tabla va el mejor intento. Al parar pasa solo al siguiente que le falten intentos.${k==="t30"?" «Paso por 10 m» toma el parcial del mismo esprint.":""} Con el cronómetro del móvil el margen es de 0,1-0,2 s: que cronometre siempre la misma persona, desde la llegada. Un tiempo imposible (por debajo de ${fisF(FC_MIN[k],1)} s) no se guarda.</p>`;}
 
 // ---------------------------------------------------------------- guardar
 function fcCoopSave(t,m){const c=fcCam();const C=c.coop[t]=c.coop[t]||{};const o=C[m]=C[m]||{v:0,x:0};
@@ -90,12 +94,15 @@ function fcBest(t,m,k,had10){const L=fcInts(t,m,k);fisSet(m,k,t,L.length?Math.ro
   // salida y llegada al apoyar el dedo, no al levantarlo: el cronómetro arranca y para en el mismo gesto
   box.addEventListener("pointerdown",e=>{const b=e.target.closest("[data-fcsw],[data-fcsplit]");if(!b||b.disabled)return;e.preventDefault();const now=performance.now();const t=fcT();if(!fisToma)fisToma=t;
     if(b.dataset.fcsplit!=null){if(fcClk&&fcClk.k==="sw"){fcClk.split=(now-fcClk.start)/1000;fcBeep(880,.08);fcTick();}return;}
-    if(!fcClk){if(!fcSel)return;fcClk={k:"sw",start:now,split:null,m:fcSel};fcBeep(990,.08);fcRun(true);renderFisico();return;}
-    if(fcClk.k!=="sw")return;const c=fcClk;fcClk=null;fcRun(false);const tt=Math.round((now-c.start)/10)/100;
-    const k=fcK;const T=fcCam().int[t]=fcCam().int[t]||{};const P=T[c.m]=T[c.m]||{};(P[k]=P[k]||[]).push(k==="t30"&&c.split!=null?{t:tt,s:Math.round(c.split*100)/100}:{t:tt});
-    fcBest(t,c.m,k,false);fcBeep(660,.12);fcSel=fcNext(t,c.m);renderFisico();});
+    if(!fcClk){if(!fcSel||now-fcStopAt<700)return; // un rebote del dedo justo al parar no arranca otra carrera
+      fcClk={k:"sw",start:now,split:null,m:fcSel};fcMsg="";fcLast=null;fcBeep(990,.08);fcRun(true);renderFisico();return;}
+    if(fcClk.k!=="sw")return;const c=fcClk;fcClk=null;fcRun(false);fcStopAt=now;const tt=Math.round((now-c.start)/10)/100;const k=fcK;
+    if(tt<FC_MIN[k]){fcMsg=`<b>No se ha guardado: ${fisF(tt,2)} s.</b> Es imposible en ${esc(fisT(k).n)} (por debajo de ${fisF(FC_MIN[k],1)} s): ¿un toque doble? Que repita ${esc(shortName(c.m))}.`;fcSel=c.m;fcBeep(330,.3);renderFisico();return;}
+    const sp=k==="t30"&&c.split!=null&&c.split>=FC_MIN.t10&&c.split<tt?Math.round(c.split*100)/100:null;
+    const T=fcCam().int[t]=fcCam().int[t]||{};const P=T[c.m]=T[c.m]||{};(P[k]=P[k]||[]).push(sp!=null?{t:tt,s:sp}:{t:tt});
+    fcBest(t,c.m,k,false);fcBeep(660,.12);fcLast={m:c.m,k,t:tt,s:sp,i:P[k].length-1};fcMsg="";fcSel=fcNext(t,c.m);renderFisico();});
   box.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const t=fcT();
-    if(b.dataset.fck){if(fcClk){fisMsg="Para el reloj antes de cambiar de test.";renderFisico();return;}fcK=fcK===b.dataset.fck?"":b.dataset.fck;fcSel="";fcPhase="run";fcArm=false;renderFisico();return;}
+    if(b.dataset.fck){if(fcClk){fisMsg="Para el reloj antes de cambiar de test.";renderFisico();return;}fcK=fcK===b.dataset.fck?"":b.dataset.fck;fcSel="";fcPhase="run";fcArm=false;fcLast=null;fcMsg="";renderFisico();return;}
     if(b.dataset.fcgo){const k=b.dataset.fcgo;if(fcClk&&fcClk.k===k){fcClk=null;fcRun(false);renderFisico();return;}if(fcClk)return;
       if(!fisToma)fisToma=t;fcBeep(660,.01);fcClk={k,start:performance.now()+3000,dur:FC_DUR[k],f:new Set()};if(k==="cooper")fcPhase="run";fcRun(true);renderFisico();return;}
     if(b.dataset.fcph){fcPhase=b.dataset.fcph;renderFisico();return;}
@@ -109,10 +116,13 @@ function fcBest(t,m,k,had10){const L=fcInts(t,m,k);fisSet(m,k,t,L.length?Math.ro
     if(b.dataset.fcreset!=null){if(!fcArm){fcArm=true;b.textContent="¿Seguro? Toca otra vez";setTimeout(()=>{if(fcArm){fcArm=false;renderFisico();}},4000);return;}
       fcArm=false;const c=fcCam();const C=c.coop[t]||{};Object.keys(C).forEach(m=>fisSet(m,"cooper",t,null));delete c.coop[t];Object.keys(fcTap).forEach(m=>delete fcTap[m]);fcPhase="run";saveFis();renderFisico();return;}
     if(b.dataset.fcnext!=null){fcSel=fcNext(t,fcSel);renderFisico();return;}
-    if(b.dataset.fcnulo!=null){fcClk=null;fcRun(false);renderFisico();return;}
-    if(b.dataset.fcdel!=null){const k=fcK;const L=fcInts(t,fcSel,k);const i=+b.dataset.fcdel;if(!L[i])return;const had10=L.some(a=>a.s!=null);L.splice(i,1);fcBest(t,fcSel,k,had10);renderFisico();return;}});
+    if(b.dataset.fcnulo!=null){const c=fcClk;fcClk=null;fcRun(false);if(c&&c.m)fcSel=c.m;renderFisico();return;}
+    if(b.dataset.fclastdel!=null&&fcLast){const L=fcInts(t,fcLast.m,fcLast.k);const had10=L.some(a=>a.s!=null);const i=L.findIndex((a,j)=>j===fcLast.i&&a.t===fcLast.t);
+      if(i>=0){L.splice(i,1);fcBest(t,fcLast.m,fcLast.k,had10);}fcSel=fcLast.m;fcLast=null;renderFisico();return;}
+    if(b.dataset.fcdel!=null){const k=fcK;const L=fcInts(t,fcSel,k);const i=+b.dataset.fcdel;if(!L[i])return;const had10=L.some(a=>a.s!=null);L.splice(i,1);
+      if(fcLast&&fcLast.m===fcSel&&fcLast.k===k)fcLast=null;fcBest(t,fcSel,k,had10);renderFisico();return;}});
   box.addEventListener("change",e=>{const el=e.target;const t=fcT();
-    if(el.dataset.fcsel!=null){fcSel=el.value;renderFisico();return;}
+    if(el.dataset.fcsel!=null){fcSel=el.value;fcMsg="";renderFisico();return;}
     if(el.dataset.fclap!=null){const v=Math.round(+el.value);const c=fcCam();c.lap=v>0?v:null;if(!fisToma)fisToma=t;Object.keys(c.coop[t]||{}).forEach(m=>fcCoopSave(t,m));saveFis();renderFisico();return;}
     if(el.dataset.fcx!=null){const m=el.dataset.fcx;const v=Math.max(0,Math.round(+el.value||0));const c=fcCam();const C=c.coop[t]=c.coop[t]||{};const o=C[m]=C[m]||{v:0,x:0};o.x=v;if(!fisToma)fisToma=t;fcCoopSave(t,m);
       const tile=el.closest(".fct");const s=tile&&tile.querySelector(".fcv");if(s)s.textContent=fcCoopTxt(o,c.lap);return;}});

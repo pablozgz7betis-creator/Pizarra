@@ -155,7 +155,7 @@ function ptStatus(cur){if(ptCache&&ptCache.cur===cur&&Date.now()-ptCache.t<800)r
 
 // ---------------------------------------------------------------- recomendador: 3 opciones por bloque y la combinación que mejor encaja por cargas
 const PT_SLOT=[["ini","Inicio","Activación con contenido"],["pri","Principal","La tensión del día con el principio"],["fin","Final","Partido o tarea competitiva"]];
-function ptSlotOk(x,k,md,micro){const t=norm([x.tipo,x.formato].join(" "))+" | "+norm(x.nombre);const cf=lv(x.cf);if(/^test/.test(norm(x.tipo)))return false;
+function ptSlotOk(x,k,md,micro){if(x.fijo)return false;const t=norm([x.tipo,x.formato].join(" "))+" | "+norm(x.nombre);const cf=lv(x.cf);if(/^test/.test(norm(x.tipo)))return false;
   if(k==="ini")return /rondo|activacion|rueda|circuito|juego de posicion|posesion|ludico/.test(t)&&!/orientada|abp/.test(t)&&cf<=4&&(x.total==null||x.total<=25);
   if(k==="pri")return !/activacion|ludico|abp/.test(t)||(micro==="rec"&&/ludico/.test(t))||((md==="MD-2"||md==="MD-1")&&/abp/.test(t));
   if(k==="fin")return /partido|ssg|ataque-defensa|finalizacion|oleadas|duelos|ludico|transicion|torneo/.test(t)||((md==="MD-2"||md==="MD-1")&&/abp/.test(t));

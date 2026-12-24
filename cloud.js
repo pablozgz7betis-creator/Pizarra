@@ -131,7 +131,9 @@ function onData(snap){
       const r=remote.get(k),lh=localHash(k),sh=meta.synced[k];
       if(r){
         if(lh===r.h)meta.synced[k]=r.h;
-        else if(lh!=null&&sh&&lh!==sh&&r.h===sh)schedulePush(k,0);   // solo ha cambiado aquí
+        else if(lh!=null&&sh&&lh!==sh){                                 // aquí hay cambios sin subir
+          if(r.h===sh)schedulePush(k,0);                                // solo ha cambiado aquí
+          else{mergeLocal(k,r);changed=true;}}                          // han cambiado los dos: se juntan
         else{applyRemote(k,r);changed=true;}                            // manda la nube
       }else if(lh!=null&&!present.has(k)){
         if(sh){S.setQuiet(k,null);delete meta.synced[k];changed=true;} // se borró en la nube
@@ -140,7 +142,10 @@ function onData(snap){
     });
     ready=true;status="connected";
   }else{
-    remote.forEach((r,k)=>{if(pending.has(k))return;if(r.h!==meta.synced[k]&&r.h!==localHash(k)){applyRemote(k,r);changed=true;}else meta.synced[k]=r.h;});
+    remote.forEach((r,k)=>{if(pending.has(k))return;const lh=localHash(k);
+      if(r.h===lh||r.h===meta.synced[k]){meta.synced[k]=r.h;return;}
+      if(lh!=null&&meta.synced[k]&&lh!==meta.synced[k]){mergeLocal(k,r);changed=true;return;} // cambios aquí sin subir: no se pisan
+      applyRemote(k,r);changed=true;});
     Object.keys(meta.synced).forEach(k=>{if(!present.has(k)&&!pending.has(k)&&S.get(k)!=null){S.setQuiet(k,null);delete meta.synced[k];changed=true;}});
   }
   saveMeta();lastSync=new Date();
@@ -148,10 +153,17 @@ function onData(snap){
   paint();
 }
 function applyRemote(k,r){S.setQuiet(k,S.mergeIn(k,r.v,S.get(k)));meta.synced[k]=r.h;}
+// (24-dic) si este dispositivo tiene cambios sin subir y la nube también ha cambiado, se juntan los dos:
+// en lo que choca manda lo de aquí (es lo que se acaba de apuntar) y las listas van enteras de aquí. Luego se sube.
+function deepMerge(r,l){if(l&&r&&typeof l==="object"&&typeof r==="object"&&!Array.isArray(l)&&!Array.isArray(r)){const o={...r};for(const k in l)o[k]=Object.prototype.hasOwnProperty.call(r,k)?deepMerge(r[k],l[k]):l[k];return o;}return l;}
+function mergeLocal(k,r){const lv=S.get(k);let v=lv;try{v=JSON.stringify(deepMerge(JSON.parse(r.v),JSON.parse(lv)));}catch(e){}
+  S.setQuiet(k,v);meta.synced[k]=r.h;schedulePush(k,0);}
 function schedulePush(k,delay){
   if(!eid)return;pending.add(k);
   clearTimeout(timers.get(k));
-  timers.set(k,setTimeout(()=>{timers.delete(k);push(k).catch(e=>{err=msg(e);pending.delete(k);paint();});},delay==null?PUSH_DELAY:delay));
+  timers.set(k,setTimeout(()=>{timers.delete(k);push(k).catch(e=>{err=msg(e);pending.delete(k);paint();
+    // sin cobertura o el servidor ocupado: se vuelve a intentar (antes se quedaba sin subir hasta el siguiente cambio)
+    if(/unavailable|deadline|aborted|internal|resource|network|offline/i.test(((e&&e.code)||"")+" "+((e&&e.message)||"")))schedulePush(k,8000);});},delay==null?PUSH_DELAY:delay));
   paint();
 }
 async function push(k){
