@@ -21,6 +21,9 @@ let fb=null,auth=null,db=null,user=null,eid=null,team=null;
 let status="loading",err="",info="",lastSync=null,ready=false;
 let unsubData=null,unsubTeam=null,armWipe=false,busy=false;
 const pending=new Set(),timers=new Map(),remoteN={},present=new Set();
+// (24-dic) para no pisar a otro dispositivo: última versión común de cada clave (base), lo que ha llegado de otro mientras
+// aquí había cambios pendientes (incoming) y lo que hemos subido nosotros (sent, para no confundir nuestro eco con un cambio ajeno)
+const baseV=new Map(),incoming=new Map(),sent=new Set();
 let meta=loadMeta();
 
 function loadMeta(){try{const m=JSON.parse(localStorage.getItem(META_KEY)||"null");if(m&&typeof m==="object")return {uid:m.uid||null,eid:m.eid||null,synced:m.synced||{}};}catch(e){}return {uid:null,eid:null,synced:{}};}
@@ -104,7 +107,7 @@ function connect(e){
 }
 function stopSync(){
   if(unsubData){unsubData();unsubData=null;}if(unsubTeam){unsubTeam();unsubTeam=null;}
-  timers.forEach(t=>clearTimeout(t));timers.clear();pending.clear();
+  timers.forEach(t=>clearTimeout(t));timers.clear();pending.clear();incoming.clear();baseV.clear();
   eid=null;team=null;ready=false;
 }
 // junta los trozos: clave -> {v,h,n}
@@ -130,9 +133,9 @@ function onData(snap){
     keys.forEach(k=>{
       const r=remote.get(k),lh=localHash(k),sh=meta.synced[k];
       if(r){
-        if(lh===r.h)meta.synced[k]=r.h;
+        if(lh===r.h){meta.synced[k]=r.h;baseV.set(k,r.v);}
         else if(lh!=null&&sh&&lh!==sh){                                 // aquí hay cambios sin subir
-          if(r.h===sh)schedulePush(k,0);                                // solo ha cambiado aquí
+          if(r.h===sh){baseV.set(k,r.v);schedulePush(k,0);}             // solo ha cambiado aquí
           else{mergeLocal(k,r);changed=true;}}                          // han cambiado los dos: se juntan
         else{applyRemote(k,r);changed=true;}                            // manda la nube
       }else if(lh!=null&&!present.has(k)){
@@ -142,8 +145,9 @@ function onData(snap){
     });
     ready=true;status="connected";
   }else{
-    remote.forEach((r,k)=>{if(pending.has(k))return;const lh=localHash(k);
-      if(r.h===lh||r.h===meta.synced[k]){meta.synced[k]=r.h;return;}
+    remote.forEach((r,k)=>{const lh=localHash(k);
+      if(pending.has(k)){if(r.h!==lh&&r.h!==meta.synced[k]&&!sent.has(r.h))incoming.set(k,r);return;} // de otro dispositivo: se junta al subir
+      if(r.h===lh||r.h===meta.synced[k]){meta.synced[k]=r.h;if(r.h===lh)baseV.set(k,r.v);return;}
       if(lh!=null&&meta.synced[k]&&lh!==meta.synced[k]){mergeLocal(k,r);changed=true;return;} // cambios aquí sin subir: no se pisan
       applyRemote(k,r);changed=true;});
     Object.keys(meta.synced).forEach(k=>{if(!present.has(k)&&!pending.has(k)&&S.get(k)!=null){S.setQuiet(k,null);delete meta.synced[k];changed=true;}});
@@ -152,12 +156,23 @@ function onData(snap){
   if(changed)scheduleReload();
   paint();
 }
-function applyRemote(k,r){S.setQuiet(k,S.mergeIn(k,r.v,S.get(k)));meta.synced[k]=r.h;}
+function applyRemote(k,r){S.setQuiet(k,S.mergeIn(k,r.v,S.get(k)));meta.synced[k]=r.h;baseV.set(k,r.v);}
 // (24-dic) si este dispositivo tiene cambios sin subir y la nube también ha cambiado, se juntan los dos:
 // en lo que choca manda lo de aquí (es lo que se acaba de apuntar) y las listas van enteras de aquí. Luego se sube.
-function deepMerge(r,l){if(l&&r&&typeof l==="object"&&typeof r==="object"&&!Array.isArray(l)&&!Array.isArray(r)){const o={...r};for(const k in l)o[k]=Object.prototype.hasOwnProperty.call(r,k)?deepMerge(r[k],l[k]):l[k];return o;}return l;}
-function mergeLocal(k,r){const lv=S.get(k);let v=lv;try{v=JSON.stringify(deepMerge(JSON.parse(r.v),JSON.parse(lv)));}catch(e){}
-  S.setQuiet(k,v);meta.synced[k]=r.h;schedulePush(k,0);}
+// Con la última versión común (base) se sabe quién cambió qué: lo que solo cambió en la nube entra, lo que solo cambió aquí se queda,
+// lo borrado en un lado se borra; si los dos cambiaron lo mismo, manda lo de aquí.
+const isObj=x=>x&&typeof x==="object"&&!Array.isArray(x);const own=(o,k)=>isObj(o)&&Object.prototype.hasOwnProperty.call(o,k);
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function merge3(b,r,l){if(same(l,b))return r;if(same(r,b))return l;
+  if(isObj(r)&&isObj(l)){const o={};new Set([...Object.keys(r),...Object.keys(l),...(isObj(b)?Object.keys(b):[])]).forEach(k=>{
+      const iB=own(b,k),iR=own(r,k),iL=own(l,k);
+      if(!iL&&!iR)return;
+      if(!iL){if(!(iB&&same(r[k],b[k])))o[k]=r[k];return;}   // borrado aquí (se respeta si la nube no lo tocó) o nuevo en la nube
+      if(!iR){if(!(iB&&same(l[k],b[k])))o[k]=l[k];return;}   // borrado en la nube o nuevo aquí
+      o[k]=merge3(iB?b[k]:undefined,r[k],l[k]);});return o;}
+  return l;}
+function joinStr(k,rv,lv){try{const b=baseV.has(k)?JSON.parse(baseV.get(k)):undefined;return JSON.stringify(merge3(b,JSON.parse(rv),JSON.parse(lv)));}catch(e){return lv;}}
+function mergeLocal(k,r){const lv=S.get(k);S.setQuiet(k,lv==null?r.v:joinStr(k,r.v,lv));meta.synced[k]=r.h;baseV.set(k,r.v);schedulePush(k,0);}
 function schedulePush(k,delay){
   if(!eid)return;pending.add(k);
   clearTimeout(timers.get(k));
@@ -169,6 +184,8 @@ function schedulePush(k,delay){
 async function push(k){
   if(!eid){pending.delete(k);return;}
   const e=eid,col=fb.collection(db,"equipos",e,"datos");
+  if(incoming.has(k)){const r=incoming.get(k);incoming.delete(k);const lv=S.get(k);
+    if(lv!=null){S.setQuiet(k,joinStr(k,r.v,lv));baseV.set(k,r.v);scheduleReload();}}
   const v=S.get(k);
   const b=fb.writeBatch(db);
   const prevN=remoteN[k]||0;
@@ -179,17 +196,18 @@ async function push(k){
   }else{
     const sv=S.shared(k,v),h=S.hash(sv);
     if(meta.synced[k]===h){pending.delete(k);paint();return;}
+    sent.add(h);if(sent.size>200)sent.clear();
     const parts=[];for(let i=0,j;i<sv.length;i=j){j=Math.min(i+CHUNK,sv.length);const c=sv.charCodeAt(j-1);if(j<sv.length&&c>=0xD800&&c<=0xDBFF)j--;parts.push(sv.slice(i,j));}
     if(!parts.length)parts.push("");
     b.set(fb.doc(col,k),{n:parts.length,h,t:fb.serverTimestamp(),by:user?user.uid:null});
     parts.forEach((p,i)=>b.set(fb.doc(col,k+"~"+i),{v:p,h}));
     for(let i=parts.length;i<prevN;i++)b.delete(fb.doc(col,k+"~"+i));
-    await b.commit();meta.synced[k]=h;remoteN[k]=parts.length;
+    await b.commit();meta.synced[k]=h;remoteN[k]=parts.length;baseV.set(k,sv);
   }
   if(eid===e){saveMeta();lastSync=new Date();}
   pending.delete(k);
-  // si mientras subía se volvió a cambiar, se sube otra vez
-  if(localHash(k)!==meta.synced[k]&&S.get(k)!=null)schedulePush(k);
+  // si mientras subía se volvió a cambiar aquí, o llegó un cambio de otro dispositivo, se sube otra vez (juntando)
+  if(incoming.has(k))schedulePush(k,0);else if(localHash(k)!==meta.synced[k]&&S.get(k)!=null)schedulePush(k);
   paint();
 }
 S.onLocalChange(k=>{if(eid&&ready)schedulePush(k);});
